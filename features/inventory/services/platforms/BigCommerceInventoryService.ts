@@ -23,15 +23,11 @@ interface BigCommerceProductInventoryResponse {
 }
 
 /**
- * BigCommerce-specific inventory service implementation
- * Handles BigCommerce inventory API interactions
+ * BigCommerce-specific inventory service implementation.
  */
 export class BigCommerceInventoryService extends BaseInventoryService {
   private apiClient = BigCommerceApiClient.getInstance();
 
-  /**
-   * Configuration requirements for BigCommerce
-   */
   getConfigRequirements(): PlatformConfigRequirements {
     return {
       required: ['storeHash', 'accessToken', 'clientId'],
@@ -39,66 +35,57 @@ export class BigCommerceInventoryService extends BaseInventoryService {
     };
   }
 
-  /**
-   * Get inventory levels for products from BigCommerce
-   */
   async getInventory(productIds: string[]): Promise<InventoryResult> {
     if (!this.isInitialized()) {
       throw new Error('BigCommerce inventory service not initialized');
     }
 
-    try {
-      const items: InventoryResult['items'] = [];
+    const items: InventoryResult['items'] = [];
+    let lastError: unknown;
+    let succeeded = 0;
 
-      // BigCommerce requires us to fetch products one by one
-      for (const productId of productIds) {
-        let data: BigCommerceProductInventoryResponse;
-        try {
-          data = await this.apiClient.get<BigCommerceProductInventoryResponse>(`catalog/products/${productId}?include=variants`);
-        } catch (err) {
-          this.logger.error(
-            { message: `Failed to fetch BigCommerce product ${productId}` },
-            err instanceof Error ? err : new Error(String(err))
-          );
-          continue;
-        }
+    for (const productId of productIds) {
+      try {
+        const data = await this.apiClient.get<BigCommerceProductInventoryResponse>(`catalog/products/${productId}?include=variants`);
+        succeeded++;
         const product = data.data;
-
         if (!product) continue;
 
-        // Handle simple products
         if (!product.variants || product.variants.length === 0) {
           items.push({
             productId: product.id.toString(),
-            quantity: product.inventory_level || 0,
+            quantity: product.inventory_level ?? 0,
             sku: product.sku,
-            updatedAt: new Date(product.date_modified || Date.now()),
+            updatedAt: product.date_modified ? new Date(product.date_modified) : undefined,
           });
-        }
-        // Handle products with variants
-        else {
+        } else {
           for (const variant of product.variants) {
             items.push({
               productId: product.id.toString(),
               variantId: variant.id.toString(),
-              quantity: variant.inventory_level || 0,
+              quantity: variant.inventory_level ?? 0,
               sku: variant.sku,
-              updatedAt: new Date(variant.date_modified || product.date_modified || Date.now()),
+              updatedAt:
+                variant.date_modified || product.date_modified ? new Date(variant.date_modified || product.date_modified!) : undefined,
             });
           }
         }
+      } catch (err) {
+        lastError = err;
+        this.logger.error(
+          { message: `Failed to fetch BigCommerce product ${productId}` },
+          err instanceof Error ? err : new Error(String(err))
+        );
       }
-
-      return { items };
-    } catch (error) {
-      this.logger.error({ message: 'Error fetching BigCommerce inventory:' }, error instanceof Error ? error : new Error(String(error)));
-      return { items: [] };
     }
+
+    if (productIds.length > 0 && succeeded === 0 && lastError) {
+      throw lastError instanceof Error ? lastError : new Error(String(lastError));
+    }
+
+    return { items };
   }
 
-  /**
-   * Update inventory levels in BigCommerce
-   */
   async updateInventory(updates: InventoryUpdate[]): Promise<InventoryUpdateResult> {
     if (!this.isInitialized()) {
       throw new Error('BigCommerce inventory service not initialized');
@@ -110,28 +97,21 @@ export class BigCommerceInventoryService extends BaseInventoryService {
       errors: [],
     };
 
-    try {
-      for (const update of updates) {
-        let currentInventory = 0;
+    for (const update of updates) {
+      try {
+        let newInventory = Math.max(0, update.quantity);
 
-        // If this is an adjustment, we need to get the current inventory level first
         if (update.adjustment) {
           const inventory = await this.getInventory([update.productId]);
           const item = inventory.items.find(
-            i => i.productId === update.productId && (!update.variantId || i.variantId === update.variantId)
+            i => i.productId === update.productId && (update.variantId ? i.variantId === update.variantId : !i.variantId)
           );
-
-          if (item) {
-            currentInventory = item.quantity;
+          if (!item) {
+            throw new Error(`Could not resolve current stock for product ${update.productId}`);
           }
+          newInventory = Math.max(0, item.quantity + update.quantity);
         }
 
-        // Calculate the new inventory level
-        const newInventory = update.adjustment
-          ? Math.max(0, currentInventory + update.quantity) // Prevent negative inventory
-          : update.quantity;
-
-        // Determine if we're updating a variant or main product
         if (update.variantId) {
           await this.apiClient.put(`catalog/products/${update.productId}/variants/${update.variantId}`, { inventory_level: newInventory });
         } else {
@@ -141,22 +121,20 @@ export class BigCommerceInventoryService extends BaseInventoryService {
           });
         }
         result.successful++;
+      } catch (error) {
+        this.logger.error(
+          { message: `Error updating BigCommerce inventory for product ${update.productId}` },
+          error instanceof Error ? error : new Error(String(error))
+        );
+        result.failed++;
+        result.errors.push({
+          productId: update.productId,
+          variantId: update.variantId,
+          error: error instanceof Error ? error.message : 'Unknown error',
+        });
       }
-
-      return result;
-    } catch (error) {
-      this.logger.error({ message: 'Error updating BigCommerce inventory:' }, error instanceof Error ? error : new Error(String(error)));
-      return {
-        successful: result.successful,
-        failed: updates.length - result.successful,
-        errors: [
-          ...result.errors,
-          {
-            productId: 'general',
-            error: error instanceof Error ? error.message : 'Unknown error',
-          },
-        ],
-      };
     }
+
+    return result;
   }
 }

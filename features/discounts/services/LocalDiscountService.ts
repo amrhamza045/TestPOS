@@ -22,6 +22,22 @@ export class LocalDiscountService extends BaseDiscountService {
 
   async validateDiscount(code: string, subtotal: number): Promise<DiscountValidationResult> {
     try {
+      // Inline manual register discounts (MANUAL_PCT_<n> or MANUAL_AMT_<cents>)
+      if (code.startsWith('MANUAL_PCT_')) {
+        const pct = parseFloat(code.slice('MANUAL_PCT_'.length));
+        if (!Number.isFinite(pct) || pct <= 0 || pct > 100) {
+          return this.createInvalidResult(code, 'Discount percentage must be between 1 and 100');
+        }
+        return this.createValidResult({ code, type: 'percentage', value: pct, usageCount: 0, active: true }, subtotal);
+      }
+      if (code.startsWith('MANUAL_AMT_')) {
+        const cents = parseInt(code.slice('MANUAL_AMT_'.length), 10);
+        if (!Number.isFinite(cents) || cents <= 0) {
+          return this.createInvalidResult(code, 'Discount amount must be greater than 0');
+        }
+        return this.createValidResult({ code, type: 'fixed', value: cents, usageCount: 0, active: true }, subtotal);
+      }
+
       // Find discount code in database
       const discountRow = await this.discountRepo.findByCode(code);
 
@@ -53,6 +69,7 @@ export class LocalDiscountService extends BaseDiscountService {
    * Called by checkout after payment succeeds — validation alone never burns usage.
    */
   async recordUsage(code: string): Promise<void> {
+    if (code.startsWith('MANUAL_')) return;
     try {
       await this.discountRepo.incrementUsageCount(code);
       this.logger.info({ message: `Discount usage recorded: ${code}` });

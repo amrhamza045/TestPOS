@@ -17,6 +17,8 @@ jest.mock('expo-sqlite', () => {
 import { db } from '../../../../shared/utils/db';
 import { initializeSchema } from '../../../../shared/utils/dbSchema';
 import { keyValueRepository } from '../../../../shared/repositories/KeyValueRepository';
+import { offlineProductService } from '../../../catalogue/services/product/platforms/OfflineProductService';
+import { stockMovementRepository } from '../StockMovementRepository';
 import { OfflineInventoryService } from './OfflineInventoryService';
 
 const realDb = db as unknown as SQLiteDatabase;
@@ -30,6 +32,8 @@ async function freshService(): Promise<OfflineInventoryService> {
 beforeEach(async () => {
   await initializeSchema(realDb);
   await keyValueRepository.removeItem('offline_local_inventory');
+  await offlineProductService.clearLocalProducts();
+  await realDb.runAsync('DELETE FROM stock_movements');
 });
 
 describe('INV-01 — variant-level stock identity', () => {
@@ -95,5 +99,60 @@ describe('INV-01 — variant-level stock identity', () => {
 
     const all = await second.getAllInventory();
     expect(all.items.filter(i => i.productId === 'prod-1')).toHaveLength(2);
+  });
+
+  it('seeds unseeded catalogue stock before applying deltas and logs stock_movements', async () => {
+    await offlineProductService.createProduct({
+      id: 'prod-cat',
+      title: 'Wool Coat',
+      variants: [{ id: 'v-l', title: 'L', sku: 'WC-L', price: 120, inventoryQuantity: 10 }],
+    });
+
+    const service = await freshService();
+    await service.updateInventory([
+      {
+        productId: 'prod-cat',
+        variantId: 'v-l',
+        quantity: -2,
+        adjustment: true,
+        reason: 'sale',
+        referenceType: 'order',
+        referenceId: 'ord-1',
+        actorId: 'u1',
+      },
+    ]);
+
+    const { items } = await service.getInventory(['prod-cat']);
+    expect(items).toHaveLength(1);
+    expect(items[0].quantity).toBe(8);
+
+    const updatedProduct = await offlineProductService.getProductById('prod-cat');
+    expect(updatedProduct?.variants[0].inventoryQuantity).toBe(8);
+
+    const ledger = await stockMovementRepository.queryMovements({ productId: 'prod-cat', variantId: 'v-l' });
+    expect(ledger.totalCount).toBe(1);
+    expect(ledger.movements[0]).toMatchObject({
+      delta: -2,
+      quantity_before: 10,
+      quantity_after: 8,
+      reason: 'sale',
+      reference_type: 'order',
+      reference_id: 'ord-1',
+      actor_id: 'u1',
+    });
+  });
+
+  it('excludes out-of-stock items from getLowStockItems', async () => {
+    const service = await freshService();
+    await service.updateInventory([
+      { productId: 'p-zero', quantity: 0 },
+      { productId: 'p-low', quantity: 3 },
+      { productId: 'p-ok', quantity: 20 },
+    ]);
+
+    const low = await service.getLowStockItems(5);
+    expect(low.items.map(i => i.productId)).toEqual(['p-low']);
+    const out = await service.getOutOfStockItems();
+    expect(out.items.map(i => i.productId)).toEqual(['p-zero']);
   });
 });

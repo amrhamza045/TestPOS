@@ -43,13 +43,28 @@ const ExchangeScreen: React.FC = () => {
   );
   const exchangeProducts = useMemo(
     () =>
-      catalogueProducts.map(p => ({
-        id: p.id,
-        name: p.name,
-        price: p.price,
-        variantId: p.variantId,
-        sku: p.sku,
-      })),
+      catalogueProducts.flatMap(p => {
+        if (p.variants && p.variants.length > 1) {
+          return p.variants
+            .filter(v => v.isAvailable)
+            .map(v => ({
+              id: p.id,
+              name: `${p.name} — ${v.title}`,
+              price: v.price,
+              variantId: v.id,
+              sku: v.sku || p.sku,
+            }));
+        }
+        return [
+          {
+            id: p.id,
+            name: p.name,
+            price: p.price,
+            variantId: p.variantId,
+            sku: p.sku,
+          },
+        ];
+      }),
     [catalogueProducts]
   );
 

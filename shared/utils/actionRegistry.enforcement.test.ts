@@ -19,7 +19,6 @@ import { ACTION_REGISTRY } from './actionRegistry';
  * wire real enforcement, making this test the tripwire.
  */
 const RESERVED_KEYS = new Set([
-  'discount:manual', // no manual-discount entry point exists
   'order:void', // no user-facing void action exists yet
   'order:reopen', // no user-facing reopen action exists yet
   'cash_drawer:open', // no out-of-sale drawer trigger exists yet

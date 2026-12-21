@@ -27,5 +27,9 @@ describe('ReceiptModal', () => {
 
     await pressByText(tree, 'Close');
     expect(onClose).toHaveBeenCalledTimes(1);
+
+    await pressByText(tree, 'Gift Receipt: OFF');
+    expect(hasText(tree, 'Gift Receipt: ON (Prices Hidden)')).toBe(true);
+    expect(hasText(tree, 'GIFT RECEIPT')).toBe(true);
   });
 });

@@ -190,7 +190,7 @@ const OnboardingScreen: React.FC = () => {
                 sku: product.sku,
                 barcode: product.barcode,
                 price: parseFloat(product.price) || 0,
-                inventoryQuantity: 0,
+                inventoryQuantity: 10,
               },
             ],
           });

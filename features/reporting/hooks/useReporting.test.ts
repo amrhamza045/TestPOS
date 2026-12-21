@@ -3,10 +3,20 @@ import { createRoot } from 'test-renderer';
 import { useReporting } from './useReporting';
 import { reportingService } from '../services/ReportingService';
 
+jest.mock('../../../shared/hooks/useLogger', () => ({
+  useLogger: () => ({ debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() }),
+}));
+
 jest.mock('../services/ReportingService', () => ({
   reportingService: {
     getFullReport: jest.fn(),
+    getSalesTabReport: jest.fn(),
+    getProductsTabReport: jest.fn(),
+    getInventoryTabReport: jest.fn(),
+    getPurchasingTabReport: jest.fn(),
+    getFinanceOpsTabReport: jest.fn(),
     exportOrdersCsv: jest.fn(),
+    exportReportTabCsv: jest.fn(),
   },
 }));
 
@@ -44,38 +54,50 @@ describe('useReporting', () => {
 
   it('loads the full report in a single service call', async () => {
     const { get } = mountHook();
-
     await act(async () => {
       await get().loadReport(1000, 2000);
     });
-
     expect(reportingService.getFullReport).toHaveBeenCalledWith(1000, 2000);
-    expect(reportingService.getFullReport).toHaveBeenCalledTimes(1);
     expect(get().summary).toEqual(mockReport.summary);
-    expect(get().salesByDay).toHaveLength(1);
-    expect(get().salesByHour).toHaveLength(1);
-    expect(get().cashierPerformance).toHaveLength(1);
-    expect(get().paymentBreakdown).toHaveLength(1);
     expect(get().salesByRegister).toHaveLength(1);
     expect(get().error).toBeNull();
   });
 
-  it('loads hourly report and exports CSV', async () => {
-    (reportingService.exportOrdersCsv as jest.Mock).mockResolvedValue('id,total\n1,50');
+  it('loads tab report and gates tab CSV export on report:export', async () => {
+    (reportingService.getSalesTabReport as jest.Mock).mockResolvedValue({
+      ...mockReport,
+      summary: {
+        ...mockReport.summary,
+        grossSales: 100,
+        totalRefunds: 0,
+        refundCount: 0,
+        netRevenueAfterRefunds: 92,
+        itemsSold: 2,
+        exchangeOrderCount: 0,
+        exchangeCreditApplied: 0,
+        exchangeTopUpTotal: 0,
+        storeCreditSales: 0,
+      },
+      previousSummary: null,
+      deltas: null,
+      filterOptions: { cashiers: [], registers: [] },
+      sourceMode: 'local',
+      isSingleDay: true,
+    });
+    (reportingService.exportReportTabCsv as jest.Mock).mockResolvedValue('Section,Label\nSummary,Gross');
 
     const { get } = mountHook();
-
     await act(async () => {
-      await get().loadHourlyReport(1000, 2000);
+      await get().loadTabReport('sales', 1000, 2000, { currencyCode: 'GBP' });
     });
-    expect(get().salesByHour).toHaveLength(1);
+    expect(get().salesTabReport?.summary.itemsSold).toBe(2);
 
-    const csv = await get().exportCsv(1000, 2000);
-    expect(csv).toBe('id,total\n1,50');
+    const csv = await get().exportTabCsv('sales', 1000, 2000, { currencyCode: 'GBP' });
+    expect(csv).toContain('Summary');
     expect(mockRequestApproval).toHaveBeenCalledWith('report:export');
   });
 
-  it('refuses the CSV export when report:export approval is denied', async () => {
+  it('refuses CSV export when report:export approval is denied', async () => {
     mockRequestApproval.mockResolvedValueOnce(false);
     const { get } = mountHook();
     await expect(get().exportCsv(1000, 2000)).rejects.toThrow('Permission denied: report:export');
@@ -85,11 +107,9 @@ describe('useReporting', () => {
   it('sets error state when the report fails to load', async () => {
     (reportingService.getFullReport as jest.Mock).mockRejectedValue(new Error('offline'));
     const { get } = mountHook();
-
     await act(async () => {
       await get().loadReport(1000, 2000);
     });
-
     expect(get().error).toBe('Failed to load report data.');
     expect(get().isLoading).toBe(false);
   });

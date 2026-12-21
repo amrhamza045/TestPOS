@@ -1,12 +1,29 @@
 import React from 'react';
 import { renderUi, hasText, pressByText } from '../../../tests/testUtils';
+import { lightColors } from '../../../shared/utils/theme';
 import { BarcodeLabelProductRow } from './BarcodeLabelProductRow';
 import type { ProductSelection } from './BarcodeLabelProductRow';
+
+jest.mock('../../../shared/contexts/ThemeProvider', () => ({
+  useTheme: () => ({ colors: lightColors }),
+}));
+
+jest.mock('../../../shared/hooks/useTranslate', () => ({
+  useTranslate: () => ({
+    t: (key: string) =>
+      ({
+        'inventory.skuLabel': 'SKU',
+        'inventory.barcodeLabel': 'Barcode',
+        'inventory.labels.qtyLabel': 'Qty:',
+      })[key] ?? key,
+  }),
+}));
 
 const item: ProductSelection = {
   productId: 'p1',
   name: 'Iced Latte',
   sku: 'ICL-01',
+  barcode: '888000111',
   price: 2.99,
   selected: true,
   quantity: 2,
@@ -20,10 +37,11 @@ const baseProps = {
 };
 
 describe('BarcodeLabelProductRow', () => {
-  it('renders name, SKU, price and quantity input when selected', async () => {
+  it('renders name, SKU, barcode, price and quantity input when selected', async () => {
     const tree = await renderUi(<BarcodeLabelProductRow {...baseProps} />);
     expect(hasText(tree, 'Iced Latte')).toBe(true);
     expect(hasText(tree, 'SKU: ICL-01')).toBe(true);
+    expect(hasText(tree, 'Barcode: 888000111')).toBe(true);
     expect(hasText(tree, '$2.99')).toBe(true);
     expect(hasText(tree, 'Qty:')).toBe(true);
   });

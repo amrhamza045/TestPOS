@@ -33,7 +33,7 @@ export const useOfflineProducts = (): UseOfflineProductsReturn => {
     setIsLoading(true);
     setError(null);
     try {
-      const result = await getLocalProductService().getProducts({ limit: 1000 });
+      const result = await getLocalProductService().getProducts({ limit: 1000, includeOutOfStock: true });
       setProducts(result.products);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load products');

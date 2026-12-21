@@ -13,5 +13,15 @@ describe('MoreMenuComposer', () => {
     const adminItems = composeMoreMenu({ userRole: 'admin', platform: ECommercePlatform.SHOPIFY, capabilities: caps });
     expect(adminItems.some(i => i.key === 'Settings')).toBe(true);
     expect(adminItems.some(i => i.key === 'Users')).toBe(true);
+
+    const offlineCaps = getPlatformCapabilities(ECommercePlatform.OFFLINE);
+    const offlineAdminItems = composeMoreMenu({ userRole: 'admin', platform: ECommercePlatform.OFFLINE, capabilities: offlineCaps });
+    const purchasesItem = offlineAdminItems.find(i => i.key === 'Procurement');
+    expect(purchasesItem).toBeDefined();
+    expect(purchasesItem?.label).toBe('Purchases');
+    expect(purchasesItem?.status).toBe('enabled');
+
+    const offlineCashierItems = composeMoreMenu({ userRole: 'cashier', platform: ECommercePlatform.OFFLINE, capabilities: offlineCaps });
+    expect(offlineCashierItems.some(i => i.key === 'Procurement')).toBe(false);
   });
 });

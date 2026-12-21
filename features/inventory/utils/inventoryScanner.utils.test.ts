@@ -96,4 +96,19 @@ describe('findInventoryScanMatch', () => {
 
     expect(result!.quantity).toBe(42);
   });
+
+  it('strictly prioritizes barcode over SKU and SKU over productId', () => {
+    const overlapping: InventoryItem[] = [
+      { productId: 'CODE-1', name: 'By ProductId', sku: 'OTHER', quantity: 1 },
+      { productId: 'p2', name: 'By SKU', sku: 'CODE-1', quantity: 2 },
+      { productId: 'p3', name: 'By Barcode', sku: 'S3', barcode: 'CODE-1', quantity: 3 },
+    ];
+    expect(findInventoryScanMatch('CODE-1', overlapping)?.itemName).toBe('By Barcode');
+
+    const skuVsProduct: InventoryItem[] = [
+      { productId: 'CODE-2', name: 'By ProductId', sku: 'OTHER', quantity: 1 },
+      { productId: 'p2', name: 'By SKU', sku: 'CODE-2', quantity: 2 },
+    ];
+    expect(findInventoryScanMatch('CODE-2', skuVsProduct)?.itemName).toBe('By SKU');
+  });
 });

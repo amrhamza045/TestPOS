@@ -81,4 +81,21 @@ describe('INV-02 — concurrent pending-inventory writes lose nothing', () => {
     const entries: PendingInventoryUpdate[] = await store.list('shopify');
     expect(entries).toHaveLength(8);
   });
+
+  it('removes only the targeted delta entry when identical deltas exist in the same ms', async () => {
+    const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(1700000000000);
+    try {
+      await store.add('shopify', [upd('p-1', -1), upd('p-1', -1)]);
+      const entries = await store.list('shopify');
+      expect(entries).toHaveLength(2);
+      expect(entries[0].id).not.toBe(entries[1].id);
+
+      await store.remove('shopify', [entries[0]]);
+      const remaining = await store.list('shopify');
+      expect(remaining).toHaveLength(1);
+      expect(remaining[0].id).toBe(entries[1].id);
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
 });

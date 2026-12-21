@@ -33,11 +33,12 @@ interface WixInventoryItemResponse {
 }
 
 /**
- * Wix-specific inventory service implementation
- * Uses Wix Stores Inventory API
+ * Wix-specific inventory service implementation.
+ * Uses Wix Stores Inventory API.
  */
 export class WixInventoryService extends BaseInventoryService {
   private apiClient = WixApiClient.getInstance();
+
   getConfigRequirements(): PlatformConfigRequirements {
     return {
       required: ['apiKey', 'siteId'],
@@ -78,37 +79,40 @@ export class WixInventoryService extends BaseInventoryService {
     }
 
     const items: InventoryResult['items'] = [];
+    let lastError: unknown;
+    let succeeded = 0;
 
-    try {
-      for (const productId of productIds) {
-        try {
-          const data = await this.apiClient.get<WixInventoryProductResponse>(`stores/v1/products/${productId}`);
-          const product = data.product;
-          if (product && product.variants && product.variants.length > 0) {
-            for (const variant of product.variants) {
-              items.push({
-                productId,
-                variantId: variant.id,
-                sku: variant.variant?.sku || variant.sku,
-                quantity: variant.stock?.quantity || 0,
-              });
-            }
-          } else {
-            items.push({ productId, variantId: productId, sku: product?.sku, quantity: product?.stock?.quantity || 0 });
+    for (const productId of productIds) {
+      try {
+        const data = await this.apiClient.get<WixInventoryProductResponse>(`stores/v1/products/${productId}`);
+        succeeded++;
+        const product = data.product;
+        if (product && product.variants && product.variants.length > 0) {
+          for (const variant of product.variants) {
+            items.push({
+              productId,
+              variantId: variant.id,
+              sku: variant.variant?.sku || variant.sku,
+              quantity: variant.stock?.quantity ?? 0,
+            });
           }
-        } catch (error) {
-          this.logger.error(
-            { message: `Error fetching inventory for product ${productId}:` },
-            error instanceof Error ? error : new Error(String(error))
-          );
+        } else {
+          items.push({ productId, sku: product?.sku, quantity: product?.stock?.quantity ?? 0 });
         }
+      } catch (error) {
+        lastError = error;
+        this.logger.error(
+          { message: `Error fetching inventory for product ${productId}:` },
+          error instanceof Error ? error : new Error(String(error))
+        );
       }
-
-      return { items };
-    } catch (error) {
-      this.logger.error({ message: 'Error fetching inventory from Wix:' }, error instanceof Error ? error : new Error(String(error)));
-      return { items };
     }
+
+    if (productIds.length > 0 && succeeded === 0 && lastError) {
+      throw lastError instanceof Error ? lastError : new Error(String(lastError));
+    }
+
+    return { items };
   }
 
   async updateInventory(updates: InventoryUpdate[]): Promise<InventoryUpdateResult> {
@@ -126,14 +130,13 @@ export class WixInventoryService extends BaseInventoryService {
       try {
         const invItemId = update.variantId || update.productId;
 
-        let newQuantity = update.quantity;
+        let newQuantity = Math.max(0, update.quantity);
         if (update.adjustment === true) {
-          try {
-            const current = await this.apiClient.get<WixInventoryItemResponse>(`stores/v1/inventoryItems/${invItemId}`);
-            newQuantity = (current.inventoryItem?.quantity || 0) + update.quantity;
-          } catch {
-            /* keep update.quantity */
+          const current = await this.apiClient.get<WixInventoryItemResponse>(`stores/v1/inventoryItems/${invItemId}`);
+          if (current.inventoryItem?.quantity === undefined || current.inventoryItem?.quantity === null) {
+            throw new Error(`Could not resolve current Wix stock for item ${invItemId}`);
           }
+          newQuantity = Math.max(0, current.inventoryItem.quantity + update.quantity);
         }
 
         try {
@@ -142,7 +145,6 @@ export class WixInventoryService extends BaseInventoryService {
           });
           result.successful++;
         } catch {
-          // Try alternative product update endpoint
           await this.apiClient.put(`stores/v1/products/${update.productId}`, {
             product: { stock: { trackInventory: true, quantity: newQuantity, inStock: newQuantity > 0 } },
           });
@@ -152,6 +154,7 @@ export class WixInventoryService extends BaseInventoryService {
         result.failed++;
         result.errors.push({
           productId: update.productId,
+          variantId: update.variantId,
           error: error instanceof Error ? error.message : String(error),
         });
       }

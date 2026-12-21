@@ -13,6 +13,10 @@ jest.mock('../../../shared/hooks/useLogger', () => ({
   useLogger: () => mockLogger,
 }));
 
+jest.mock('../../../shared/hooks/useTranslate', () => ({
+  useTranslate: () => ({ t: (key: string) => key }),
+}));
+
 jest.mock('../../../shared/repositories/KeyValueRepository', () => ({
   keyValueRepository: {
     getObject: jest.fn().mockResolvedValue({ type: 'usb', deviceId: 'usb-1' }),

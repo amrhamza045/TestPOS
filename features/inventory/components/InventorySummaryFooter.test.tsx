@@ -1,9 +1,26 @@
 import React from 'react';
 import { renderUi, hasText } from '../../../tests/testUtils';
+import { lightColors } from '../../../shared/utils/theme';
 import InventorySummaryFooter from './InventorySummaryFooter';
 
+jest.mock('../../../shared/contexts/ThemeProvider', () => ({
+  useTheme: () => ({ colors: lightColors }),
+}));
+
+jest.mock('../../../shared/hooks/useTranslate', () => ({
+  useTranslate: () => ({
+    t: (key: string) =>
+      ({
+        'inventory.summary.totalItems': 'Total Items',
+        'inventory.summary.totalUnits': 'Total Units',
+        'inventory.summary.lowStock': 'Low Stock',
+        'inventory.summary.outOfStock': 'Out of Stock',
+      })[key] ?? key,
+  }),
+}));
+
 describe('InventorySummaryFooter', () => {
-  it('returns null when empty and renders summary counts when populated', async () => {
+  it('returns null when empty and renders summary counts including total units when populated', async () => {
     const emptyTree = await renderUi(<InventorySummaryFooter items={[]} />);
     expect(emptyTree.toJSON()).toBeNull();
 
@@ -16,7 +33,9 @@ describe('InventorySummaryFooter', () => {
         ]}
       />
     );
-    expect(hasText(tree, 'Total Products')).toBe(true);
+    expect(hasText(tree, 'Total Items')).toBe(true);
+    expect(hasText(tree, 'Total Units')).toBe(true);
+    expect(hasText(tree, '18')).toBe(true);
     expect(hasText(tree, 'Low Stock')).toBe(true);
     expect(hasText(tree, 'Out of Stock')).toBe(true);
   });

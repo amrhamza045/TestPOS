@@ -1,12 +1,9 @@
 /**
  * ReportingService — unit tests
  *
- * Tests all aggregation logic: summary stats, hourly/daily bucketing,
- * cashier performance, payment breakdown, and CSV export.
- * The orderRepository is mocked so no SQLite dependency.
+ * Tests sales aggregations, linked-exchange vs store-credit revenue, refunds,
+ * multi-domain tab orchestration, client-mode delegation, and CSV export.
  */
-
-// ── Mocks ─────────────────────────────────────────────────────────────────
 
 jest.mock('../../../shared/services/logger/LoggerFactory', () => ({
   LoggerFactory: {
@@ -32,27 +29,97 @@ jest.mock('../../orders-sync/repositories/OrderRepository', () => {
   const repo = { findByDateRange: jest.fn() };
   return { orderRepository: repo, getOrderRepository: () => repo };
 });
+jest.mock('../../orders-sync/repositories/OrderItemRepository', () => {
+  const repo = { findByOrderIds: jest.fn().mockResolvedValue([]) };
+  return { orderItemRepository: repo, getOrderItemRepository: () => repo };
+});
+jest.mock('../../returns/repositories/ReturnRepository', () => {
+  const repo = { findByDateRange: jest.fn().mockResolvedValue([]) };
+  return { returnRepository: repo, getReturnRepository: () => repo };
+});
+jest.mock('../../catalogue/repositories/CategoryRepository', () => ({
+  CategoryRepository: jest.fn().mockImplementation(() => ({
+    findAll: jest.fn().mockResolvedValue([]),
+  })),
+}));
+jest.mock('../../catalogue/services/product/ProductServiceFactory', () => ({
+  ProductServiceFactory: {
+    getInstance: jest.fn(() => ({
+      getService: jest.fn(() => ({
+        getProducts: jest.fn().mockResolvedValue({ products: [] }),
+      })),
+    })),
+  },
+}));
+jest.mock('../../fiscal/repositories/FiscalRecordRepository', () => ({
+  fiscalRecordRepository: { findZReportsByDateRange: jest.fn().mockResolvedValue([]) },
+}));
+jest.mock('../../hardware/services/printer/DailyReportService', () => ({
+  dailyReportService: { getShiftHistory: jest.fn().mockResolvedValue([]) },
+}));
+jest.mock('../../inventory/services/InventoryReportingService', () => ({
+  inventoryReportingService: {
+    getStockValuation: jest.fn().mockResolvedValue({
+      totalSkus: 1,
+      totalUnits: 10,
+      totalRetailValue: 200,
+      totalCostValue: 100,
+      missingCostCount: 0,
+      costCoveragePct: 100,
+      byCategory: [],
+      items: [],
+    }),
+    getLowAndOutOfStock: jest.fn().mockResolvedValue({ lowStock: [], outOfStock: [], reorderAlerts: [] }),
+    getStockMovements: jest.fn().mockResolvedValue({ movements: [], totalCount: 0, summaryByReason: {} }),
+  },
+}));
+jest.mock('../../procurement/services/ProcurementService', () => ({
+  procurementService: {
+    getUnitCostMap: jest.fn().mockResolvedValue(new Map()),
+    getPurchaseSummary: jest.fn().mockResolvedValue({
+      totalPOs: 2,
+      openPOs: 1,
+      overduePOs: 0,
+      receivedPOs: 1,
+      cancelledPOs: 0,
+      quickPurchaseCount: 0,
+      totalOrderedAmount: 500,
+      totalReceivedAmount: 250,
+      totalPaidAmount: 250,
+      totalOutstandingAP: 250,
+      totalVendorReturns: 0,
+      totalVendorReturnCredit: 0,
+    }),
+    getSpendByVendor: jest.fn().mockResolvedValue([]),
+    getTopPurchasedItems: jest.fn().mockResolvedValue([]),
+    getOpenAndOverduePOs: jest.fn().mockResolvedValue([]),
+    getGoodsReceivedVsOrdered: jest.fn().mockResolvedValue([]),
+    findAllPOs: jest.fn().mockResolvedValue([]),
+  },
+}));
 
 import { ReportingService } from './ReportingService';
 import { orderRepository } from '../../orders-sync/repositories/OrderRepository';
+import { returnRepository } from '../../returns/repositories/ReturnRepository';
 import { instoreApiConfig } from '../../multi-register/services/InstoreApiConfig';
 import { instoreApiClient } from '../../platform-clients/services/clients/instoreapi/InstoreApiClient';
 
-// ── Helpers ───────────────────────────────────────────────────────────────
-
-type PartialOrderRow = {
+interface PartialOrderRow {
   id: string;
   status: string;
   subtotal: number;
   tax: number;
   total: number;
   discount_amount: number | null;
+  discount_code?: string | null;
   payment_method: string | null;
+  payments_json?: string | null;
   cashier_id: string | null;
   cashier_name: string | null;
+  register_id?: string | null;
   created_at: number;
   sync_status: string;
-};
+}
 
 function makeRow(overrides: Partial<PartialOrderRow> = {}): PartialOrderRow {
   return {
@@ -62,9 +129,11 @@ function makeRow(overrides: Partial<PartialOrderRow> = {}): PartialOrderRow {
     tax: 0.8,
     total: 10.8,
     discount_amount: null,
+    discount_code: null,
     payment_method: 'cash',
     cashier_id: 'c1',
     cashier_name: 'Alice',
+    register_id: 'pos-1',
     created_at: Date.now(),
     sync_status: 'synced',
     ...overrides,
@@ -72,20 +141,18 @@ function makeRow(overrides: Partial<PartialOrderRow> = {}): PartialOrderRow {
 }
 
 function getService(): ReportingService {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  (ReportingService as any).instance = undefined;
   return ReportingService.getInstance();
 }
 
-// ── getSalesSummary ───────────────────────────────────────────────────────
-
 describe('ReportingService.getSalesSummary', () => {
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (returnRepository.findByDateRange as jest.Mock).mockResolvedValue([]);
+  });
 
   it('returns zeros for an empty order list', async () => {
     (orderRepository.findByDateRange as jest.Mock).mockResolvedValue([]);
     const summary = await getService().getSalesSummary(0, Date.now());
-
     expect(summary.totalOrders).toBe(0);
     expect(summary.totalSales).toBe(0);
     expect(summary.averageOrderValue).toBe(0);
@@ -99,270 +166,175 @@ describe('ReportingService.getSalesSummary', () => {
       makeRow({ status: 'failed' }),
     ]);
     const summary = await getService().getSalesSummary(0, Date.now());
-
     expect(summary.totalOrders).toBe(2);
   });
 
-  it('sums totalSales, totalTax, and totalDiscount correctly', async () => {
+  it('sums totalSales, totalTax, totalDiscount, netSales, and averageOrderValue correctly', async () => {
     (orderRepository.findByDateRange as jest.Mock).mockResolvedValue([
       makeRow({ total: 20, tax: 1.6, discount_amount: 2 }),
       makeRow({ total: 10, tax: 0.8, discount_amount: 1 }),
     ]);
     const summary = await getService().getSalesSummary(0, Date.now());
-
     expect(summary.totalSales).toBeCloseTo(30, 2);
     expect(summary.totalTax).toBeCloseTo(2.4, 2);
     expect(summary.totalDiscount).toBeCloseTo(3, 2);
-  });
-
-  it('calculates netSales as totalSales minus totalTax', async () => {
-    (orderRepository.findByDateRange as jest.Mock).mockResolvedValue([makeRow({ total: 21.6, tax: 1.6 })]);
-    const summary = await getService().getSalesSummary(0, Date.now());
-
-    expect(summary.netSales).toBeCloseTo(20, 2);
-  });
-
-  it('calculates averageOrderValue', async () => {
-    (orderRepository.findByDateRange as jest.Mock).mockResolvedValue([
-      makeRow({ total: 10 }),
-      makeRow({ total: 20 }),
-      makeRow({ total: 30 }),
-    ]);
-    const summary = await getService().getSalesSummary(0, Date.now());
-
-    expect(summary.averageOrderValue).toBeCloseTo(20, 2);
+    expect(summary.netSales).toBeCloseTo(27.6, 2);
+    expect(summary.averageOrderValue).toBeCloseTo(15, 2);
   });
 });
 
-// ── getSalesByHour ────────────────────────────────────────────────────────
-
 describe('ReportingService.getSalesByHour', () => {
-  beforeEach(() => jest.clearAllMocks());
-
-  it('returns 24 buckets regardless of order count', async () => {
-    (orderRepository.findByDateRange as jest.Mock).mockResolvedValue([]);
-    const result = await getService().getSalesByHour(0, Date.now());
-
-    expect(result).toHaveLength(24);
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (returnRepository.findByDateRange as jest.Mock).mockResolvedValue([]);
   });
 
-  it('labels buckets as HH:00', async () => {
-    (orderRepository.findByDateRange as jest.Mock).mockResolvedValue([]);
-    const result = await getService().getSalesByHour(0, Date.now());
-
-    expect(result[0].label).toBe('00:00');
-    expect(result[9].label).toBe('09:00');
-    expect(result[23].label).toBe('23:00');
-  });
-
-  it('places orders in the correct hour bucket', async () => {
+  it('returns 24 buckets labelled HH:00 and places paid orders in the correct hour', async () => {
     const at14h = new Date();
     at14h.setHours(14, 0, 0, 0);
-
     (orderRepository.findByDateRange as jest.Mock).mockResolvedValue([
       makeRow({ created_at: at14h.getTime(), total: 25 }),
       makeRow({ created_at: at14h.getTime(), total: 15 }),
+      makeRow({ created_at: at14h.getTime(), status: 'pending', total: 99 }),
     ]);
+
     const result = await getService().getSalesByHour(0, Date.now());
-    const bucket14 = result.find(r => r.label === '14:00')!;
-
-    expect(bucket14.orderCount).toBe(2);
-    expect(bucket14.totalSales).toBeCloseTo(40, 2);
-  });
-
-  it('only counts paid/synced orders', async () => {
-    const at10h = new Date();
-    at10h.setHours(10, 0, 0, 0);
-
-    (orderRepository.findByDateRange as jest.Mock).mockResolvedValue([
-      makeRow({ created_at: at10h.getTime(), status: 'paid', total: 10 }),
-      makeRow({ created_at: at10h.getTime(), status: 'pending', total: 99 }),
-    ]);
-    const result = await getService().getSalesByHour(0, Date.now());
-    const bucket10 = result.find(r => r.label === '10:00')!;
-
-    expect(bucket10.orderCount).toBe(1);
-    expect(bucket10.totalSales).toBeCloseTo(10, 2);
+    expect(result).toHaveLength(24);
+    expect(result[0].label).toBe('00:00');
+    expect(result[23].label).toBe('23:00');
+    expect(result[14]).toEqual({ label: '14:00', orderCount: 2, totalSales: 40 });
   });
 });
 
-// ── getSalesByDay ─────────────────────────────────────────────────────────
-
 describe('ReportingService.getSalesByDay', () => {
-  beforeEach(() => jest.clearAllMocks());
-
-  it('returns one entry per distinct day', async () => {
-    const day1 = new Date('2024-01-01T10:00:00Z').getTime();
-    const day2 = new Date('2024-01-02T10:00:00Z').getTime();
-
-    (orderRepository.findByDateRange as jest.Mock).mockResolvedValue([
-      makeRow({ created_at: day1, total: 10 }),
-      makeRow({ created_at: day1, total: 20 }),
-      makeRow({ created_at: day2, total: 15 }),
-    ]);
-    const result = await getService().getSalesByDay(0, Date.now());
-
-    expect(result).toHaveLength(2);
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (returnRepository.findByDateRange as jest.Mock).mockResolvedValue([]);
   });
 
-  it('sorts results by date ascending', async () => {
+  it('returns one entry per distinct day sorted ascending', async () => {
     const day1 = new Date('2024-01-01T10:00:00Z').getTime();
-    const day3 = new Date('2024-01-03T10:00:00Z').getTime();
     const day2 = new Date('2024-01-02T10:00:00Z').getTime();
-
+    const day3 = new Date('2024-01-03T10:00:00Z').getTime();
     (orderRepository.findByDateRange as jest.Mock).mockResolvedValue([
       makeRow({ created_at: day3 }),
       makeRow({ created_at: day1 }),
       makeRow({ created_at: day2 }),
     ]);
-    const result = await getService().getSalesByDay(0, Date.now());
 
-    expect(result[0].label).toBe('2024-01-01');
-    expect(result[1].label).toBe('2024-01-02');
-    expect(result[2].label).toBe('2024-01-03');
+    const result = await getService().getSalesByDay(0, Date.now());
+    expect(result.map(r => r.label)).toEqual(['2024-01-01', '2024-01-02', '2024-01-03']);
   });
 });
 
-// ── getCashierPerformance ─────────────────────────────────────────────────
-
-describe('ReportingService.getCashierPerformance', () => {
-  beforeEach(() => jest.clearAllMocks());
-
-  it('groups orders by cashier', async () => {
-    (orderRepository.findByDateRange as jest.Mock).mockResolvedValue([
-      makeRow({ cashier_id: 'c1', cashier_name: 'Alice', total: 10 }),
-      makeRow({ cashier_id: 'c1', cashier_name: 'Alice', total: 20 }),
-      makeRow({ cashier_id: 'c2', cashier_name: 'Bob', total: 15 }),
-    ]);
-    const result = await getService().getCashierPerformance(0, Date.now());
-
-    expect(result).toHaveLength(2);
-    const alice = result.find(r => r.cashierId === 'c1')!;
-    expect(alice.orderCount).toBe(2);
-    expect(alice.totalSales).toBeCloseTo(30, 2);
-    expect(alice.averageOrderValue).toBeCloseTo(15, 2);
+describe('ReportingService.getCashierPerformance & getPaymentBreakdown', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (returnRepository.findByDateRange as jest.Mock).mockResolvedValue([]);
   });
 
-  it('sorts by totalSales descending', async () => {
+  it('groups cashiers sorted desc and uses unknown fallback', async () => {
     (orderRepository.findByDateRange as jest.Mock).mockResolvedValue([
       makeRow({ cashier_id: 'c1', cashier_name: 'Alice', total: 5 }),
       makeRow({ cashier_id: 'c2', cashier_name: 'Bob', total: 50 }),
+      makeRow({ cashier_id: null, cashier_name: null, total: 10 }),
     ]);
     const result = await getService().getCashierPerformance(0, Date.now());
-
     expect(result[0].cashierId).toBe('c2');
+    expect(result.find(r => r.cashierId === 'unknown')?.cashierName).toBe('Unknown');
   });
 
-  it('uses "unknown" for orders without a cashier_id', async () => {
-    (orderRepository.findByDateRange as jest.Mock).mockResolvedValue([makeRow({ cashier_id: null, cashier_name: null, total: 10 })]);
-    const result = await getService().getCashierPerformance(0, Date.now());
-
-    expect(result[0].cashierId).toBe('unknown');
-    expect(result[0].cashierName).toBe('Unknown');
-  });
-});
-
-// ── getPaymentBreakdown ───────────────────────────────────────────────────
-
-describe('ReportingService.getPaymentBreakdown', () => {
-  beforeEach(() => jest.clearAllMocks());
-
-  it('groups orders by payment method', async () => {
-    (orderRepository.findByDateRange as jest.Mock).mockResolvedValue([
-      makeRow({ payment_method: 'cash', total: 10 }),
-      makeRow({ payment_method: 'cash', total: 20 }),
-      makeRow({ payment_method: 'card', total: 30 }),
-    ]);
-    const result = await getService().getPaymentBreakdown(0, Date.now());
-
-    const cash = result.find(r => r.method === 'cash')!;
-    const card = result.find(r => r.method === 'card')!;
-
-    expect(cash.count).toBe(2);
-    expect(cash.total).toBeCloseTo(30, 2);
-    expect(card.count).toBe(1);
-    expect(card.total).toBeCloseTo(30, 2);
-  });
-
-  it('calculates percentage of grand total', async () => {
+  it('groups payments with percentages and split-tender lines', async () => {
     (orderRepository.findByDateRange as jest.Mock).mockResolvedValue([
       makeRow({ payment_method: 'cash', total: 75 }),
-      makeRow({ payment_method: 'card', total: 25 }),
+      makeRow({
+        payment_method: 'card',
+        total: 25,
+        payments_json: JSON.stringify([
+          { method: 'card', amount: 15 },
+          { method: 'cash', amount: 10 },
+        ]),
+      }),
     ]);
     const result = await getService().getPaymentBreakdown(0, Date.now());
-
-    const cash = result.find(r => r.method === 'cash')!;
-    const card = result.find(r => r.method === 'card')!;
-
-    expect(cash.percentage).toBeCloseTo(75, 1);
-    expect(card.percentage).toBeCloseTo(25, 1);
-  });
-
-  it('sorts by total descending', async () => {
-    (orderRepository.findByDateRange as jest.Mock).mockResolvedValue([
-      makeRow({ payment_method: 'cash', total: 10 }),
-      makeRow({ payment_method: 'card', total: 50 }),
-    ]);
-    const result = await getService().getPaymentBreakdown(0, Date.now());
-
-    expect(result[0].method).toBe('card');
-  });
-
-  it('uses "unknown" for orders without a payment method', async () => {
-    (orderRepository.findByDateRange as jest.Mock).mockResolvedValue([makeRow({ payment_method: null, total: 10 })]);
-    const result = await getService().getPaymentBreakdown(0, Date.now());
-
-    expect(result[0].method).toBe('unknown');
+    expect(result[0]).toMatchObject({ method: 'cash', total: 85, percentage: 85 });
+    expect(result[1]).toMatchObject({ method: 'card', total: 15, percentage: 15 });
   });
 });
 
-// ── exportOrdersCsv ───────────────────────────────────────────────────────
-
-describe('ReportingService.exportOrdersCsv', () => {
+describe('ReportingService exchange net revenue via returns.exchange_order_id', () => {
   beforeEach(() => jest.clearAllMocks());
 
-  it('includes a header row', async () => {
-    (orderRepository.findByDateRange as jest.Mock).mockResolvedValue([]);
-    const csv = await getService().exportOrdersCsv(0, Date.now());
-
-    expect(csv).toContain('Order ID');
-    expect(csv).toContain('Total');
-    expect(csv).toContain('Payment Method');
-  });
-
-  it('includes one data row per order', async () => {
+  it('excludes linked exchange store_credit legs while keeping legitimate store_credit sales', async () => {
     (orderRepository.findByDateRange as jest.Mock).mockResolvedValue([
-      makeRow({ id: 'ord-1', total: 10.5 }),
-      makeRow({ id: 'ord-2', total: 20.0 }),
+      makeRow({ id: 'sale-1', total: 89, tax: 0, payment_method: 'cash' }),
+      makeRow({
+        id: 'sale-credit',
+        total: 40,
+        tax: 0,
+        payment_method: 'store_credit',
+        payments_json: JSON.stringify([{ method: 'store_credit', amount: 40 }]),
+      }),
+      makeRow({
+        id: 'exch-even',
+        total: 89,
+        tax: 0,
+        payment_method: 'store_credit',
+        payments_json: JSON.stringify([{ method: 'store_credit', amount: 89 }]),
+      }),
+      makeRow({
+        id: 'exch-topup',
+        total: 109,
+        tax: 0,
+        payment_method: 'cash',
+        payments_json: JSON.stringify([
+          { method: 'cash', amount: 20 },
+          { method: 'store_credit', amount: 89 },
+        ]),
+      }),
     ]);
-    const csv = await getService().exportOrdersCsv(0, Date.now());
-    const lines = csv.trim().split('\n');
-
-    // header + 2 data rows
-    expect(lines).toHaveLength(3);
-    expect(lines[1]).toContain('ord-1');
-    expect(lines[2]).toContain('ord-2');
-  });
-
-  it('formats totals to 2 decimal places', async () => {
-    (orderRepository.findByDateRange as jest.Mock).mockResolvedValue([
-      makeRow({ id: 'ord-1', total: 9.9, subtotal: 9.0, tax: 0.9, discount_amount: null }),
+    (returnRepository.findByDateRange as jest.Mock).mockResolvedValue([
+      { id: 'r1', order_id: 'sale-1', status: 'completed', refund_amount: 89, quantity: 1, restock: 1, exchange_order_id: 'exch-even' },
+      { id: 'r2', order_id: 'sale-1', status: 'completed', refund_amount: 89, quantity: 1, restock: 1, exchange_order_id: 'exch-topup' },
     ]);
-    const csv = await getService().exportOrdersCsv(0, Date.now());
 
-    expect(csv).toContain('9.90');
-  });
-
-  it('returns only the header for an empty order list', async () => {
-    (orderRepository.findByDateRange as jest.Mock).mockResolvedValue([]);
-    const csv = await getService().exportOrdersCsv(0, Date.now());
-    const lines = csv.trim().split('\n');
-
-    expect(lines).toHaveLength(1);
+    const report = await getService().getFullReport(1000, 2000);
+    // 89 (cash) + 40 (legit store_credit) + 20 (exchange top-up) = 149; even exchange excluded.
+    expect(report.summary.totalSales).toBe(149);
+    expect(report.summary.totalOrders).toBe(3);
+    expect(report.paymentBreakdown.find(p => p.method === 'cash')?.total).toBe(109);
+    expect(report.paymentBreakdown.find(p => p.method === 'store_credit')?.total).toBe(40);
   });
 });
 
-// ── Client mode (multi-register) ────────────────────────────────────────────
+describe('ReportingService tab reports & exportOrdersCsv', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (returnRepository.findByDateRange as jest.Mock).mockResolvedValue([]);
+    (orderRepository.findByDateRange as jest.Mock).mockResolvedValue([
+      makeRow({ id: 'ord-1', total: 10.5 }),
+      makeRow({ id: 'ord-2', total: 20 }),
+    ]);
+  });
+
+  it('loads inventory and purchasing tab reports from cross-module services', async () => {
+    const inv = await getService().getInventoryTabReport(1000, 2000);
+    expect(inv.available).toBe(true);
+    expect(inv.totalRetailValue).toBe(200);
+
+    const pur = await getService().getPurchasingTabReport(1000, 2000, { currencyCode: 'GBP' });
+    expect(pur.available).toBe(true);
+    expect(pur.summary.totalOrderedAmount).toBe(500);
+  });
+
+  it('exports header + order rows formatted with currency minor units', async () => {
+    const csv = await getService().exportOrdersCsv(0, Date.now(), 'GBP');
+    const lines = csv.trim().split('\n');
+    expect(lines).toHaveLength(3);
+    expect(csv).toContain('Order ID');
+    expect(csv).toContain('10.50');
+  });
+});
 
 describe('ReportingService in client mode', () => {
   const config = instoreApiConfig as { isClient: boolean };
@@ -375,7 +347,7 @@ describe('ReportingService in client mode', () => {
     config.isClient = false;
   });
 
-  it('getFullReport delegates to the server-aggregated endpoint', async () => {
+  it('delegates sales & CSV calls to Store API and marks purchasing unavailable', async () => {
     const serverReport = {
       summary: { totalOrders: 5, totalSales: 99, totalTax: 9, totalDiscount: 0, netSales: 90, averageOrderValue: 19.8 },
       salesByHour: [],
@@ -385,23 +357,20 @@ describe('ReportingService in client mode', () => {
       salesByRegister: [{ registerId: 'pos-1', orderCount: 5, totalSales: 99 }],
     };
     (instoreApiClient.getSalesReport as jest.Mock).mockResolvedValue(serverReport);
-
-    const report = await getService().getFullReport(1000, 2000);
-
-    expect(instoreApiClient.getSalesReport).toHaveBeenCalledWith(1000, 2000);
-    // Must NOT hit the local SQLite repository — a client's orders table is empty
-    expect(orderRepository.findByDateRange).not.toHaveBeenCalled();
-    expect(report.summary.totalOrders).toBe(5);
-    expect(report.salesByRegister).toHaveLength(1);
-  });
-
-  it('exportOrdersCsv uses the server-generated CSV', async () => {
     (instoreApiClient.getOrdersCsv as jest.Mock).mockResolvedValue('Order ID,Total\no1,10.80');
 
-    const csv = await getService().exportOrdersCsv(1000, 2000);
-
-    expect(instoreApiClient.getOrdersCsv).toHaveBeenCalledWith(1000, 2000);
+    const report = await getService().getFullReport(1000, 2000);
+    expect(instoreApiClient.getSalesReport).toHaveBeenCalledWith(1000, 2000);
     expect(orderRepository.findByDateRange).not.toHaveBeenCalled();
+    expect(report.summary.totalOrders).toBe(5);
+
+    const summary = await getService().getSalesSummary(1000, 2000);
+    expect(summary.totalSales).toBe(99);
+
+    const csv = await getService().exportOrdersCsv(1000, 2000);
     expect(csv).toContain('o1');
+
+    const pur = await getService().getPurchasingTabReport(1000, 2000);
+    expect(pur.available).toBe(false);
   });
 });

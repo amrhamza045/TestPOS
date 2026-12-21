@@ -19,10 +19,6 @@ export class CompositeInventoryService implements InventoryServiceInterface {
     this.services = services;
   }
 
-  /**
-   * Ensure all services are initialized
-   * @returns Promise resolving when initialization check is complete
-   */
   private async ensureInitialized(): Promise<void> {
     if (this.initialized) return;
 
@@ -35,7 +31,6 @@ export class CompositeInventoryService implements InventoryServiceInterface {
 
   /**
    * Check if at least one service is initialized
-   * @returns Boolean indicating if at least one service is ready
    */
   public isInitialized(): boolean {
     return this.services.some(service => service.isInitialized());
@@ -43,16 +38,12 @@ export class CompositeInventoryService implements InventoryServiceInterface {
 
   /**
    * Get inventory levels across all platforms
-   * @param productIds Array of product IDs to get inventory for
-   * @returns Promise resolving to combined inventory information
    */
   public async getInventory(productIds: string[]): Promise<InventoryResult> {
-    // Initialize services if they haven't been initialized yet
     await this.ensureInitialized();
 
     const results: InventoryResult[] = [];
 
-    // Query each service for inventory data
     for (const service of this.services) {
       if (!service.isInitialized()) {
         continue;
@@ -71,26 +62,20 @@ export class CompositeInventoryService implements InventoryServiceInterface {
       }
     }
 
-    // Combine results from all services
     const combinedItems = results.flatMap(result => result.items || []);
-
-    return {
-      items: combinedItems,
-    };
+    return { items: combinedItems };
   }
 
   /**
    * Update inventory levels across all platforms
-   * @param updates Inventory updates to apply
-   * @returns Promise resolving to combined update results
    */
   public async updateInventory(updates: InventoryUpdate[]): Promise<InventoryUpdateResult> {
-    // Initialize services if they haven't been initialized yet
     await this.ensureInitialized();
 
     const results: InventoryUpdateResult[] = [];
+    let failed = 0;
+    const errors: InventoryUpdateResult['errors'] = [];
 
-    // Apply updates to each service
     for (const service of this.services) {
       if (!service.isInitialized()) {
         continue;
@@ -102,28 +87,26 @@ export class CompositeInventoryService implements InventoryServiceInterface {
           results.push(result);
         }
       } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
         this.logger.error(
           { message: 'Error updating inventory in platform service:' },
-          error instanceof Error ? error : new Error(String(error))
+          error instanceof Error ? error : new Error(message)
         );
+        failed += updates.length;
+        for (const update of updates) {
+          errors.push({
+            productId: update.productId,
+            variantId: update.variantId,
+            error: message,
+          });
+        }
       }
     }
 
-    // Combine results
-    const combined: InventoryUpdateResult = {
+    return {
       successful: results.reduce((sum, result) => sum + result.successful, 0),
-      failed: results.reduce((sum, result) => sum + result.failed, 0),
-      errors: results.flatMap(result => result.errors || []),
+      failed: failed + results.reduce((sum, result) => sum + result.failed, 0),
+      errors: [...errors, ...results.flatMap(result => result.errors || [])],
     };
-
-    return combined;
-  }
-
-  /**
-   * Get the first available initialized service
-   * @returns The first available service or null if none are available
-   */
-  private getAvailableService(): PlatformInventoryServiceInterface | null {
-    return this.services.find(s => s.isInitialized()) || null;
   }
 }

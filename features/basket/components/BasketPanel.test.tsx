@@ -10,6 +10,10 @@ jest.mock('../../platform-clients/hooks/useCurrency', () => ({
   useCurrency: () => ({ code: 'GBP', symbol: '£' }),
 }));
 
+jest.mock('../../authentication/hooks/useManagerApproval', () => ({
+  useManagerApproval: () => ({ requestApproval: jest.fn().mockResolvedValue(true) }),
+}));
+
 jest.mock('../../platform-clients/services/config/POSConfigService', () => ({
   posConfig: { values: { saleNoteChips: ['No Ice'] } },
 }));

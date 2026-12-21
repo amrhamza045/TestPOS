@@ -2,18 +2,25 @@
  * InventoryCountService
  *
  * Manages stock-take sessions: start, count items, finalise, discard.
- * On finalise, pushes absolute quantity corrections to the platform.
- *
- * See: docs/specs/inventory/inventory.md §7.4
+ * On finalise, pushes absolute quantity corrections with movement metadata.
  */
 
 import { procurementRepository, InventoryCountRow, InventoryCountItemRow } from '../repositories/ProcurementRepository';
 import { InventoryServiceFactory } from '../../inventory/services/InventoryServiceFactory';
+import type { InventoryUpdate } from '../../inventory/services/InventoryServiceInterface';
 import { auditLogService } from '../../../shared/services/audit/AuditLogService';
 import { LoggerFactory } from '../../../shared/services/logger/LoggerFactory';
 import { ECommercePlatform } from '../../../shared/utils/platforms';
 import { getPlatformCapabilities } from '../../../shared/utils/platformCapabilities';
 import { permissionService } from '../../authentication/services/permissions/PermissionService';
+import { withKeyedLock } from '../../../shared/utils/keyedLock';
+
+interface CountMovementUpdate extends InventoryUpdate {
+  reason?: 'stock_count';
+  referenceType?: 'inventory_count';
+  referenceId?: string;
+  actorId?: string;
+}
 
 export interface CountItemInput {
   productId: string;
@@ -27,9 +34,15 @@ export interface FinaliseResult {
   success: boolean;
   adjustedLines: number;
   totalVariance: number;
-  /** True when platform corrections failed and were queued for retry */
   platformSyncPending?: boolean;
   error?: string;
+}
+
+export interface CountVarianceSummary {
+  totalLines: number;
+  countedLines: number;
+  adjustedLines: number;
+  totalVariance: number;
 }
 
 export class InventoryCountService {
@@ -46,8 +59,6 @@ export class InventoryCountService {
   }
 
   async startCount(items: CountItemInput[], startedBy?: string, notes?: string): Promise<string> {
-    // inventory:count is a registered action key — a stock-take mutates
-    // stock levels and must be started by a permissioned actor (AUTH-02).
     if (!startedBy || !(await permissionService.can(startedBy, 'inventory:count'))) {
       throw new Error('Permission denied: inventory:count');
     }
@@ -68,7 +79,10 @@ export class InventoryCountService {
     return countId;
   }
 
-  async updateCountedQty(itemId: string, countedQty: number): Promise<void> {
+  async updateCountedQty(itemId: string, countedQty: number | null): Promise<void> {
+    if (countedQty !== null && (!Number.isFinite(countedQty) || countedQty < 0)) {
+      throw new Error('Counted quantity must be zero or greater');
+    }
     await procurementRepository.updateCountedQty(itemId, countedQty);
   }
 
@@ -84,63 +98,105 @@ export class InventoryCountService {
     return procurementRepository.findCountItems(countId);
   }
 
+  computeVarianceSummary(items: ReadonlyArray<InventoryCountItemRow>): CountVarianceSummary {
+    let countedLines = 0;
+    let adjustedLines = 0;
+    let totalVariance = 0;
+    for (const item of items) {
+      if (item.counted_qty === null) continue;
+      countedLines++;
+      const variance = item.counted_qty - item.expected_qty;
+      if (variance !== 0) adjustedLines++;
+      totalVariance += variance;
+    }
+    return {
+      totalLines: items.length,
+      countedLines,
+      adjustedLines,
+      totalVariance,
+    };
+  }
+
   async finaliseCount(countId: string, platform: ECommercePlatform, finalisedBy?: string): Promise<FinaliseResult> {
     try {
-      // inventory:count — finalising commits stock corrections (AUTH-02).
       if (!finalisedBy || !(await permissionService.can(finalisedBy, 'inventory:count'))) {
         return { success: false, adjustedLines: 0, totalVariance: 0, error: 'Permission denied: inventory:count' };
       }
-      const items = await procurementRepository.findCountItems(countId);
-      const variantLines = items.filter(i => i.counted_qty !== null);
+      return await withKeyedLock(`count:${countId}`, async () => {
+        const count = await procurementRepository.findCountById(countId);
+        if (!count) {
+          return { success: false, adjustedLines: 0, totalVariance: 0, error: `Inventory count ${countId} not found` };
+        }
+        if (count.status !== 'in_progress') {
+          return { success: false, adjustedLines: 0, totalVariance: 0, error: `Inventory count ${countId} is '${count.status}'` };
+        }
 
-      let totalVariance = 0;
-      const adjustments = variantLines
-        .map(item => {
+        const items = await procurementRepository.findCountItems(countId);
+        const variantLines = items.filter(i => i.counted_qty !== null);
+
+        let totalVariance = 0;
+        const adjustments: CountMovementUpdate[] = [];
+        for (const item of variantLines) {
           const variance = (item.counted_qty ?? 0) - item.expected_qty;
           totalVariance += variance;
-          return variance !== 0
-            ? { productId: item.product_id, variantId: item.variant_id ?? undefined, quantity: item.counted_qty!, adjustment: false }
-            : null;
-        })
-        .filter((u): u is NonNullable<typeof u> => u !== null);
-
-      // Push corrections to platform — failures are persisted to the pending
-      // inventory queue by RetryingInventoryService and replayed later, so
-      // they're surfaced as platformSyncPending rather than failing the count
-      let platformSyncPending = false;
-      const capabilities = getPlatformCapabilities(platform);
-      if (adjustments.length > 0 && capabilities.inventory !== 'not_recommended') {
-        const inventoryService = InventoryServiceFactory.getInstance().getService(platform);
-        try {
-          const result = await inventoryService.updateInventory(adjustments);
-          platformSyncPending = result.failed > 0;
-        } catch (err) {
-          platformSyncPending = true;
-          this.logger.warn({
-            message: `Inventory correction push failed for count ${countId}: ${err instanceof Error ? err.message : String(err)}`,
-          });
+          if (variance !== 0) {
+            adjustments.push({
+              productId: item.product_id,
+              variantId: item.variant_id ?? undefined,
+              quantity: item.counted_qty!,
+              adjustment: false,
+              reason: 'stock_count',
+              referenceType: 'inventory_count',
+              referenceId: countId,
+              actorId: finalisedBy,
+            });
+          }
         }
-      }
 
-      const now = Date.now();
-      await procurementRepository.updateCountStatus(countId, 'completed', now);
+        let platformSyncPending = false;
+        const capabilities = getPlatformCapabilities(platform);
+        if (adjustments.length > 0 && capabilities.inventory !== 'not_recommended') {
+          const inventoryService = InventoryServiceFactory.getInstance().getService(platform);
+          try {
+            const result = await inventoryService.updateInventory(adjustments);
+            platformSyncPending = result.failed > 0;
+          } catch (err) {
+            platformSyncPending = true;
+            this.logger.warn({
+              message: `Inventory correction push failed for count ${countId}: ${err instanceof Error ? err.message : String(err)}`,
+            });
+          }
+        }
 
-      await auditLogService.log('inventory_count:completed', {
-        userId: finalisedBy,
-        details: `Inventory count ${countId} completed — ${adjustments.length} adjustment(s), total variance ${totalVariance}`,
-        metadata: { countId, adjustedLines: adjustments.length, totalVariance, platformSyncPending },
+        await procurementRepository.updateCountStatus(countId, 'completed', Date.now());
+
+        await auditLogService.log('inventory_count:completed', {
+          userId: finalisedBy,
+          details: `Inventory count ${countId} completed — ${adjustments.length} adjustment(s), total variance ${totalVariance}`,
+          metadata: { countId, adjustedLines: adjustments.length, totalVariance, platformSyncPending },
+        });
+
+        return { success: true, adjustedLines: adjustments.length, totalVariance, platformSyncPending };
       });
-
-      return { success: true, adjustedLines: adjustments.length, totalVariance, platformSyncPending };
     } catch (err) {
       this.logger.error({ message: `Failed to finalise count ${countId}` }, err instanceof Error ? err : new Error(String(err)));
       return { success: false, adjustedLines: 0, totalVariance: 0, error: err instanceof Error ? err.message : 'Finalise failed' };
     }
   }
 
-  async discardCount(countId: string): Promise<void> {
-    await procurementRepository.updateCountStatus(countId, 'discarded');
-    this.logger.info(`Inventory count ${countId} discarded`);
+  async discardCount(countId: string, discardedBy?: string): Promise<void> {
+    if (!discardedBy || !(await permissionService.can(discardedBy, 'inventory:count'))) {
+      throw new Error('Permission denied: inventory:count');
+    }
+    await withKeyedLock(`count:${countId}`, async () => {
+      const count = await procurementRepository.findCountById(countId);
+      if (!count) throw new Error(`Inventory count ${countId} not found`);
+      if (count.status !== 'in_progress') {
+        throw new Error(`Inventory count ${countId} is '${count.status}' and cannot be discarded`);
+      }
+      await procurementRepository.updateCountStatus(countId, 'discarded');
+      this.logger.info(`Inventory count ${countId} discarded`);
+    });
   }
 }
 

@@ -20,14 +20,11 @@ interface WooCommerceInventoryVariation {
 }
 
 /**
- * WooCommerce-specific inventory service implementation
- * Handles WooCommerce inventory API interactions
+ * WooCommerce-specific inventory service implementation.
  */
 export class WooCommerceInventoryService extends BaseInventoryService {
   private apiClient = WooCommerceApiClient.getInstance();
-  /**
-   * Configuration requirements for WooCommerce
-   */
+
   getConfigRequirements(): PlatformConfigRequirements {
     return {
       required: ['storeUrl', 'apiKey', 'apiSecret'],
@@ -35,61 +32,51 @@ export class WooCommerceInventoryService extends BaseInventoryService {
     };
   }
 
-  /**
-   * Get inventory levels for products from WooCommerce
-   */
   async getInventory(productIds: string[]): Promise<InventoryResult> {
     if (!this.isInitialized()) {
       throw new Error('WooCommerce inventory service not initialized');
     }
 
-    try {
-      const items: InventoryResult['items'] = [];
-
-      // WooCommerce API allows fetching multiple products in one request
-      const idsParam = productIds.join(',');
-      const products = await this.apiClient.get<WooCommerceInventoryProduct[]>(`products?include=${idsParam}`);
-
-      // Process main products inventory
-      for (const product of products) {
-        if (product.type === 'simple') {
-          // Simple products have direct stock management
-          items.push({
-            productId: product.id.toString(),
-            quantity: product.stock_quantity || 0,
-            sku: product.sku,
-            updatedAt: new Date(product.date_modified || Date.now()),
-          });
-        } else if (product.type === 'variable' && product.variations && product.variations.length > 0) {
-          // For variable products, we need to fetch each variation's inventory
-          try {
-            const variations = await this.apiClient.get<WooCommerceInventoryVariation[]>(`products/${product.id}/variations`);
-
-            for (const variant of variations) {
-              items.push({
-                productId: product.id.toString(),
-                variantId: variant.id.toString(),
-                quantity: variant.stock_quantity || 0,
-                sku: variant.sku,
-                updatedAt: new Date(variant.date_modified || Date.now()),
-              });
-            }
-          } catch {
-            /* skip variations on error */
-          }
-        }
-      }
-
-      return { items };
-    } catch (error) {
-      this.logger.error({ message: 'Error fetching WooCommerce inventory:' }, error instanceof Error ? error : new Error(String(error)));
+    if (productIds.length === 0) {
       return { items: [] };
     }
+
+    const items: InventoryResult['items'] = [];
+    const idsParam = productIds.join(',');
+    const products = await this.apiClient.get<WooCommerceInventoryProduct[]>(`products?include=${idsParam}`);
+
+    for (const product of products) {
+      if (product.type === 'simple') {
+        items.push({
+          productId: product.id.toString(),
+          quantity: product.stock_quantity ?? 0,
+          sku: product.sku,
+          updatedAt: product.date_modified ? new Date(product.date_modified) : undefined,
+        });
+      } else if (product.type === 'variable' && product.variations && product.variations.length > 0) {
+        try {
+          const variations = await this.apiClient.get<WooCommerceInventoryVariation[]>(`products/${product.id}/variations`);
+          for (const variant of variations) {
+            items.push({
+              productId: product.id.toString(),
+              variantId: variant.id.toString(),
+              quantity: variant.stock_quantity ?? 0,
+              sku: variant.sku,
+              updatedAt: variant.date_modified ? new Date(variant.date_modified) : undefined,
+            });
+          }
+        } catch (error) {
+          this.logger.error(
+            { message: `Error fetching WooCommerce variations for product ${product.id}` },
+            error instanceof Error ? error : new Error(String(error))
+          );
+        }
+      }
+    }
+
+    return { items };
   }
 
-  /**
-   * Update inventory levels in WooCommerce
-   */
   async updateInventory(updates: InventoryUpdate[]): Promise<InventoryUpdateResult> {
     if (!this.isInitialized()) {
       throw new Error('WooCommerce inventory service not initialized');
@@ -101,40 +88,38 @@ export class WooCommerceInventoryService extends BaseInventoryService {
       errors: [],
     };
 
-    try {
-      for (const update of updates) {
-        let newQuantity = update.quantity;
+    for (const update of updates) {
+      try {
+        let newQuantity = Math.max(0, update.quantity);
 
         if (update.adjustment) {
           const currentInventory = await this.getInventory([update.productId]);
           const item = currentInventory.items.find(
-            i => i.productId === update.productId && (!update.variantId || i.variantId === update.variantId)
+            i => i.productId === update.productId && (update.variantId ? i.variantId === update.variantId : !i.variantId)
           );
-          if (item) {
-            newQuantity = Math.max(0, (item.quantity || 0) + update.quantity);
+          if (!item) {
+            throw new Error(`Could not resolve current stock for product ${update.productId}`);
           }
+          newQuantity = Math.max(0, item.quantity + update.quantity);
         }
 
         const endpoint = update.variantId ? `products/${update.productId}/variations/${update.variantId}` : `products/${update.productId}`;
-
         await this.apiClient.put(endpoint, { stock_quantity: newQuantity, manage_stock: true });
         result.successful++;
+      } catch (error) {
+        this.logger.error(
+          { message: `Error updating WooCommerce inventory for product ${update.productId}` },
+          error instanceof Error ? error : new Error(String(error))
+        );
+        result.failed++;
+        result.errors.push({
+          productId: update.productId,
+          variantId: update.variantId,
+          error: error instanceof Error ? error.message : 'Unknown error',
+        });
       }
-
-      return result;
-    } catch (error) {
-      this.logger.error({ message: 'Error updating WooCommerce inventory:' }, error instanceof Error ? error : new Error(String(error)));
-      return {
-        successful: result.successful,
-        failed: updates.length - result.successful,
-        errors: [
-          ...result.errors,
-          {
-            productId: 'general',
-            error: error instanceof Error ? error.message : 'Unknown error',
-          },
-        ],
-      };
     }
+
+    return result;
   }
 }

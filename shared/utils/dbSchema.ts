@@ -7,7 +7,7 @@ const logger = LoggerFactory.getInstance().createLogger('dbSchema');
  * Current database schema version.
  * Bump this number and add a migration block whenever the schema changes.
  */
-export const LATEST_DB_VERSION = 17;
+export const LATEST_DB_VERSION = 18;
 
 /**
  * Initialise (or migrate) the database schema.
@@ -33,6 +33,13 @@ export async function initializeSchema(db: SQLiteDatabase): Promise<void> {
 // ---------------------------------------------------------------------------
 // Migrations
 // ---------------------------------------------------------------------------
+
+async function addColumnIfMissing(db: SQLiteDatabase, table: string, colName: string, ddl: string): Promise<void> {
+  const col = await db.getFirstAsync<{ cid: number }>(`SELECT cid FROM pragma_table_info('${table}') WHERE name = '${colName}'`);
+  if (!col) {
+    await db.runAsync(ddl);
+  }
+}
 
 async function migrateDatabase(db: SQLiteDatabase, fromVersion: number, toVersion: number): Promise<void> {
   await db.withTransactionAsync(async () => {
@@ -966,6 +973,124 @@ async function migrateDatabase(db: SQLiteDatabase, fromVersion: number, toVersio
       }
 
       logger.info('v17 applied.');
+    }
+
+    // ── v18 – Stock movements ledger + purchase module enhancements ──────
+    if (fromVersion < 18) {
+      logger.info('Applying v18: stock_movements, purchase_payments, and procurement columns…');
+
+      await db.runAsync(`
+        CREATE TABLE IF NOT EXISTS stock_movements (
+          id              TEXT PRIMARY KEY NOT NULL,
+          product_id      TEXT NOT NULL,
+          variant_id      TEXT NOT NULL DEFAULT '',
+          sku             TEXT,
+          delta           INTEGER NOT NULL,
+          quantity_before INTEGER NOT NULL,
+          quantity_after  INTEGER NOT NULL,
+          reason          TEXT NOT NULL
+                            CHECK(reason IN (
+                              'sale','return','exchange','purchase_receive','vendor_return',
+                              'transfer_in','transfer_out','stock_count','manual_adjustment',
+                              'damage','loss','opening_stock'
+                            )),
+          reference_type  TEXT
+                            CHECK(reference_type IS NULL OR reference_type IN (
+                              'order','return','purchase_order','vendor_return',
+                              'transfer_order','inventory_count'
+                            )),
+          reference_id    TEXT,
+          unit_cost_cents INTEGER,
+          notes           TEXT,
+          actor_id        TEXT,
+          created_at      INTEGER NOT NULL
+        );
+      `);
+      await db.runAsync(`CREATE INDEX IF NOT EXISTS idx_stock_movements_item ON stock_movements(product_id, variant_id, created_at DESC);`);
+      await db.runAsync(`CREATE INDEX IF NOT EXISTS idx_stock_movements_ref ON stock_movements(reference_type, reference_id);`);
+      await db.runAsync(`CREATE INDEX IF NOT EXISTS idx_stock_movements_created ON stock_movements(created_at DESC);`);
+
+      for (const [colName, ddl] of [
+        ['tax_id', `ALTER TABLE vendors ADD COLUMN tax_id TEXT`],
+        ['payment_terms', `ALTER TABLE vendors ADD COLUMN payment_terms TEXT`],
+        ['currency', `ALTER TABLE vendors ADD COLUMN currency TEXT`],
+        ['is_active', `ALTER TABLE vendors ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1`],
+      ] as const) {
+        await addColumnIfMissing(db, 'vendors', colName, ddl);
+      }
+
+      for (const [colName, ddl] of [
+        ['po_number', `ALTER TABLE purchase_orders ADD COLUMN po_number TEXT`],
+        ['order_type', `ALTER TABLE purchase_orders ADD COLUMN order_type TEXT NOT NULL DEFAULT 'po'`],
+        ['subtotal', `ALTER TABLE purchase_orders ADD COLUMN subtotal REAL NOT NULL DEFAULT 0`],
+        ['discount_amount', `ALTER TABLE purchase_orders ADD COLUMN discount_amount REAL NOT NULL DEFAULT 0`],
+        ['tax_amount', `ALTER TABLE purchase_orders ADD COLUMN tax_amount REAL NOT NULL DEFAULT 0`],
+        ['shipping_cost', `ALTER TABLE purchase_orders ADD COLUMN shipping_cost REAL NOT NULL DEFAULT 0`],
+        ['total_amount', `ALTER TABLE purchase_orders ADD COLUMN total_amount REAL NOT NULL DEFAULT 0`],
+        ['currency', `ALTER TABLE purchase_orders ADD COLUMN currency TEXT`],
+        ['payment_status', `ALTER TABLE purchase_orders ADD COLUMN payment_status TEXT NOT NULL DEFAULT 'unpaid'`],
+        ['paid_amount', `ALTER TABLE purchase_orders ADD COLUMN paid_amount REAL NOT NULL DEFAULT 0`],
+        ['payment_method', `ALTER TABLE purchase_orders ADD COLUMN payment_method TEXT`],
+        ['due_date', `ALTER TABLE purchase_orders ADD COLUMN due_date INTEGER`],
+        ['supplier_invoice_no', `ALTER TABLE purchase_orders ADD COLUMN supplier_invoice_no TEXT`],
+        ['received_at', `ALTER TABLE purchase_orders ADD COLUMN received_at INTEGER`],
+        ['tax_rate', `ALTER TABLE purchase_orders ADD COLUMN tax_rate REAL`],
+      ] as const) {
+        await addColumnIfMissing(db, 'purchase_orders', colName, ddl);
+      }
+      await db.runAsync(`CREATE UNIQUE INDEX IF NOT EXISTS idx_po_number ON purchase_orders(po_number) WHERE po_number IS NOT NULL;`);
+      await db.runAsync(`CREATE INDEX IF NOT EXISTS idx_po_created_at ON purchase_orders(created_at);`);
+      await db.runAsync(`CREATE INDEX IF NOT EXISTS idx_po_expected_date ON purchase_orders(expected_date);`);
+      await db.runAsync(`CREATE INDEX IF NOT EXISTS idx_po_payment_status ON purchase_orders(payment_status);`);
+
+      for (const [colName, ddl] of [
+        ['sku', `ALTER TABLE purchase_order_items ADD COLUMN sku TEXT`],
+        ['option_summary', `ALTER TABLE purchase_order_items ADD COLUMN option_summary TEXT`],
+        ['tax_rate', `ALTER TABLE purchase_order_items ADD COLUMN tax_rate REAL`],
+        ['discount_amount', `ALTER TABLE purchase_order_items ADD COLUMN discount_amount REAL NOT NULL DEFAULT 0`],
+        ['landed_unit_cost', `ALTER TABLE purchase_order_items ADD COLUMN landed_unit_cost REAL`],
+        ['line_total', `ALTER TABLE purchase_order_items ADD COLUMN line_total REAL NOT NULL DEFAULT 0`],
+        ['rejected_qty', `ALTER TABLE purchase_order_items ADD COLUMN rejected_qty INTEGER NOT NULL DEFAULT 0`],
+      ] as const) {
+        await addColumnIfMissing(db, 'purchase_order_items', colName, ddl);
+      }
+
+      for (const [colName, ddl] of [
+        ['debit_note_number', `ALTER TABLE vendor_returns ADD COLUMN debit_note_number TEXT`],
+        ['total_credit', `ALTER TABLE vendor_returns ADD COLUMN total_credit REAL NOT NULL DEFAULT 0`],
+        ['credit_status', `ALTER TABLE vendor_returns ADD COLUMN credit_status TEXT NOT NULL DEFAULT 'pending'`],
+        ['confirmed_at', `ALTER TABLE vendor_returns ADD COLUMN confirmed_at INTEGER`],
+      ] as const) {
+        await addColumnIfMissing(db, 'vendor_returns', colName, ddl);
+      }
+
+      for (const [colName, ddl] of [
+        ['unit_cost', `ALTER TABLE vendor_return_items ADD COLUMN unit_cost REAL NOT NULL DEFAULT 0`],
+        ['line_credit', `ALTER TABLE vendor_return_items ADD COLUMN line_credit REAL NOT NULL DEFAULT 0`],
+      ] as const) {
+        await addColumnIfMissing(db, 'vendor_return_items', colName, ddl);
+      }
+
+      await db.runAsync(`
+        CREATE TABLE IF NOT EXISTS purchase_payments (
+          id                TEXT PRIMARY KEY NOT NULL,
+          purchase_order_id TEXT NOT NULL,
+          vendor_id         TEXT,
+          amount            REAL NOT NULL,
+          method            TEXT NOT NULL,
+          reference         TEXT,
+          notes             TEXT,
+          paid_at           INTEGER NOT NULL,
+          created_by        TEXT,
+          created_at        INTEGER NOT NULL,
+          FOREIGN KEY (purchase_order_id) REFERENCES purchase_orders(id) ON DELETE CASCADE
+        );
+      `);
+      await db.runAsync(`CREATE INDEX IF NOT EXISTS idx_purchase_payments_po ON purchase_payments(purchase_order_id);`);
+      await db.runAsync(`CREATE INDEX IF NOT EXISTS idx_purchase_payments_vendor ON purchase_payments(vendor_id);`);
+      await db.runAsync(`CREATE INDEX IF NOT EXISTS idx_purchase_payments_paid_at ON purchase_payments(paid_at);`);
+
+      logger.info('v18 applied.');
     }
 
     // Stamp the version

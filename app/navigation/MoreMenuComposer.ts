@@ -153,14 +153,14 @@ const MORE_MENU_DEFINITIONS = {
     actionKey: 'customer:edit' as string | undefined,
   },
   Procurement: {
-    label: 'Procurement',
+    label: 'Purchases',
     icon: 'inventory',
     route: 'Procurement' as keyof MoreStackParamList,
     setupGroup: 'advanced' as const,
     color: '#795548',
     capabilityKey: 'inventory' as CapabilityFeatureKey,
     requiresAdapterReady: false,
-    actionKey: 'inventory:adjust' as string | undefined,
+    actionKey: 'purchase_order:create' as string | undefined,
   },
 } as const;
 

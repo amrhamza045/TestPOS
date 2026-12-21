@@ -2,28 +2,31 @@ import { useState, useCallback } from 'react';
 import { InventoryServiceFactory } from '../services/InventoryServiceFactory';
 import { InventoryResult, InventoryUpdate, InventoryUpdateResult } from '../services/InventoryServiceInterface';
 import { ECommercePlatform } from '../../../shared/utils/platforms';
+import { useActivePlatform } from '../../platform-clients/hooks/useActivePlatform';
 import { useLogger } from '../../../shared/hooks/useLogger';
 
+export type InventoryAdjustmentMeta = Omit<InventoryUpdate, 'productId' | 'variantId' | 'quantity' | 'adjustment'>;
+
 /**
- * Hook for inventory operations
- * Provides methods for getting and updating inventory across e-commerce platforms
+ * Hook for inventory operations.
+ * Defaults to the active configured e-commerce platform (or OFFLINE when unset).
  */
-export const useInventory = (platform?: ECommercePlatform) => {
+export const useInventory = (platform?: ECommercePlatform | null) => {
+  const { platform: activePlatform } = useActivePlatform(platform);
+  const resolvedPlatform = activePlatform || ECommercePlatform.OFFLINE;
+
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [inventory, setInventory] = useState<InventoryResult | null>(null);
   const logger = useLogger('useInventory');
 
-  /**
-   * Get inventory for specific product IDs
-   */
   const getInventory = useCallback(
     async (productIds: string[]): Promise<InventoryResult | null> => {
       try {
         setIsLoading(true);
         setError(null);
 
-        const service = InventoryServiceFactory.getInstance().getService(platform || ECommercePlatform.OFFLINE);
+        const service = InventoryServiceFactory.getInstance().getService(resolvedPlatform);
         const result = await service.getInventory(productIds);
         setInventory(result);
         return result;
@@ -36,19 +39,16 @@ export const useInventory = (platform?: ECommercePlatform) => {
         setIsLoading(false);
       }
     },
-    [platform, logger]
+    [resolvedPlatform, logger]
   );
 
-  /**
-   * Update inventory for products
-   */
   const updateInventory = useCallback(
     async (updates: InventoryUpdate[]): Promise<InventoryUpdateResult | null> => {
       try {
         setIsLoading(true);
         setError(null);
 
-        const service = InventoryServiceFactory.getInstance().getService(platform || ECommercePlatform.OFFLINE);
+        const service = InventoryServiceFactory.getInstance().getService(resolvedPlatform);
         const result = await service.updateInventory(updates);
 
         if (result.failed > 0) {
@@ -65,19 +65,17 @@ export const useInventory = (platform?: ECommercePlatform) => {
         setIsLoading(false);
       }
     },
-    [platform, logger]
+    [resolvedPlatform, logger]
   );
 
-  /**
-   * Adjust inventory quantity (increment/decrement)
-   */
   const adjustInventory = useCallback(
-    async (productId: string, adjustment: number, variantId?: string): Promise<boolean> => {
+    async (productId: string, adjustment: number, variantId?: string, meta?: InventoryAdjustmentMeta): Promise<boolean> => {
       const update: InventoryUpdate = {
+        ...meta,
         productId,
         variantId,
         quantity: adjustment,
-        adjustment: true, // This is an adjustment, not absolute value
+        adjustment: true,
       };
 
       const result = await updateInventory([update]);
@@ -86,16 +84,14 @@ export const useInventory = (platform?: ECommercePlatform) => {
     [updateInventory]
   );
 
-  /**
-   * Set absolute inventory quantity
-   */
   const setInventoryQuantity = useCallback(
-    async (productId: string, quantity: number, variantId?: string): Promise<boolean> => {
+    async (productId: string, quantity: number, variantId?: string, meta?: InventoryAdjustmentMeta): Promise<boolean> => {
       const update: InventoryUpdate = {
+        ...meta,
         productId,
         variantId,
         quantity,
-        adjustment: false, // This is an absolute value
+        adjustment: false,
       };
 
       const result = await updateInventory([update]);
@@ -104,14 +100,10 @@ export const useInventory = (platform?: ECommercePlatform) => {
     [updateInventory]
   );
 
-  /**
-   * Get inventory for a single product
-   */
   const getProductInventory = useCallback(
     async (productId: string): Promise<number> => {
       const result = await getInventory([productId]);
       if (result && result.items.length > 0) {
-        // Sum up all variant quantities for the product
         return result.items.reduce((total, item) => total + item.quantity, 0);
       }
       return 0;
@@ -123,6 +115,7 @@ export const useInventory = (platform?: ECommercePlatform) => {
     isLoading,
     error,
     inventory,
+    activePlatform: resolvedPlatform,
     getInventory,
     updateInventory,
     adjustInventory,

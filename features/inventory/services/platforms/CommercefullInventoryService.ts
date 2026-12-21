@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any -- raw platform API response mapping */
 import { InventoryResult, InventoryUpdate, InventoryUpdateResult } from '../InventoryServiceInterface';
 import {
   PlatformInventoryServiceInterface,
@@ -8,6 +7,33 @@ import {
 import { CommercefullApiClient, CommercefullConfig } from '../../../platform-clients/services/clients/commercefull/CommercefullApiClient';
 import { LoggerFactory } from '../../../../shared/services/logger/LoggerFactory';
 
+interface CommercefullInventoryItemRecord {
+  inventoryItemId?: string | number;
+  inventoryId?: string | number;
+  id?: string | number;
+  productId?: string | number;
+  variantId?: string | number;
+  sku?: string;
+  availableQuantity?: number;
+  quantity?: number;
+  updatedAt?: string;
+}
+
+interface CommercefullInventoryListResponse {
+  data?: CommercefullInventoryItemRecord[] | { items?: CommercefullInventoryItemRecord[] };
+}
+
+interface CommercefullInventoryLookupResponse {
+  data?: CommercefullInventoryItemRecord;
+  item?: CommercefullInventoryItemRecord;
+  inventoryItemId?: string | number;
+  inventoryId?: string | number;
+  id?: string | number;
+  productId?: string | number;
+  availableQuantity?: number;
+  quantity?: number;
+}
+
 /**
  * Commercefull platform implementation of the inventory service.
  *
@@ -15,11 +41,6 @@ import { LoggerFactory } from '../../../../shared/services/logger/LoggerFactory'
  *   GET  /business/inventory/items?productId=…        → getInventory (per-product stock)
  *   GET  /business/inventory/items/lookup?productId=… → resolve item for adjustments
  *   POST /business/inventory/locations/:id/adjust     → updateInventory
- *        body: { quantityChange: signed int, reason, transactionTypeCode? }
- *
- * Note: /business/inventory (without /items) lists inventory *locations*
- * (warehouses), not product stock. Stock lives on inventory items keyed by
- * inventoryItemId, which is what the adjust endpoint expects.
  */
 export class CommercefullInventoryService implements PlatformInventoryServiceInterface {
   private initialized = false;
@@ -76,18 +97,19 @@ export class CommercefullInventoryService implements PlatformInventoryServiceInt
       return { items: [] };
     }
 
-    try {
-      // The items endpoint filters by a single productId; query per product
-      // and aggregate stock across inventory locations.
-      const aggregated = new Map<string, { productId: string; variantId?: string; quantity: number; sku?: string; updatedAt?: Date }>();
+    const aggregated = new Map<string, { productId: string; variantId?: string; quantity: number; sku?: string; updatedAt?: Date }>();
+    let lastError: unknown;
+    let succeeded = 0;
 
-      for (const productId of productIds) {
-        const data = await this.apiClient.get<any>('/business/inventory/items', {
+    for (const productId of productIds) {
+      try {
+        const data = await this.apiClient.get<CommercefullInventoryListResponse>('/business/inventory/items', {
           productId: String(productId),
           limit: '100',
         });
-        const payload = data?.data || {};
-        const items = Array.isArray(payload) ? payload : payload.items || [];
+        succeeded++;
+        const payload = data?.data;
+        const items = Array.isArray(payload) ? payload : payload?.items || [];
 
         for (const item of items) {
           const variantId = item.variantId ? String(item.variantId) : undefined;
@@ -101,21 +123,25 @@ export class CommercefullInventoryService implements PlatformInventoryServiceInt
               productId: String(item.productId || productId),
               variantId,
               quantity: available,
-              sku: item.sku || '',
+              sku: item.sku || undefined,
               updatedAt: item.updatedAt ? new Date(item.updatedAt) : undefined,
             });
           }
         }
+      } catch (error) {
+        lastError = error;
+        this.logger.error(
+          { message: `Error fetching inventory from Commercefull for product ${productId}` },
+          error instanceof Error ? error : new Error(String(error))
+        );
       }
-
-      return { items: Array.from(aggregated.values()) };
-    } catch (error) {
-      this.logger.error(
-        { message: 'Error fetching inventory from Commercefull' },
-        error instanceof Error ? error : new Error(String(error))
-      );
-      return { items: [] };
     }
+
+    if (succeeded === 0 && lastError) {
+      throw lastError instanceof Error ? lastError : new Error(String(lastError));
+    }
+
+    return { items: Array.from(aggregated.values()) };
   }
 
   async updateInventory(updates: InventoryUpdate[]): Promise<InventoryUpdateResult> {
@@ -125,8 +151,6 @@ export class CommercefullInventoryService implements PlatformInventoryServiceInt
 
     const result: InventoryUpdateResult = { successful: 0, failed: 0, errors: [] };
 
-    // Commercefull adjusts inventory one location item at a time with a
-    // signed quantityChange.
     for (const update of updates) {
       try {
         const item = await this.lookupInventoryItem(update);
@@ -141,14 +165,12 @@ export class CommercefullInventoryService implements PlatformInventoryServiceInt
           throw new Error(`Inventory item for product ${update.productId} has no location id`);
         }
 
-        // adjustment=true → quantity is a delta; otherwise it's an absolute
-        // target, so compute the delta from current stock.
         const quantityChange =
           (update.adjustment ?? true) ? update.quantity : update.quantity - (item.availableQuantity ?? item.quantity ?? 0);
 
         await this.apiClient.post(`/business/inventory/locations/${inventoryLocationId}/adjust`, {
           quantityChange,
-          reason: 'POS inventory update',
+          reason: update.reason || 'POS inventory update',
         });
         result.successful++;
       } catch (error) {
@@ -164,12 +186,11 @@ export class CommercefullInventoryService implements PlatformInventoryServiceInt
     return result;
   }
 
-  /** Resolve the inventory item (stock record) for a product/variant. */
-  private async lookupInventoryItem(update: InventoryUpdate): Promise<any | null> {
+  private async lookupInventoryItem(update: InventoryUpdate): Promise<CommercefullInventoryItemRecord | null> {
     const params: Record<string, string> = { productId: String(update.productId) };
     if (update.variantId) params.variantId = String(update.variantId);
 
-    const data = await this.apiClient.get<any>('/business/inventory/items/lookup', params);
+    const data = await this.apiClient.get<CommercefullInventoryLookupResponse>('/business/inventory/items/lookup', params);
     const item = data?.data || data?.item || data;
     return item && (item.inventoryItemId || item.inventoryId || item.id || item.productId) ? item : null;
   }

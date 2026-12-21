@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, Alert, RefreshControl } from 'react-native';
+import { View, Text, Alert, RefreshControl, Platform } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useNavigation } from '@react-navigation/native';
@@ -20,6 +20,7 @@ import { useCurrency } from '../../platform-clients/hooks/useCurrency';
 import { useLogger } from '../../../shared/hooks/useLogger';
 import { PrinterServiceFactory } from '../../hardware/services/printer/PrinterServiceFactory';
 import { useOrderHistory } from '../hooks/useOrderHistory';
+import { useManagerApproval } from '../../authentication/hooks/useManagerApproval';
 import { useCheckoutContext } from '../../checkout/contexts/CheckoutProvider';
 import { posConfig } from '../../platform-clients/services/config/POSConfigService';
 import { getFiscalService } from '../../fiscal/services/FiscalServiceFactory';
@@ -68,6 +69,7 @@ const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = () => {
   // Receipt preview state
   const [selectedOrder, setSelectedOrder] = useState<LocalOrder | null>(null);
   const [showReceiptModal, setShowReceiptModal] = useState(false);
+  const { requestApproval } = useManagerApproval();
 
   const handlePrintReceipt = useCallback((order: LocalOrder) => {
     setSelectedOrder(order);
@@ -75,16 +77,22 @@ const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = () => {
   }, []);
 
   const handleExchange = useCallback(
-    (orderId: string) => {
+    async (orderId: string) => {
+      const approved = await requestApproval('exchange:process');
+      if (!approved) return;
       navigation.navigate('Exchange', { orderId });
     },
-    [navigation]
+    [navigation, requestApproval]
   );
 
   const handlePrintReceiptConfirm = useCallback(async () => {
     if (!selectedOrder) return;
     const printerService = PrinterServiceFactory.getInstance();
     if (!printerService.isConnectedToPrinter()) {
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        window.print();
+        return;
+      }
       Alert.alert('No Printer', 'No printer connected. Please connect a printer in Settings → Printer.');
       return;
     }
@@ -186,6 +194,10 @@ const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = () => {
     if (!currentReport) return;
     const printerService = PrinterServiceFactory.getInstance();
     if (!printerService.isConnectedToPrinter()) {
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        window.print();
+        return;
+      }
       Alert.alert('No Printer', 'No printer connected. Please connect a printer in Settings → Printer.');
       return;
     }

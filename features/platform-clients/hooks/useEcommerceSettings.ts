@@ -135,6 +135,7 @@ export const useEcommerceSettings = () => {
 
   // Track if we've already initialized
   const initialized = useRef(false);
+  const latestSettingsRef = useRef<ECommerceSettings>(DEFAULT_ECOMMERCE_SETTINGS);
 
   // Track if we're currently updating our state
   const isUpdating = useRef(false);
@@ -154,12 +155,13 @@ export const useEcommerceSettings = () => {
       logger.info({ message: 'Loading e-commerce settings' });
       const settings = await EcommerceSettingsStorage.load<ECommerceSettings>();
       if (settings) {
+        latestSettingsRef.current = settings;
         setEcommerceSettings(settings);
         originalSettings.current = { ...settings };
         logger.info({ message: 'E-commerce settings loaded successfully' });
 
-        // Also load currentPlatform from storage to match useEcommerceConfig behavior
-        const storedPlatform = await keyValueRepository.getItem('ecommercePlatform');
+        // Fall back to settings.platform so offline/saved configs don't look unconfigured
+        const storedPlatform = (await keyValueRepository.getItem('ecommercePlatform')) || (settings.enabled && settings.platform ? settings.platform : null);
         if (storedPlatform) {
           setCurrentPlatform(storedPlatform as ECommercePlatform);
           setIsInitialized(true);
@@ -247,18 +249,19 @@ export const useEcommerceSettings = () => {
 
   // Save settings to storage
   const saveSettings = useCallback(async () => {
+    const settingsToSave = latestSettingsRef.current;
     try {
       logger.info({ message: 'Saving e-commerce settings' });
-      await EcommerceSettingsStorage.save(ecommerceSettings);
+      await EcommerceSettingsStorage.save(settingsToSave);
       setHasUnsavedChanges(false);
 
       // Update platform state when saving settings
-      if (ecommerceSettings.enabled && ecommerceSettings.platform) {
+      if (settingsToSave.enabled && settingsToSave.platform) {
         // Store platform selection
-        await keyValueRepository.setItem('ecommercePlatform', ecommerceSettings.platform);
-        setCurrentPlatform(ecommerceSettings.platform as ECommercePlatform);
+        await keyValueRepository.setItem('ecommercePlatform', settingsToSave.platform);
+        setCurrentPlatform(settingsToSave.platform as ECommercePlatform);
         setIsInitialized(true);
-        logger.info({ message: 'E-commerce platform updated', platform: ecommerceSettings.platform });
+        logger.info({ message: 'E-commerce platform updated', platform: settingsToSave.platform });
 
         // Configure all service factories with the new settings
         const configBridge = ServiceConfigBridge.getInstance();
@@ -284,7 +287,7 @@ export const useEcommerceSettings = () => {
       Alert.alert('Error', 'Failed to save settings');
       return false;
     }
-  }, [ecommerceSettings, logger]);
+  }, [logger]);
 
   // Reset to default settings
   const resetToDefaults = useCallback(() => {
@@ -294,7 +297,8 @@ export const useEcommerceSettings = () => {
 
   // Update local state and mark changes as unsaved
   const updateSettings = useCallback((updates: Partial<ECommerceSettings>) => {
-    setEcommerceSettings(current => ({
+    const current = latestSettingsRef.current;
+    const next: ECommerceSettings = {
       ...current,
       ...updates,
       ...(updates.shopify && {
@@ -324,7 +328,9 @@ export const useEcommerceSettings = () => {
       ...(updates.offline && {
         offline: { ...current.offline, ...updates.offline },
       }),
-    }));
+    };
+    latestSettingsRef.current = next;
+    setEcommerceSettings(next);
     setHasUnsavedChanges(true);
   }, []);
 

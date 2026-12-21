@@ -106,6 +106,7 @@ function createMockOrderItemRepo(): jest.Mocked<OrderItemRepository> {
   return {
     createMany: jest.fn(),
     findByOrderId: jest.fn().mockResolvedValue([]),
+    findByOrderIds: jest.fn().mockResolvedValue([]),
     deleteByOrderId: jest.fn(),
   } as jest.Mocked<OrderItemRepository>;
 }

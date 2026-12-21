@@ -36,6 +36,10 @@ jest.mock('../../basket/contexts/BasketStateProvider', () => ({
   useBasketState: jest.fn(),
 }));
 
+jest.mock('../../basket/contexts/BasketActionsProvider', () => ({
+  useBasketActions: () => ({ clearBasket: jest.fn().mockResolvedValue(undefined) }),
+}));
+
 jest.mock('../contexts/CheckoutProvider', () => ({
   useCheckoutContext: jest.fn(),
 }));

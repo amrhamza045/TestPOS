@@ -8,7 +8,7 @@ import { WixProductService } from './platforms/WixProductService';
 import { PrestaShopProductService } from './platforms/PrestaShopProductService';
 import { CommercefullProductService } from './platforms/CommercefullProductService';
 import { CompositeProductService } from './platforms/CompositeProductService';
-import { OfflineProductService } from './platforms/OfflineProductService';
+import { OfflineProductService, offlineProductService } from './platforms/OfflineProductService';
 import { instoreApiProductService } from './platforms/InstoreApiProductService';
 import { instoreApiConfig } from '../../../multi-register/services/InstoreApiConfig';
 import { PlatformProductConfig, PlatformProductServiceInterface } from './platforms/PlatformProductServiceInterface';
@@ -35,7 +35,7 @@ export class ProductServiceFactory {
   private compositeService: CompositeProductService | null = null;
 
   private constructor() {
-    this.offlineDefaultService = new OfflineProductService();
+    this.offlineDefaultService = offlineProductService;
   }
 
   public static getInstance(): ProductServiceFactory {
@@ -163,13 +163,15 @@ export class ProductServiceFactory {
 
       case ECommercePlatform.OFFLINE:
         if (!this.offlineService) {
-          this.offlineService = new OfflineProductService(config);
-          this.offlineService.initialize().catch(err => {
-            this.logger.error(
-              { message: 'Failed to initialize Offline product service:' },
-              err instanceof Error ? err : new Error(String(err))
-            );
-          });
+          this.offlineService = offlineProductService;
+          if (!this.offlineService.isInitialized()) {
+            this.offlineService.initialize().catch(err => {
+              this.logger.error(
+                { message: 'Failed to initialize Offline product service:' },
+                err instanceof Error ? err : new Error(String(err))
+              );
+            });
+          }
         }
         return this.offlineService;
 
@@ -316,13 +318,15 @@ export class ProductServiceFactory {
         break;
 
       case ECommercePlatform.OFFLINE:
-        this.offlineService = new OfflineProductService(config);
-        this.offlineService.initialize().catch(err => {
-          this.logger.error(
-            { message: 'Failed to initialize Offline product service with config:' },
-            err instanceof Error ? err : new Error(String(err))
-          );
-        });
+        this.offlineService = offlineProductService;
+        if (!this.offlineService.isInitialized()) {
+          this.offlineService.initialize().catch(err => {
+            this.logger.error(
+              { message: 'Failed to initialize Offline product service with config:' },
+              err instanceof Error ? err : new Error(String(err))
+            );
+          });
+        }
         break;
 
       default:

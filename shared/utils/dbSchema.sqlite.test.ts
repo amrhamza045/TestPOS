@@ -154,3 +154,142 @@ describe('v15 — fiscal chain schema', () => {
     ).rejects.toThrow(/CHECK/i);
   });
 });
+
+describe('v18 — stock movements and purchase enhancements', () => {
+  it('creates stock_movements and purchase_payments and extends procurement tables', async () => {
+    const db = openDb();
+    await initializeSchema(db);
+
+    for (const table of ['stock_movements', 'purchase_payments']) {
+      const row = await db.getFirstAsync<{ name: string }>(`SELECT name FROM sqlite_master WHERE type='table' AND name = ?`, [table]);
+      expect(row?.name).toBe(table);
+    }
+
+    const colNames = async (table: string) => (await db.getAllAsync<{ name: string }>(`SELECT name FROM pragma_table_info('${table}')`)).map(c => c.name);
+
+    expect(await colNames('stock_movements')).toEqual(
+      expect.arrayContaining([
+        'id',
+        'product_id',
+        'variant_id',
+        'sku',
+        'delta',
+        'quantity_before',
+        'quantity_after',
+        'reason',
+        'reference_type',
+        'reference_id',
+        'unit_cost_cents',
+        'notes',
+        'actor_id',
+        'created_at',
+      ])
+    );
+    expect(await colNames('vendors')).toEqual(expect.arrayContaining(['tax_id', 'payment_terms', 'currency', 'is_active']));
+    expect(await colNames('purchase_orders')).toEqual(
+      expect.arrayContaining([
+        'po_number',
+        'order_type',
+        'subtotal',
+        'discount_amount',
+        'tax_amount',
+        'shipping_cost',
+        'total_amount',
+        'currency',
+        'payment_status',
+        'paid_amount',
+        'payment_method',
+        'due_date',
+        'supplier_invoice_no',
+        'received_at',
+        'tax_rate',
+      ])
+    );
+    expect(await colNames('purchase_order_items')).toEqual(
+      expect.arrayContaining(['sku', 'option_summary', 'tax_rate', 'discount_amount', 'landed_unit_cost', 'line_total', 'rejected_qty'])
+    );
+    expect(await colNames('vendor_returns')).toEqual(
+      expect.arrayContaining(['debit_note_number', 'total_credit', 'credit_status', 'confirmed_at'])
+    );
+    expect(await colNames('vendor_return_items')).toEqual(expect.arrayContaining(['unit_cost', 'line_credit']));
+    expect(await colNames('purchase_payments')).toEqual(
+      expect.arrayContaining(['id', 'purchase_order_id', 'vendor_id', 'amount', 'method', 'reference', 'notes', 'paid_at', 'created_by', 'created_at'])
+    );
+  });
+
+  it('enforces stock_movements reason/reference_type CHECK constraints and unique non-null po_number', async () => {
+    const db = openDb();
+    await initializeSchema(db);
+
+    await expect(
+      db.runAsync(
+        `INSERT INTO stock_movements (id, product_id, variant_id, delta, quantity_before, quantity_after, reason, reference_type, reference_id, created_at)
+         VALUES ('m1', 'p1', '', 5, 0, 5, 'purchase_receive', 'purchase_order', 'po1', 1)`
+      )
+    ).resolves.toBeDefined();
+    await expect(
+      db.runAsync(
+        `INSERT INTO stock_movements (id, product_id, variant_id, delta, quantity_before, quantity_after, reason, created_at)
+         VALUES ('m2', 'p1', '', 1, 5, 6, 'invalid_reason', 2)`
+      )
+    ).rejects.toThrow(/CHECK/i);
+    await expect(
+      db.runAsync(
+        `INSERT INTO stock_movements (id, product_id, variant_id, delta, quantity_before, quantity_after, reason, reference_type, created_at)
+         VALUES ('m3', 'p1', '', 1, 5, 6, 'manual_adjustment', 'bogus_ref', 2)`
+      )
+    ).rejects.toThrow(/CHECK/i);
+
+    await db.runAsync(
+      `INSERT INTO purchase_orders (id, status, po_number, created_at, updated_at) VALUES ('po1', 'draft', NULL, 1, 1)`
+    );
+    await db.runAsync(
+      `INSERT INTO purchase_orders (id, status, po_number, created_at, updated_at) VALUES ('po2', 'draft', NULL, 2, 2)`
+    );
+    await db.runAsync(
+      `INSERT INTO purchase_orders (id, status, po_number, created_at, updated_at) VALUES ('po3', 'draft', 'PO-0001', 3, 3)`
+    );
+    await expect(
+      db.runAsync(`INSERT INTO purchase_orders (id, status, po_number, created_at, updated_at) VALUES ('po4', 'draft', 'PO-0001', 4, 4)`)
+    ).rejects.toThrow(/UNIQUE/i);
+  });
+
+  it('upgrades a v17 database without losing existing procurement rows', async () => {
+    const real = new DatabaseSync(':memory:');
+    const db = new NodeSqliteAdapter(real) as unknown as SQLiteDatabase;
+
+    await db.execAsync(`
+      CREATE TABLE vendors (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, contact_name TEXT, email TEXT, phone TEXT, address TEXT, notes TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, deleted_at INTEGER);
+      CREATE TABLE purchase_orders (id TEXT PRIMARY KEY NOT NULL, vendor_id TEXT, status TEXT NOT NULL DEFAULT 'draft', expected_date INTEGER, notes TEXT, ordered_at INTEGER, created_by TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+      CREATE TABLE purchase_order_items (id TEXT PRIMARY KEY NOT NULL, purchase_order_id TEXT NOT NULL, product_id TEXT NOT NULL, variant_id TEXT, product_name TEXT NOT NULL, ordered_qty INTEGER NOT NULL, received_qty INTEGER NOT NULL DEFAULT 0, unit_cost REAL NOT NULL DEFAULT 0);
+      CREATE TABLE vendor_returns (id TEXT PRIMARY KEY NOT NULL, purchase_order_id TEXT NOT NULL, vendor_id TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', notes TEXT, created_by TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+      CREATE TABLE vendor_return_items (id TEXT PRIMARY KEY NOT NULL, vendor_return_id TEXT NOT NULL, product_id TEXT NOT NULL, variant_id TEXT, product_name TEXT NOT NULL, return_qty INTEGER NOT NULL, reason TEXT);
+      INSERT INTO vendors (id, name, created_at, updated_at) VALUES ('v1', 'Acme', 10, 10);
+      INSERT INTO purchase_orders (id, vendor_id, status, created_at, updated_at) VALUES ('po-legacy', 'v1', 'ordered', 10, 10);
+      INSERT INTO purchase_order_items (id, purchase_order_id, product_id, product_name, ordered_qty, received_qty, unit_cost) VALUES ('poi-1', 'po-legacy', 'p1', 'Shirt', 5, 0, 12.5);
+      PRAGMA user_version = 17;
+    `);
+
+    await initializeSchema(db);
+
+    const { user_version } = (await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version'))!;
+    expect(user_version).toBe(LATEST_DB_VERSION);
+
+    const vendor = await db.getFirstAsync<{ name: string; is_active: number }>('SELECT name, is_active FROM vendors WHERE id = ?', ['v1']);
+    expect(vendor).toEqual({ name: 'Acme', is_active: 1 });
+
+    const po = await db.getFirstAsync<{ order_type: string; payment_status: string; total_amount: number }>(
+      'SELECT order_type, payment_status, total_amount FROM purchase_orders WHERE id = ?',
+      ['po-legacy']
+    );
+    expect(po).toEqual({ order_type: 'po', payment_status: 'unpaid', total_amount: 0 });
+
+    const item = await db.getFirstAsync<{ unit_cost: number; rejected_qty: number }>(
+      'SELECT unit_cost, rejected_qty FROM purchase_order_items WHERE id = ?',
+      ['poi-1']
+    );
+    expect(item).toEqual({ unit_cost: 12.5, rejected_qty: 0 });
+
+    real.close();
+  });
+});

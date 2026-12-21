@@ -4,6 +4,7 @@ import { ScannerServiceFactory, ScannerType } from '../../hardware/services/scan
 import { ScannerServiceInterface } from '../../hardware/services/scanner/ScannerServiceInterface';
 import { keyValueRepository } from '../../../shared/repositories/KeyValueRepository';
 import { useLogger } from '../../../shared/hooks/useLogger';
+import { useTranslate } from '../../../shared/hooks/useTranslate';
 import { findInventoryScanMatch, InventoryItem } from '../utils/inventoryScanner.utils';
 
 export type { InventoryItem };
@@ -15,14 +16,14 @@ interface UseInventoryScannerReturn {
 
 /**
  * Manages barcode scanner lifecycle for the Inventory screen.
- * On scan: matches by SKU or productId, calls onMatch with the item key and name.
- * On no match: shows an alert.
+ * On scan: matches by barcode, then SKU, then productId.
  */
-export function useInventoryScanner(
+export const useInventoryScanner = (
   inventoryItems: InventoryItem[],
   onMatch: (itemKey: string, itemName: string, quantity: number) => void
-): UseInventoryScannerReturn {
+): UseInventoryScannerReturn => {
   const logger = useLogger('useInventoryScanner');
+  const { t } = useTranslate();
   const [scanModeActive, setScanModeActive] = useState(false);
   const scannerServiceRef = useRef<ScannerServiceInterface | null>(null);
   const scanListenerRef = useRef<string | null>(null);
@@ -42,10 +43,10 @@ export function useInventoryScanner(
       if (match) {
         onMatch(match.itemKey, match.itemName, match.quantity);
       } else {
-        Alert.alert('Not Found', `No inventory item found for barcode: ${barcode}`);
+        Alert.alert(t('inventory.scanner.notFoundTitle'), t('inventory.scanner.notFoundMessage', { barcode }));
       }
     },
-    [inventoryItems, onMatch]
+    [inventoryItems, onMatch, t]
   );
 
   const toggleScanMode = useCallback(async () => {
@@ -69,7 +70,7 @@ export function useInventoryScanner(
 
       const connected = await service.connect(settings?.deviceId ?? '');
       if (!connected) {
-        Alert.alert('Scanner Error', 'Could not connect to scanner. Check Settings → Scanner.');
+        Alert.alert(t('inventory.scanner.errorTitle'), t('inventory.scanner.connectError'));
         return;
       }
       scannerServiceRef.current = service;
@@ -78,9 +79,8 @@ export function useInventoryScanner(
     } catch (err) {
       logger.error({ message: 'Failed to start inventory scanner' }, err instanceof Error ? err : new Error(String(err)));
     }
-  }, [scanModeActive, stopScanner, handleScan, logger]);
+  }, [scanModeActive, stopScanner, handleScan, logger, t]);
 
-  // Cleanup on unmount
   useEffect(() => {
     return () => {
       stopScanner();
@@ -88,4 +88,4 @@ export function useInventoryScanner(
   }, [stopScanner]);
 
   return { scanModeActive, toggleScanMode };
-}
+};

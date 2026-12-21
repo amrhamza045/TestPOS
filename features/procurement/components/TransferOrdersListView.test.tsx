@@ -3,6 +3,14 @@ import { renderUi, hasText, pressByText } from '../../../tests/testUtils';
 import { TransferOrdersListView } from './TransferOrdersListView';
 import type { TransferOrderRow } from '../repositories/ProcurementRepository';
 
+jest.mock('../../../shared/contexts/ThemeProvider', () => ({
+  useTheme: () => ({ colors: require('../../../shared/utils/theme').lightColors }),
+}));
+
+jest.mock('../../../shared/hooks/useTranslate', () => ({
+  useTranslate: () => ({ t: (key: string) => key }),
+}));
+
 const transfer: TransferOrderRow = {
   id: 'to-1',
   from_location: 'Main Store',
@@ -26,27 +34,25 @@ const baseProps = {
 describe('TransferOrdersListView', () => {
   it('renders transfer cards with route and status', async () => {
     const tree = await renderUi(<TransferOrdersListView {...baseProps} />);
-    expect(hasText(tree, 'Transfer Orders')).toBe(true);
+    expect(hasText(tree, 'purchases.transfers.title')).toBe(true);
     expect(hasText(tree, 'Main Store → Warehouse')).toBe(true);
-    expect(hasText(tree, 'draft')).toBe(true);
+    expect(hasText(tree, 'purchases.transfers.status.draft')).toBe(true);
   });
 
-  it('fires onSelectTransfer when a card is pressed', async () => {
+  it('fires onSelectTransfer and onStatusFilterChange', async () => {
     const onSelectTransfer = jest.fn();
-    const tree = await renderUi(<TransferOrdersListView {...baseProps} onSelectTransfer={onSelectTransfer} />);
+    const onStatusFilterChange = jest.fn();
+    const tree = await renderUi(
+      <TransferOrdersListView {...baseProps} onSelectTransfer={onSelectTransfer} onStatusFilterChange={onStatusFilterChange} />
+    );
     await pressByText(tree, 'Main Store → Warehouse');
     expect(onSelectTransfer).toHaveBeenCalledWith(transfer);
-  });
-
-  it('fires onStatusFilterChange for a filter chip', async () => {
-    const onStatusFilterChange = jest.fn();
-    const tree = await renderUi(<TransferOrdersListView {...baseProps} onStatusFilterChange={onStatusFilterChange} />);
-    await pressByText(tree, 'received');
+    await pressByText(tree, 'purchases.transfers.status.received');
     expect(onStatusFilterChange).toHaveBeenCalledWith('received');
   });
 
-  it('shows the empty state when there are no transfers', async () => {
+  it('shows empty state when there are no transfers', async () => {
     const tree = await renderUi(<TransferOrdersListView {...baseProps} transfers={[]} />);
-    expect(hasText(tree, 'No transfer orders found')).toBe(true);
+    expect(hasText(tree, 'purchases.transfers.empty')).toBe(true);
   });
 });

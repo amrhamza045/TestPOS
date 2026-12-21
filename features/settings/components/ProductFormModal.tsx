@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, TextInput, Modal } from 'react-native';
 import { productManagementStyles as styles } from './productManagementStyles';
-import type { ProductFormData } from '../utils/productFormData';
+import { CLOTHING_COLOR_PRESETS, CLOTHING_SIZE_PRESETS, type ProductFormData } from '../utils/productFormData';
 
 interface ProductFormModalProps {
   visible: boolean;
@@ -22,7 +22,20 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
   onFormChange,
   onCancel,
   onSubmit,
-}) => (
+}) => {
+  const [showOptional, setShowOptional] = useState(false);
+
+  const toggleOption = (key: 'sizes' | 'colors', value: string) => {
+    const current = formData[key] ?? [];
+    const next = current.includes(value) ? current.filter(v => v !== value) : [...current, value];
+    onFormChange({ ...formData, [key]: next });
+  };
+
+  const sizeCount = formData.sizes?.length ?? 0;
+  const colorCount = formData.colors?.length ?? 0;
+  const variantCount = (sizeCount || 1) * (colorCount || 1);
+
+  return (
   <Modal visible={visible} animationType="slide" transparent>
     <View style={styles.modalOverlay}>
       <View style={styles.modalContent}>
@@ -35,16 +48,6 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
             value={formData.title}
             onChangeText={text => onFormChange({ ...formData, title: text })}
             placeholder="Product title"
-          />
-
-          <Text style={styles.inputLabel}>Description</Text>
-          <TextInput
-            style={[styles.input, styles.textArea]}
-            value={formData.description}
-            onChangeText={text => onFormChange({ ...formData, description: text })}
-            placeholder="Product description"
-            multiline
-            numberOfLines={3}
           />
 
           <Text style={styles.inputLabel}>Price *</Text>
@@ -83,6 +86,42 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
             keyboardType="number-pad"
           />
 
+          <Text style={styles.inputLabel}>Sizes (optional)</Text>
+          <View style={styles.categorySelector}>
+            {CLOTHING_SIZE_PRESETS.map(size => {
+              const selected = formData.sizes?.includes(size) ?? false;
+              return (
+                <TouchableOpacity
+                  key={size}
+                  style={[styles.categoryOption, selected && styles.categoryOptionSelected]}
+                  onPress={() => toggleOption('sizes', size)}
+                >
+                  <Text style={[styles.categoryOptionText, selected && styles.categoryOptionTextSelected]}>{size}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <Text style={styles.inputLabel}>Colors (optional)</Text>
+          <View style={styles.categorySelector}>
+            {CLOTHING_COLOR_PRESETS.map(color => {
+              const selected = formData.colors?.includes(color) ?? false;
+              return (
+                <TouchableOpacity
+                  key={color}
+                  style={[styles.categoryOption, selected && styles.categoryOptionSelected]}
+                  onPress={() => toggleOption('colors', color)}
+                >
+                  <Text style={[styles.categoryOptionText, selected && styles.categoryOptionTextSelected]}>{color}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          {(sizeCount > 0 || colorCount > 0) && (
+            <Text style={styles.productStock}>Generates {variantCount} size/color variant(s)</Text>
+          )}
+
           <Text style={styles.inputLabel}>Category</Text>
           <View style={styles.categorySelector}>
             <TouchableOpacity
@@ -104,15 +143,33 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
             ))}
           </View>
 
-          <Text style={styles.inputLabel}>Image URL</Text>
-          <TextInput
-            style={styles.input}
-            value={formData.imageUrl}
-            onChangeText={text => onFormChange({ ...formData, imageUrl: text })}
-            placeholder="https://example.com/image.jpg"
-            autoCapitalize="none"
-            keyboardType="url"
-          />
+          <TouchableOpacity onPress={() => setShowOptional(v => !v)} style={{ marginTop: 12 }}>
+            <Text style={styles.inputLabel}>{showOptional ? '▼ Hide optional details' : '▶ Optional: Description & Image URL'}</Text>
+          </TouchableOpacity>
+
+          {showOptional && (
+            <>
+              <Text style={styles.inputLabel}>Description</Text>
+              <TextInput
+                style={[styles.input, styles.textArea]}
+                value={formData.description}
+                onChangeText={text => onFormChange({ ...formData, description: text })}
+                placeholder="Product description"
+                multiline
+                numberOfLines={3}
+              />
+
+              <Text style={styles.inputLabel}>Image URL</Text>
+              <TextInput
+                style={styles.input}
+                value={formData.imageUrl}
+                onChangeText={text => onFormChange({ ...formData, imageUrl: text })}
+                placeholder="https://example.com/image.jpg"
+                autoCapitalize="none"
+                keyboardType="url"
+              />
+            </>
+          )}
 
           <View style={styles.modalButtons}>
             <TouchableOpacity style={[styles.modalButton, styles.cancelButton]} onPress={onCancel}>
@@ -126,4 +183,5 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
       </View>
     </View>
   </Modal>
-);
+  );
+};

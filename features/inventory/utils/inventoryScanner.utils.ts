@@ -8,6 +8,7 @@ export interface InventoryItem {
   variantId?: string;
   name: string;
   sku?: string;
+  barcode?: string;
   quantity: number;
 }
 
@@ -18,15 +19,29 @@ export interface ScanMatch {
 }
 
 /**
+ * Build a stable composite key identifying a product or product+variant row.
+ */
+export function buildInventoryItemKey(productId: string, variantId?: string): string {
+  return `${productId}-${variantId || ''}`;
+}
+
+/**
  * Find the inventory item that matches a scanned barcode.
- * Matches on SKU first, then productId.
+ * Strictly prioritizes barcode, then SKU, then productId.
  * Returns null when no match is found.
  */
 export function findInventoryScanMatch(barcode: string, items: InventoryItem[]): ScanMatch | null {
-  const match = items.find(item => item.sku === barcode || item.productId === barcode);
+  const code = barcode.trim();
+  if (!code) return null;
+
+  const match =
+    items.find(item => item.barcode !== undefined && item.barcode === code) ??
+    items.find(item => item.sku !== undefined && item.sku === code) ??
+    items.find(item => item.productId === code);
+
   if (!match) return null;
   return {
-    itemKey: `${match.productId}-${match.variantId || ''}`,
+    itemKey: buildInventoryItemKey(match.productId, match.variantId),
     itemName: match.name,
     quantity: match.quantity,
   };

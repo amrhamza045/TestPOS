@@ -1,14 +1,25 @@
-/* eslint-disable @typescript-eslint/no-explicit-any -- raw platform API response mapping */
 import { InventoryResult, InventoryUpdate, InventoryUpdateResult } from '../InventoryServiceInterface';
 import { PlatformInventoryConfig, PlatformConfigRequirements } from './PlatformInventoryServiceInterface';
 import { BaseInventoryService } from './BaseInventoryService';
 import { PrestaShopApiClient } from '../../../platform-clients/services/clients/prestashop/PrestaShopApiClient';
 
+interface PrestaShopStockAvailable {
+  id: number | string;
+  id_product_attribute?: number | string | null;
+  reference?: string;
+  quantity?: number | string;
+}
+
+interface PrestaShopStockResponse {
+  stock_availables?: PrestaShopStockAvailable[];
+}
+
 /**
- * PrestaShop-specific inventory service implementation
+ * PrestaShop-specific inventory service implementation.
  */
 export class PrestaShopInventoryService extends BaseInventoryService {
   private apiClient = PrestaShopApiClient.getInstance();
+
   getConfigRequirements(): PlatformConfigRequirements {
     return {
       required: ['storeUrl', 'apiKey'],
@@ -32,8 +43,8 @@ export class PrestaShopInventoryService extends BaseInventoryService {
 
       if (!this.apiClient.isInitialized()) {
         this.apiClient.configure({
-          storeUrl: this.config.storeUrl as string,
-          apiKey: this.config.apiKey as string,
+          storeUrl: this.config.storeUrl,
+          apiKey: this.config.apiKey,
         });
         await this.apiClient.initialize();
       }
@@ -56,41 +67,45 @@ export class PrestaShopInventoryService extends BaseInventoryService {
     }
 
     const items: InventoryResult['items'] = [];
+    let lastError: unknown;
+    let succeeded = 0;
 
-    try {
-      for (const productId of productIds) {
-        try {
-          const data = await this.apiClient.get<any>(`stock_availables?output_format=JSON&filter[id_product]=${productId}&display=full`);
-          const stockItems = data.stock_availables || [];
+    for (const productId of productIds) {
+      try {
+        const data = await this.apiClient.get<PrestaShopStockResponse>(
+          `stock_availables?output_format=JSON&filter[id_product]=${productId}&display=full`
+        );
+        succeeded++;
+        const stockItems = data.stock_availables || [];
 
-          for (const stockItem of stockItems) {
-            items.push({
-              productId,
-              variantId: stockItem.id_product_attribute ? String(stockItem.id_product_attribute) : productId,
-              sku: stockItem.reference,
-              quantity: parseInt(stockItem.quantity || '0', 10),
-            });
-          }
-
-          if (stockItems.length === 0) {
-            items.push({ productId, variantId: productId, quantity: 0 });
-          }
-        } catch (error) {
-          this.logger.error(
-            { message: `Error fetching inventory for product ${productId}:` },
-            error instanceof Error ? error : new Error(String(error))
-          );
+        for (const stockItem of stockItems) {
+          const attrId = stockItem.id_product_attribute;
+          const hasVariant = attrId !== undefined && attrId !== null && String(attrId) !== '0' && String(attrId) !== '';
+          items.push({
+            productId,
+            variantId: hasVariant ? String(attrId) : undefined,
+            sku: stockItem.reference,
+            quantity: parseInt(String(stockItem.quantity ?? '0'), 10),
+          });
         }
-      }
 
-      return { items };
-    } catch (error) {
-      this.logger.error(
-        { message: 'Error fetching inventory from PrestaShop:' },
-        error instanceof Error ? error : new Error(String(error))
-      );
-      return { items };
+        if (stockItems.length === 0) {
+          items.push({ productId, quantity: 0 });
+        }
+      } catch (error) {
+        lastError = error;
+        this.logger.error(
+          { message: `Error fetching inventory for product ${productId}:` },
+          error instanceof Error ? error : new Error(String(error))
+        );
+      }
     }
+
+    if (productIds.length > 0 && succeeded === 0 && lastError) {
+      throw lastError instanceof Error ? lastError : new Error(String(lastError));
+    }
+
+    return { items };
   }
 
   async updateInventory(updates: InventoryUpdate[]): Promise<InventoryUpdateResult> {
@@ -106,17 +121,16 @@ export class PrestaShopInventoryService extends BaseInventoryService {
 
     for (const update of updates) {
       try {
-        // First get the stock_available ID
-        const searchData = await this.apiClient.get<any>(
+        const searchData = await this.apiClient.get<PrestaShopStockResponse>(
           `stock_availables?output_format=JSON&filter[id_product]=${update.productId}&display=full`
         );
         const stockItems = searchData.stock_availables || [];
+        const hasDistinctVariant = Boolean(update.variantId && update.variantId !== update.productId);
 
-        // Find the right stock item (by variant or default)
-        // Note: id_product_attribute === 0 means the base product (no variant)
-        let stockItem =
-          stockItems.find((s: any) =>
-            update.variantId
+        // id_product_attribute === 0 represents the base product (no variant).
+        const stockItem =
+          stockItems.find(s =>
+            hasDistinctVariant
               ? String(s.id_product_attribute) === update.variantId
               : s.id_product_attribute === 0 || s.id_product_attribute === '0' || s.id_product_attribute === null
           ) || stockItems[0];
@@ -125,18 +139,16 @@ export class PrestaShopInventoryService extends BaseInventoryService {
           throw new Error('Stock record not found');
         }
 
-        // Calculate new quantity
-        let newQuantity = update.quantity;
+        let newQuantity = Math.max(0, update.quantity);
         if (update.adjustment === true) {
-          newQuantity = parseInt(stockItem.quantity || '0', 10) + update.quantity;
+          newQuantity = Math.max(0, parseInt(String(stockItem.quantity ?? '0'), 10) + update.quantity);
         }
 
-        // Update the stock
         await this.apiClient.put(`stock_availables/${stockItem.id}?output_format=JSON`, {
           stock_available: {
             id: stockItem.id,
             id_product: update.productId,
-            id_product_attribute: update.variantId || 0,
+            id_product_attribute: hasDistinctVariant ? update.variantId : 0,
             quantity: newQuantity,
           },
         });
@@ -145,6 +157,7 @@ export class PrestaShopInventoryService extends BaseInventoryService {
         result.failed++;
         result.errors.push({
           productId: update.productId,
+          variantId: update.variantId,
           error: error instanceof Error ? error.message : String(error),
         });
       }

@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any -- raw platform API response mapping */
 import { InventoryResult, InventoryUpdate, InventoryUpdateResult } from '../InventoryServiceInterface';
 
 /**
@@ -19,7 +18,14 @@ export interface PlatformInventoryConfig {
   storeUrl?: string;
   storeHash?: string;
   apiVersion?: string;
-  [key: string]: any;
+  username?: string;
+  password?: string;
+  sourceCode?: string;
+  apiUrl?: string;
+  siteId?: string;
+  accountId?: string;
+  clientId?: string;
+  [key: string]: string | number | boolean | undefined;
 }
 
 /**

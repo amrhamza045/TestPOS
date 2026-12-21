@@ -17,6 +17,7 @@ import enCommon from './en/common.json';
 import esCommon from './es/common.json';
 import frCommon from './fr/common.json';
 import deCommon from './de/common.json';
+import arCommon from './ar/common.json';
 
 // Define supported languages
 const LANGUAGES = {
@@ -24,6 +25,7 @@ const LANGUAGES = {
   es: 'Español',
   fr: 'Français',
   de: 'Deutsch',
+  ar: 'العربية',
 } as const;
 
 export type LanguageCode = keyof typeof LANGUAGES;
@@ -46,6 +48,7 @@ export const initI18n = async () => {
       es: { translation: esCommon },
       fr: { translation: frCommon },
       de: { translation: deCommon },
+      ar: { translation: arCommon },
     },
     lng: SUPPORTED_LANGUAGE_CODES.includes(deviceLanguage as LanguageCode) ? deviceLanguage : 'en',
     fallbackLng: 'en',

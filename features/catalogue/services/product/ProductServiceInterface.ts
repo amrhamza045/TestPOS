@@ -67,6 +67,8 @@ export interface ProductVariant {
   barcode?: string;
   price: number;
   compareAtPrice?: number;
+  /** Unit cost price (for margin/COGS and moving weighted-average costing) */
+  costPrice?: number;
   inventoryQuantity: number;
   /** Whether the platform tracks stock for this variant. Undefined = unknown (treated as tracked). */
   trackInventory?: boolean;

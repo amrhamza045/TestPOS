@@ -46,14 +46,28 @@ export type MoreStackParamList = {
   Exchange: { orderId: string } | undefined;
   CustomerProfile: { email: string };
   Customers: undefined;
-  Vendors: undefined;
-  PurchaseOrders: undefined;
-  InventoryCount: undefined;
+  Vendors: { vendorId?: string } | undefined;
+  PurchaseOrders:
+    | {
+        prefillItem?: {
+          productId: string;
+          variantId?: string;
+          productName: string;
+          sku?: string;
+          suggestedQty?: number;
+          vendorId?: string;
+          unitCost?: number;
+        };
+        mode?: 'list' | 'create' | 'quick_purchase';
+      }
+    | undefined;
+  InventoryCount: { startNew?: boolean } | undefined;
   Procurement: undefined;
   TransferOrders: undefined;
   VendorReturns: undefined;
   ReorderPointConfig: undefined;
   BarcodeLabelPrint: undefined;
+  StockMovements: { productId?: string; variantId?: string; itemName?: string } | undefined;
 };
 
 /**

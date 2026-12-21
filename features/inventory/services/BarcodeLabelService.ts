@@ -11,6 +11,7 @@ import { PrinterServiceFactory } from '../../hardware/services/printer/PrinterSe
 import { LoggerFactory } from '../../../shared/services/logger/LoggerFactory';
 import { auditLogService } from '../../../shared/services/audit/AuditLogService';
 import { toCsv } from '../../../shared/utils/csv';
+import { formatMoney } from '../../../shared/utils/money';
 
 export interface LabelData {
   productId: string;
@@ -38,6 +39,13 @@ export interface PrintResult {
   error?: string;
 }
 
+const MAX_CODE128_PAYLOAD_LENGTH = 253; // 255 minus 2-byte "{B" subset prefix
+
+function sanitizeBarcodeData(raw: string): string {
+  // Code 128B accepts printable ASCII (0x20..0x7E)
+  return raw.replace(/[^\x20-\x7E]/g, '').slice(0, MAX_CODE128_PAYLOAD_LENGTH);
+}
+
 export class BarcodeLabelService {
   private static instance: BarcodeLabelService;
   private logger = LoggerFactory.getInstance().createLogger('BarcodeLabelService');
@@ -54,7 +62,7 @@ export class BarcodeLabelService {
   /**
    * Print barcode labels for products
    */
-  async printLabels(labels: LabelData[], format: LabelFormat, printedBy?: string): Promise<PrintResult> {
+  async printLabels(labels: LabelData[], format: LabelFormat, printedBy?: string, currencyCode: string = 'GBP'): Promise<PrintResult> {
     try {
       const printerFactory = PrinterServiceFactory.getInstance();
 
@@ -69,7 +77,7 @@ export class BarcodeLabelService {
 
       for (const label of labels) {
         try {
-          const escPosCommands = this.generateLabelCommands(label, format);
+          const escPosCommands = this.generateLabelCommands(label, format, currencyCode);
 
           // Print the specified quantity
           for (let i = 0; i < label.quantity; i++) {
@@ -107,13 +115,13 @@ export class BarcodeLabelService {
   /**
    * Export label data to CSV as fallback when printer unavailable
    */
-  async exportToCsv(labels: LabelData[]): Promise<string> {
+  async exportToCsv(labels: LabelData[], currencyCode: string = 'GBP'): Promise<string> {
     const headers = ['Product Name', 'SKU', 'Barcode', 'Price', 'Quantity'];
     const rows = labels.map(label => [
       label.name,
       label.sku || '',
       label.barcode || label.sku || label.productId,
-      label.price ? `$${label.price.toFixed(2)}` : '',
+      label.price !== undefined ? formatMoney(label.price, currencyCode) : '',
       label.quantity.toString(),
     ]);
 
@@ -130,7 +138,7 @@ export class BarcodeLabelService {
   /**
    * Generate ESC/POS commands for a single label
    */
-  private generateLabelCommands(label: LabelData, format: LabelFormat): string {
+  private generateLabelCommands(label: LabelData, format: LabelFormat, currencyCode: string): string {
     const ESC = '\x1B';
     const GS = '\x1D';
 
@@ -164,26 +172,25 @@ export class BarcodeLabelService {
       commands += 'SKU: ' + label.sku + '\n';
     }
 
-    // Barcode (use SKU, barcode field, or productId as fallback)
-    const barcodeData = label.barcode || label.sku || label.productId;
+    // Barcode (Code 128B requires "{B" subset prefix and total payload byte length)
+    const barcodeData = sanitizeBarcodeData(label.barcode || label.sku || label.productId);
     if (barcodeData) {
-      // Set barcode parameters
       commands += GS + 'h' + '\x40'; // Barcode height (64 dots)
       commands += GS + 'w' + '\x02'; // Barcode width (2 dots)
       commands += GS + 'H' + '\x02'; // Print HRI below barcode
       commands += GS + 'f' + '\x00'; // Font for HRI
 
-      // Print Code 128 barcode
+      const payload = '{B' + barcodeData;
       commands += GS + 'k' + '\x49'; // Code 128
-      commands += String.fromCharCode(barcodeData.length); // Length
-      commands += barcodeData; // Data
+      commands += String.fromCharCode(payload.length);
+      commands += payload;
     }
 
     // Price (if enabled and available)
     if (format.includePrice && label.price !== undefined) {
       commands += '\n';
       commands += GS + '!' + '\x11'; // Double size for price
-      commands += '$' + label.price.toFixed(2) + '\n';
+      commands += formatMoney(label.price, currencyCode) + '\n';
     }
 
     // Cut paper (if supported)

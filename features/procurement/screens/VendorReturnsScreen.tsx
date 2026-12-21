@@ -1,15 +1,18 @@
 /**
  * VendorReturnsScreen
  *
- * Lists vendor returns with status filter. Supports create and confirm flows.
- * Manager/admin only.
+ * Lists vendor returns (debit notes) with status filter, supports creating
+ * returns against partially received OR fully received POs (capped at
+ * received - already returned qty), and confirming/cancelling returns.
  */
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { Alert } from 'react-native';
+import { useTranslate } from '../../../shared/hooks/useTranslate';
+import { useCurrency } from '../../platform-clients/hooks/useCurrency';
 import { procurementService } from '../services/ProcurementService';
 import { vendorService } from '../services/VendorService';
-import {
+import type {
   VendorReturnRow,
   VendorReturnItemRow,
   PurchaseOrderRow,
@@ -27,39 +30,42 @@ type ViewMode = 'list' | 'detail' | 'create';
 
 const VendorReturnsScreen: React.FC = () => {
   const { user } = useAuthContext();
+  const currency = useCurrency();
+  const { t } = useTranslate();
   const { ecommerceSettings } = useEcommerceSettings();
-  const platform = (ecommerceSettings?.platform ?? 'offline') as ECommercePlatform;
+  const platform = (ecommerceSettings?.platform ?? ECommercePlatform.OFFLINE) as ECommercePlatform;
 
   const [returns, setReturns] = useState<VendorReturnRow[]>([]);
   const [vendors, setVendors] = useState<VendorRow[]>([]);
   const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrderRow[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(true);
   const [view, setView] = useState<ViewMode>('list');
   const [statusFilter, setStatusFilter] = useState<VendorReturnStatusFilter>('all');
   const [selectedReturn, setSelectedReturn] = useState<VendorReturnRow | null>(null);
   const [returnItems, setReturnItems] = useState<VendorReturnItemRow[]>([]);
   const [processing, setProcessing] = useState(false);
 
-  // Create form state
   const [selectedPOId, setSelectedPOId] = useState('');
   const [selectedVendorId, setSelectedVendorId] = useState('');
   const [notes, setNotes] = useState('');
   const [poItems, setPoItems] = useState<PurchaseOrderItemRow[]>([]);
+  const [alreadyReturnedByKey, setAlreadyReturnedByKey] = useState<Map<string, number>>(new Map());
   const [returnQtys, setReturnQtys] = useState<ReturnQtyEntry>({});
 
   const load = useCallback(async () => {
-    setLoading(true);
+    setIsLoading(true);
     try {
-      const [allReturns, allVendors, allPOs] = await Promise.all([
+      const [allReturns, allVendors, receivedPOs, partialPOs] = await Promise.all([
         procurementService.findAllVendorReturns(statusFilter === 'all' ? undefined : statusFilter),
-        vendorService.findAll(),
+        vendorService.findAll({ includeInactive: true }),
         procurementService.findAllPOs('received'),
+        procurementService.findAllPOs('partially_received'),
       ]);
       setReturns(allReturns);
       setVendors(allVendors);
-      setPurchaseOrders(allPOs);
+      setPurchaseOrders([...partialPOs, ...receivedPOs]);
     } finally {
-      setLoading(false);
+      setIsLoading(false);
     }
   }, [statusFilter]);
 
@@ -79,6 +85,7 @@ const VendorReturnsScreen: React.FC = () => {
     setSelectedVendorId('');
     setNotes('');
     setPoItems([]);
+    setAlreadyReturnedByKey(new Map());
     setReturnQtys({});
     setView('create');
   };
@@ -87,45 +94,52 @@ const VendorReturnsScreen: React.FC = () => {
     setSelectedPOId(poId);
     if (!poId) {
       setPoItems([]);
+      setAlreadyReturnedByKey(new Map());
       setReturnQtys({});
       return;
     }
 
     const po = purchaseOrders.find(p => p.id === poId);
-    if (po) {
-      setSelectedVendorId(po.vendor_id ?? '');
-      const items = await procurementService.findPOItems(poId);
-      setPoItems(items);
-      const qtys: ReturnQtyEntry = {};
-      items.forEach(item => {
-        qtys[item.id] = { qty: '', reason: '' };
-      });
-      setReturnQtys(qtys);
+    if (!po) return;
+    setSelectedVendorId(po.vendor_id ?? '');
+    const [items, alreadyReturned] = await Promise.all([
+      procurementService.findPOItems(poId),
+      procurementService.getAlreadyReturnedQtyByPO(poId),
+    ]);
+    setPoItems(items);
+    setAlreadyReturnedByKey(alreadyReturned);
+    const qtys: ReturnQtyEntry = {};
+    for (const item of items) {
+      qtys[item.id] = { qty: '', reason: '' };
     }
+    setReturnQtys(qtys);
   };
 
   const handleCreate = async () => {
     if (!selectedPOId || !selectedVendorId) {
-      Alert.alert('Validation Error', 'Please select a purchase order.');
+      Alert.alert(t('purchases.common.error'), t('purchases.returns.selectPORequired'));
       return;
     }
 
-    const itemsToReturn = Object.entries(returnQtys)
-      .filter(([_, data]) => parseInt(data.qty, 10) > 0)
-      .map(([itemId, data]) => {
-        const poItem = poItems.find(i => i.id === itemId);
-        return {
-          poItemId: itemId,
-          productId: poItem!.product_id,
-          variantId: poItem!.variant_id ?? null,
-          productName: poItem!.product_name,
-          returnQty: parseInt(data.qty, 10),
-          reason: data.reason || null,
-        };
-      });
+    const itemsToReturn = Object.entries(returnQtys).flatMap(([itemId, data]) => {
+      const qty = parseInt(data.qty, 10) || 0;
+      if (qty <= 0) return [];
+      const poItem = poItems.find(i => i.id === itemId);
+      if (!poItem) return [];
+      return [
+        {
+          productId: poItem.product_id,
+          variantId: poItem.variant_id ?? null,
+          productName: poItem.product_name,
+          returnQty: qty,
+          unitCost: poItem.landed_unit_cost && poItem.landed_unit_cost > 0 ? poItem.landed_unit_cost : poItem.unit_cost,
+          reason: data.reason.trim() || null,
+        },
+      ];
+    });
 
     if (itemsToReturn.length === 0) {
-      Alert.alert('Validation Error', 'Please enter at least one return quantity.');
+      Alert.alert(t('purchases.common.error'), t('purchases.returns.qtyRequired'));
       return;
     }
 
@@ -134,16 +148,14 @@ const VendorReturnsScreen: React.FC = () => {
       await procurementService.createVendorReturn({
         purchaseOrderId: selectedPOId,
         vendorId: selectedVendorId,
-        notes: notes || null,
+        notes: notes.trim() || null,
         items: itemsToReturn,
         createdBy: user?.id ?? null,
       });
-
-      Alert.alert('Success', 'Vendor return created successfully.');
-      load();
+      await load();
       setView('list');
     } catch (err) {
-      Alert.alert('Error', err instanceof Error ? err.message : 'Failed to create vendor return');
+      Alert.alert(t('purchases.common.error'), err instanceof Error ? err.message : t('purchases.returns.createFailed'));
     } finally {
       setProcessing(false);
     }
@@ -151,19 +163,23 @@ const VendorReturnsScreen: React.FC = () => {
 
   const handleConfirm = async () => {
     if (!selectedReturn) return;
-    Alert.alert('Confirm Return', 'Confirm this vendor return? Inventory will be decremented for all returned items.', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('purchases.returns.confirmAction'), t('purchases.returns.confirmMessage'), [
+      { text: t('purchases.common.cancel'), style: 'cancel' },
       {
-        text: 'Confirm',
+        text: t('purchases.returns.confirmAction'),
         onPress: async () => {
           setProcessing(true);
           try {
-            await procurementService.confirmVendorReturn(selectedReturn.id, platform, user?.id);
-            Alert.alert('Success', 'Vendor return confirmed. Inventory decremented.');
-            load();
+            const res = await procurementService.confirmVendorReturn(selectedReturn.id, platform, user?.id);
+            if (!res.success) {
+              Alert.alert(t('purchases.common.error'), res.error ?? t('purchases.returns.confirmFailed'));
+              return;
+            }
+            if (res.platformSyncPending) {
+              Alert.alert(t('purchases.returns.confirmAction'), t('purchases.receive.syncPendingWarning'));
+            }
+            await load();
             setView('list');
-          } catch (err) {
-            Alert.alert('Error', err instanceof Error ? err.message : 'Failed to confirm return');
           } finally {
             setProcessing(false);
           }
@@ -174,20 +190,19 @@ const VendorReturnsScreen: React.FC = () => {
 
   const handleCancel = async () => {
     if (!selectedReturn) return;
-    Alert.alert('Cancel Return', 'Cancel this vendor return?', [
-      { text: 'No', style: 'cancel' },
+    Alert.alert(t('purchases.common.cancel'), t('purchases.returns.cancelMessage'), [
+      { text: t('purchases.common.no'), style: 'cancel' },
       {
-        text: 'Cancel Return',
+        text: t('purchases.common.cancel'),
         style: 'destructive',
         onPress: async () => {
           setProcessing(true);
           try {
             await procurementService.cancelVendorReturn(selectedReturn.id, user?.id);
-            Alert.alert('Success', 'Vendor return cancelled.');
-            load();
+            await load();
             setView('list');
           } catch (err) {
-            Alert.alert('Error', err instanceof Error ? err.message : 'Failed to cancel return');
+            Alert.alert(t('purchases.common.error'), err instanceof Error ? err.message : t('purchases.returns.cancelFailed'));
           } finally {
             setProcessing(false);
           }
@@ -199,10 +214,7 @@ const VendorReturnsScreen: React.FC = () => {
   const updateReturnQty = (itemId: string, field: 'qty' | 'reason', value: string) => {
     setReturnQtys(prev => ({
       ...prev,
-      [itemId]: {
-        ...prev[itemId],
-        [field]: value,
-      },
+      [itemId]: { ...(prev[itemId] ?? { qty: '', reason: '' }), [field]: value },
     }));
   };
 
@@ -212,8 +224,9 @@ const VendorReturnsScreen: React.FC = () => {
       <VendorReturnsListView
         returns={filteredReturns}
         vendors={vendors}
+        currencyCode={currency.code}
         statusFilter={statusFilter}
-        isLoading={loading}
+        isLoading={isLoading}
         onStatusFilterChange={setStatusFilter}
         onCreate={openCreate}
         onSelectReturn={openDetail}
@@ -227,7 +240,8 @@ const VendorReturnsScreen: React.FC = () => {
       <VendorReturnDetailView
         vendorReturn={selectedReturn}
         items={returnItems}
-        vendorName={vendor?.name ?? 'Unknown'}
+        vendorName={vendor?.name ?? t('purchases.vendors.unknown')}
+        currencyCode={currency.code}
         isProcessing={processing}
         onBack={() => setView('list')}
         onConfirm={handleConfirm}
@@ -244,7 +258,9 @@ const VendorReturnsScreen: React.FC = () => {
       selectedVendorId={selectedVendorId}
       notes={notes}
       poItems={poItems}
+      alreadyReturnedByKey={alreadyReturnedByKey}
       returnQtys={returnQtys}
+      currencyCode={currency.code}
       isProcessing={processing}
       onBack={() => setView('list')}
       onSelectPO={handlePOSelect}

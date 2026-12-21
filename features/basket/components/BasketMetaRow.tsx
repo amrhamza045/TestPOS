@@ -9,20 +9,26 @@ interface BasketMetaRowProps {
   customerName?: string;
   hasOrderNote: boolean;
   orderNoteVisible: boolean;
+  hasDiscount?: boolean;
+  discountVisible?: boolean;
   onAddCustomer: () => void;
   onRemoveCustomer: () => void;
   onToggleOrderNote: () => void;
+  onToggleDiscount?: () => void;
 }
 
-/** Customer badge/add button + order-note toggle row. */
+/** Customer badge/add button + order-note + optional discount toggle row. */
 export const BasketMetaRow: React.FC<BasketMetaRowProps> = ({
   customerEmail,
   customerName,
   hasOrderNote,
   orderNoteVisible,
+  hasDiscount,
+  discountVisible,
   onAddCustomer,
   onRemoveCustomer,
   onToggleOrderNote,
+  onToggleDiscount,
 }) => (
   <View style={styles.metaRow}>
     {customerEmail ? (
@@ -60,5 +66,16 @@ export const BasketMetaRow: React.FC<BasketMetaRowProps> = ({
       <MaterialIcons name="sticky-note-2" size={16} color={hasOrderNote ? lightColors.primary : lightColors.textSecondary} />
       <Text style={styles.metaButtonText}>Note</Text>
     </Pressable>
+    {onToggleDiscount && (
+      <Pressable
+        style={state => [styles.metaButton, (discountVisible || hasDiscount) && styles.metaButtonActive, interactionStyle(state)]}
+        onPress={onToggleDiscount}
+        accessibilityLabel="Manual discount"
+        accessibilityRole="button"
+      >
+        <MaterialIcons name="local-offer" size={16} color={hasDiscount ? lightColors.primary : lightColors.textSecondary} />
+        <Text style={[styles.metaButtonText, hasDiscount && { color: lightColors.primary }]}>Discount</Text>
+      </Pressable>
+    )}
   </View>
 );

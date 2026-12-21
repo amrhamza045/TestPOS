@@ -13,7 +13,7 @@
  */
 
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { View, Text, FlatList, ActivityIndicator, TextInput } from 'react-native';
+import { View, Text, FlatList, ActivityIndicator, TextInput, Pressable, Alert } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { lightColors, hitTarget } from '../../../shared/utils/theme';
 import { BasketBlockers } from './BasketBlockers';
@@ -25,6 +25,7 @@ import { BasketItem, useBasketState } from '../contexts/BasketStateProvider';
 import { useBasketActions } from '../contexts/BasketActionsProvider';
 import { useCheckoutContext } from '../../checkout/contexts/CheckoutProvider';
 import { useSale } from '../../checkout/contexts/SaleProvider';
+import { useManagerApproval } from '../../authentication/hooks/useManagerApproval';
 import { posConfig } from '../../platform-clients/services/config/POSConfigService';
 import { TenderBar } from '../../checkout/components/TenderBar';
 import type { TenderShortcut } from '../../checkout/hooks/useCheckout';
@@ -62,7 +63,11 @@ export const BasketPanel: React.FC<BasketPanelProps> = ({ platform, onCheckout, 
   const [selectedLineId, setSelectedLineId] = useState<string | null>(null);
   const [noteEditLineId, setNoteEditLineId] = useState<string | null>(null);
   const [orderNoteVisible, setOrderNoteVisible] = useState(false);
+  const [discountVisible, setDiscountVisible] = useState(false);
+  const [discountMode, setDiscountMode] = useState<'pct' | 'fixed'>('pct');
+  const [discountInput, setDiscountInput] = useState('');
   const [customerModalVisible, setCustomerModalVisible] = useState(false);
+  const { requestApproval } = useManagerApproval();
   const [isSyncing, setIsSyncing] = useState(false);
   const [flashLineId, setFlashLineId] = useState<string | null>(null);
 
@@ -258,16 +263,59 @@ export const BasketPanel: React.FC<BasketPanelProps> = ({ platform, onCheckout, 
         </View>
       )}
 
-      {/* Customer + order note */}
+      {/* Customer + order note + manual discount */}
       <BasketMetaRow
         customerEmail={basket?.customerEmail}
         customerName={basket?.customerName}
         hasOrderNote={!!basket?.note}
         orderNoteVisible={orderNoteVisible}
+        hasDiscount={!!basket?.discountAmount && basket.discountAmount > 0}
+        discountVisible={discountVisible}
         onAddCustomer={() => setCustomerModalVisible(true)}
         onRemoveCustomer={() => setCustomer(undefined, undefined)}
         onToggleOrderNote={() => setOrderNoteVisible(!orderNoteVisible)}
+        onToggleDiscount={async () => {
+          if (!discountVisible) {
+            const ok = await requestApproval('discount:manual');
+            if (!ok) return;
+          }
+          setDiscountVisible(!discountVisible);
+        }}
       />
+
+      {discountVisible && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 }}>
+          <Pressable
+            onPress={() => setDiscountMode(m => (m === 'pct' ? 'fixed' : 'pct'))}
+            style={[styles.metaButton, styles.metaButtonActive]}
+            accessibilityRole="button"
+          >
+            <Text style={{ color: lightColors.primary, fontWeight: '600' }}>{discountMode === 'pct' ? '%' : currency.symbol}</Text>
+          </Pressable>
+          <TextInput
+            style={[styles.orderNoteInput, { flex: 1, marginBottom: 0 }]}
+            placeholder={discountMode === 'pct' ? 'Discount % (e.g. 10)' : `Amount (${currency.symbol})`}
+            placeholderTextColor={lightColors.textHint}
+            value={discountInput}
+            onChangeText={setDiscountInput}
+            keyboardType="decimal-pad"
+          />
+          <Pressable
+            onPress={() => {
+              const val = parseFloat(discountInput);
+              if (!Number.isFinite(val) || val <= 0) return;
+              const code = discountMode === 'pct' ? `MANUAL_PCT_${val}` : `MANUAL_AMT_${Math.round(val * 100)}`;
+              void applyDiscount(code)
+                .then(() => setDiscountVisible(false))
+                .catch(err => Alert.alert('Discount Error', err instanceof Error ? err.message : 'Invalid discount'));
+            }}
+            style={[styles.metaButton, styles.metaButtonActive]}
+            accessibilityRole="button"
+          >
+            <Text style={{ color: lightColors.primary, fontWeight: '600' }}>Apply</Text>
+          </Pressable>
+        </View>
+      )}
 
       {orderNoteVisible && (
         <TextInput

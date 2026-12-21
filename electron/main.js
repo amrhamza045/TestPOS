@@ -1,7 +1,6 @@
-const { app, BrowserWindow, ipcMain, Menu, safeStorage, shell, session } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu, safeStorage, shell, session, protocol } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const { fileURLToPath } = require('url');
 
 // Keep a global reference to prevent garbage collection
 let mainWindow = null;
@@ -11,7 +10,48 @@ let mainWindow = null;
 // leaks into the environment.
 const isDev = !app.isPackaged && process.env.NODE_ENV === 'development';
 const DEV_ORIGIN = 'http://localhost:19006';
-const PRODUCTION_INDEX_PATH = path.resolve(__dirname, '..', 'dist', 'index.html');
+const APP_SCHEME = 'app';
+const APP_HOST = 'retailpos';
+const APP_ORIGIN = `${APP_SCHEME}://${APP_HOST}`;
+const PRODUCTION_DIST_DIR = path.resolve(__dirname, '..', 'dist');
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.wasm': 'application/wasm',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.webp': 'image/webp',
+  '.ttf': 'font/ttf',
+  '.otf': 'font/otf',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.map': 'application/json; charset=utf-8',
+};
+
+// Must be called before app.whenReady(). Treating app:// as a standard secure
+// scheme lets Expo's root-relative /_expo/... and /assets/... URLs resolve
+// properly, enables fetch() for wa-sqlite.wasm, and allows SharedArrayBuffer
+// when paired with COOP/COEP response headers.
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: APP_SCHEME,
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      corsEnabled: true,
+      stream: true,
+      codeCache: true,
+    },
+  },
+]);
 const SECRET_KEY_PATTERN = /^[A-Za-z0-9][A-Za-z0-9:._-]{0,255}$/;
 const MAX_SECRET_LENGTH = 1024 * 1024;
 const MAX_PRINTER_PAYLOAD_LENGTH = 1024 * 1024;
@@ -87,7 +127,7 @@ function createWindow() {
     // Open DevTools in development
     mainWindow.webContents.openDevTools({ mode: 'detach' });
   } else {
-    mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
+    mainWindow.loadURL(`${APP_ORIGIN}/index.html`);
   }
 
   // Open external links in the default browser. Production is HTTPS-only so a
@@ -201,7 +241,7 @@ function isTrustedIpcSender(event) {
     if (isDev) {
       return parsed.origin === DEV_ORIGIN;
     }
-    return parsed.protocol === 'file:' && path.resolve(fileURLToPath(parsed)) === PRODUCTION_INDEX_PATH;
+    return parsed.origin === APP_ORIGIN;
   } catch {
     return false;
   }
@@ -582,18 +622,73 @@ app.whenReady().then(() => {
     "frame-ancestors 'none'",
   ].join('; ');
 
+  const securityHeaders = {
+    'Content-Security-Policy': contentSecurityPolicy,
+    'Cross-Origin-Opener-Policy': 'same-origin',
+    'Cross-Origin-Embedder-Policy': 'require-corp',
+    'Cross-Origin-Resource-Policy': 'same-origin',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
+  };
+
   defaultSession.webRequest.onHeadersReceived({ urls: ['*://*/*'] }, (details, callback) => {
-    const responseHeaders = {
-      ...details.responseHeaders,
-      'Content-Security-Policy': [contentSecurityPolicy],
-      'Cross-Origin-Opener-Policy': ['same-origin'],
-      'Cross-Origin-Embedder-Policy': ['require-corp'],
-      'X-Content-Type-Options': ['nosniff'],
-      'Referrer-Policy': ['no-referrer'],
-      'Permissions-Policy': ['camera=(), microphone=(), geolocation=(), payment=()'],
-    };
+    const responseHeaders = { ...details.responseHeaders };
+    for (const [key, value] of Object.entries(securityHeaders)) {
+      responseHeaders[key] = [value];
+    }
     callback({ responseHeaders });
   });
+
+  if (!isDev) {
+    protocol.handle(APP_SCHEME, async request => {
+      const parsed = new URL(request.url);
+      if (parsed.host !== APP_HOST) {
+        return new Response('Forbidden', { status: 403 });
+      }
+
+      let decodedPath;
+      try {
+        decodedPath = decodeURIComponent(parsed.pathname);
+      } catch {
+        return new Response('Bad Request', { status: 400 });
+      }
+
+      const relativePath = decodedPath === '/' ? 'index.html' : decodedPath.replace(/^\/+/, '');
+      let filePath = path.resolve(PRODUCTION_DIST_DIR, relativePath);
+
+      if (filePath !== PRODUCTION_DIST_DIR && !filePath.startsWith(PRODUCTION_DIST_DIR + path.sep)) {
+        return new Response('Forbidden', { status: 403 });
+      }
+
+      try {
+        const stat = await fs.promises.stat(filePath);
+        if (stat.isDirectory()) {
+          filePath = path.join(filePath, 'index.html');
+        }
+      } catch {
+        if (!path.extname(filePath)) {
+          filePath = path.join(PRODUCTION_DIST_DIR, 'index.html');
+        } else {
+          return new Response('Not Found', { status: 404 });
+        }
+      }
+
+      try {
+        const data = await fs.promises.readFile(filePath);
+        const contentType = MIME_TYPES[path.extname(filePath).toLowerCase()] || 'application/octet-stream';
+        return new Response(data, {
+          status: 200,
+          headers: {
+            ...securityHeaders,
+            'Content-Type': contentType,
+          },
+        });
+      } catch {
+        return new Response('Not Found', { status: 404 });
+      }
+    });
+  }
 
   registerIpcHandlers();
   buildMenu();

@@ -1,230 +1,287 @@
 /**
  * BarcodeLabelScreen
  *
- * Multi-select products and print barcode labels. Supports label format
- * configuration and CSV export fallback.
+ * Multi-select products/variants and print barcode labels. Supports label format
+ * configuration and CSV export fallback (native Share + Web/Electron Blob download).
  */
 
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, Alert } from 'react-native';
+import React, { useState, useEffect, useMemo } from 'react';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, Alert, Platform } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { lightColors, spacing, typography } from '../../../shared/utils/theme';
+import { Paths, File } from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
+import { spacing, typography } from '../../../shared/utils/theme';
+import { useTheme } from '../../../shared/contexts/ThemeProvider';
+import { useTranslate } from '../../../shared/hooks/useTranslate';
 import { useCurrency } from '../../platform-clients/hooks/useCurrency';
 import { Button } from '../../../shared/components/Button';
 import { Input } from '../../../shared/components/Input';
 import { useProductsForDisplay } from '../../catalogue/hooks/useProducts';
 import { barcodeLabelService, LabelData, LabelFormat } from '../services/BarcodeLabelService';
 import { useAuthContext } from '../../authentication/contexts/AuthProvider';
-import { Paths, File } from 'expo-file-system';
-import * as Sharing from 'expo-sharing';
+import { buildInventoryItemKey } from '../utils/inventoryScanner.utils';
 import { BarcodeLabelProductRow, ProductSelection } from '../components/BarcodeLabelProductRow';
 import { LabelFormatCard } from '../components/LabelFormatCard';
 
 const BarcodeLabelScreen: React.FC = () => {
+  const { colors } = useTheme();
+  const { t } = useTranslate();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
   const { products } = useProductsForDisplay();
   const { user } = useAuthContext();
   const currency = useCurrency();
 
   const [productSelections, setProductSelections] = useState<ProductSelection[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectAll, setSelectAll] = useState(false);
   const [labelFormat, setLabelFormat] = useState<LabelFormat>(barcodeLabelService.getDefaultFormat());
   const [printing, setPrinting] = useState(false);
   const [exporting, setExporting] = useState(false);
 
-  // Initialize product selections
+  // Merge product/variant rows while preserving active selections and quantities
   useEffect(() => {
-    const selections: ProductSelection[] = products.map(product => ({
-      productId: product.id,
-      name: product.name,
-      sku: product.sku,
-      price: product.price,
-      selected: false,
-      quantity: 1,
-    }));
-    setProductSelections(selections);
+    setProductSelections(prev => {
+      const prevByKey = new Map(prev.map(item => [buildInventoryItemKey(item.productId, item.variantId), item]));
+      return products.flatMap(product => {
+        if (product.variants && product.variants.length > 1) {
+          return product.variants.map(v => {
+            const existing = prevByKey.get(buildInventoryItemKey(product.id, v.id));
+            return {
+              productId: product.id,
+              variantId: v.id,
+              name: `${product.name} — ${v.title}`,
+              sku: v.sku || product.sku,
+              barcode: v.barcode || product.barcode,
+              price: v.price,
+              selected: existing?.selected ?? false,
+              quantity: existing?.quantity ?? 1,
+              quantityInput: existing?.quantityInput,
+            };
+          });
+        }
+        const existing = prevByKey.get(buildInventoryItemKey(product.id, product.variantId));
+        return [
+          {
+            productId: product.id,
+            variantId: product.variantId,
+            name: product.name,
+            sku: product.sku,
+            barcode: product.barcode,
+            price: product.price,
+            selected: existing?.selected ?? false,
+            quantity: existing?.quantity ?? 1,
+            quantityInput: existing?.quantityInput,
+          },
+        ];
+      });
+    });
   }, [products]);
 
-  // Filter products by search query
+  const normalizedQuery = searchQuery.trim().toLowerCase();
   const filteredProducts = productSelections.filter(
     product =>
-      product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (product.sku && product.sku.toLowerCase().includes(searchQuery.toLowerCase()))
+      normalizedQuery === '' ||
+      product.name.toLowerCase().includes(normalizedQuery) ||
+      Boolean(product.sku && product.sku.toLowerCase().includes(normalizedQuery)) ||
+      Boolean(product.barcode && product.barcode.toLowerCase().includes(normalizedQuery))
   );
 
-  // Get selected products
   const selectedProducts = productSelections.filter(p => p.selected);
   const totalLabels = selectedProducts.reduce((sum, p) => sum + p.quantity, 0);
+  const filteredKeys = useMemo(
+    () => new Set(filteredProducts.map(p => buildInventoryItemKey(p.productId, p.variantId))),
+    [filteredProducts]
+  );
+  const allFilteredSelected = filteredProducts.length > 0 && filteredProducts.every(p => p.selected);
 
-  // Toggle product selection
-  const toggleProduct = (productId: string) => {
-    setProductSelections(prev => prev.map(p => (p.productId === productId ? { ...p, selected: !p.selected } : p)));
+  const isSameSelection = (p: ProductSelection, productId: string, variantId?: string) =>
+    p.productId === productId && (p.variantId ?? undefined) === (variantId ?? undefined);
+
+  const toggleProduct = (productId: string, variantId?: string) => {
+    setProductSelections(prev => prev.map(p => (isSameSelection(p, productId, variantId) ? { ...p, selected: !p.selected } : p)));
   };
 
-  // Update quantity for a product
-  const updateQuantity = (productId: string, quantity: string) => {
-    const qty = parseInt(quantity, 10);
-    if (isNaN(qty) || qty < 1) return;
-
-    setProductSelections(prev => prev.map(p => (p.productId === productId ? { ...p, quantity: qty } : p)));
+  // Allow empty input while typing, updating numeric quantity once valid
+  const updateQuantity = (productId: string, rawQuantity: string, variantId?: string) => {
+    const trimmed = rawQuantity.replace(/[^0-9]/g, '');
+    const parsed = parseInt(trimmed, 10);
+    setProductSelections(prev =>
+      prev.map(p => {
+        if (!isSameSelection(p, productId, variantId)) return p;
+        return {
+          ...p,
+          quantityInput: trimmed,
+          quantity: !isNaN(parsed) && parsed >= 1 ? parsed : p.quantity,
+        };
+      })
+    );
   };
 
-  // Toggle select all
+  // Toggle only the currently filtered rows
   const toggleSelectAll = () => {
-    const newSelectAll = !selectAll;
-    setSelectAll(newSelectAll);
-    setProductSelections(prev => prev.map(p => ({ ...p, selected: newSelectAll })));
+    const nextSelected = !allFilteredSelected;
+    setProductSelections(prev =>
+      prev.map(p => (filteredKeys.has(buildInventoryItemKey(p.productId, p.variantId)) ? { ...p, selected: nextSelected } : p))
+    );
   };
 
-  // Print labels
-  const handlePrint = async () => {
-    if (selectedProducts.length === 0) {
-      Alert.alert('No Selection', 'Please select at least one product to print labels.');
-      return;
-    }
+  const resetSelections = () => {
+    setProductSelections(prev => prev.map(p => ({ ...p, selected: false, quantity: 1, quantityInput: undefined })));
+  };
 
-    const labelData: LabelData[] = selectedProducts.map(product => ({
+  const buildLabelData = (): LabelData[] =>
+    selectedProducts.map(product => ({
       productId: product.productId,
       variantId: product.variantId,
       name: product.name,
       sku: product.sku,
       price: product.price,
-      barcode: product.sku, // Use SKU as barcode
+      barcode: product.barcode || product.sku,
       quantity: product.quantity,
     }));
 
+  const handlePrint = async () => {
+    if (selectedProducts.length === 0) {
+      Alert.alert(t('inventory.labels.noSelectionTitle'), t('inventory.labels.noSelectionPrint'));
+      return;
+    }
+
+    const labelData = buildLabelData();
     const validation = barcodeLabelService.validateLabelData(labelData);
     if (!validation.valid) {
-      Alert.alert('Validation Error', validation.errors.join('\n'));
+      Alert.alert(t('inventory.labels.validationErrorTitle'), validation.errors.join('\n'));
       return;
     }
 
     setPrinting(true);
     try {
-      const result = await barcodeLabelService.printLabels(labelData, labelFormat, user?.id);
+      const result = await barcodeLabelService.printLabels(labelData, labelFormat, user?.id, currency.code);
 
       if (result.success) {
         if (result.failed > 0) {
-          Alert.alert('Partial Success', `Printed ${result.printed} labels successfully. ${result.failed} labels failed to print.`);
+          Alert.alert(
+            t('inventory.labels.partialSuccessTitle'),
+            t('inventory.labels.partialSuccessMessage', { printed: result.printed, failed: result.failed })
+          );
         } else {
-          Alert.alert('Success', `Printed ${result.printed} labels successfully.`);
+          Alert.alert(t('common.success'), t('inventory.labels.printSuccess', { printed: result.printed }));
         }
-
-        // Clear selections after successful print
-        setProductSelections(prev => prev.map(p => ({ ...p, selected: false, quantity: 1 })));
-        setSelectAll(false);
+        resetSelections();
       } else {
-        // Offer CSV export as fallback
-        Alert.alert('Print Failed', `Failed to print labels: ${result.error}\n\nWould you like to export to CSV instead?`, [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Export CSV', onPress: () => handleExportCsv() },
+        Alert.alert(t('inventory.labels.printFailedTitle'), t('inventory.labels.printFailedMessage', { error: result.error || '' }), [
+          { text: t('common.cancel'), style: 'cancel' },
+          { text: t('inventory.labels.exportCsv'), onPress: () => handleExportCsv() },
         ]);
       }
     } catch {
-      Alert.alert('Error', 'Failed to print labels. Please try again.');
+      Alert.alert(t('common.error'), t('inventory.labels.printError'));
     } finally {
       setPrinting(false);
     }
   };
 
-  // Export to CSV
   const handleExportCsv = async () => {
     if (selectedProducts.length === 0) {
-      Alert.alert('No Selection', 'Please select at least one product to export.');
+      Alert.alert(t('inventory.labels.noSelectionTitle'), t('inventory.labels.noSelectionExport'));
       return;
     }
 
-    const labelData: LabelData[] = selectedProducts.map(product => ({
-      productId: product.productId,
-      variantId: product.variantId,
-      name: product.name,
-      sku: product.sku,
-      price: product.price,
-      quantity: product.quantity,
-    }));
-
+    const labelData = buildLabelData();
     setExporting(true);
     try {
-      const csvContent = await barcodeLabelService.exportToCsv(labelData);
-
-      // Save to file and share using new expo-file-system API
+      const csvContent = await barcodeLabelService.exportToCsv(labelData, currency.code);
       const fileName = `barcode_labels_${new Date().toISOString().split('T')[0]}.csv`;
-      const file = new File(Paths.document, fileName);
 
-      file.write(csvContent);
-
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(file.uri, {
-          mimeType: 'text/csv',
-          dialogTitle: 'Export Barcode Labels',
-        });
+      if (Platform.OS === 'web' && typeof document !== 'undefined' && typeof Blob !== 'undefined') {
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', fileName);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
       } else {
-        Alert.alert('Export Complete', `Labels exported to ${fileName}`);
+        const file = new File(Paths.document, fileName);
+        file.write(csvContent);
+
+        if (await Sharing.isAvailableAsync()) {
+          await Sharing.shareAsync(file.uri, {
+            mimeType: 'text/csv',
+            dialogTitle: t('inventory.labels.exportDialogTitle'),
+          });
+        } else {
+          Alert.alert(t('inventory.labels.exportCompleteTitle'), t('inventory.labels.exportCompleteMessage', { fileName }));
+        }
       }
 
-      // Clear selections after successful export
-      setProductSelections(prev => prev.map(p => ({ ...p, selected: false, quantity: 1 })));
-      setSelectAll(false);
+      resetSelections();
     } catch {
-      Alert.alert('Error', 'Failed to export labels. Please try again.');
+      Alert.alert(t('common.error'), t('inventory.labels.exportError'));
     } finally {
       setExporting(false);
     }
   };
 
   const renderProduct = ({ item }: { item: ProductSelection }) => (
-    <BarcodeLabelProductRow item={item} currencyCode={currency.code} onToggle={toggleProduct} onQuantityChange={updateQuantity} />
+    <BarcodeLabelProductRow
+      item={item}
+      currencyCode={currency.code}
+      onToggle={id => toggleProduct(id, item.variantId)}
+      onQuantityChange={(id, qty) => updateQuantity(id, qty, item.variantId)}
+    />
   );
 
   return (
     <View style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
-        <Text style={styles.title}>Print Barcode Labels</Text>
+        <Text style={styles.title}>{t('inventory.labels.title')}</Text>
         <Text style={styles.subtitle}>
           {selectedProducts.length > 0
-            ? `${selectedProducts.length} products selected (${totalLabels} labels)`
-            : 'Select products to print labels'}
+            ? t('inventory.labels.selectedSummary', { products: selectedProducts.length, labels: totalLabels })
+            : t('inventory.labels.subtitleEmpty')}
         </Text>
       </View>
 
       {/* Search and Select All */}
       <View style={styles.controls}>
         <Input
-          placeholder="Search products..."
+          placeholder={t('inventory.labels.searchPlaceholder')}
           value={searchQuery}
           onChangeText={setSearchQuery}
           showClearButton
           containerStyle={styles.searchInput}
         />
-        <TouchableOpacity style={styles.selectAllButton} onPress={toggleSelectAll}>
-          <MaterialIcons name={selectAll ? 'check-box' : 'check-box-outline-blank'} size={20} color={lightColors.primary} />
-          <Text style={styles.selectAllText}>Select All</Text>
+        <TouchableOpacity style={styles.selectAllButton} onPress={toggleSelectAll} accessibilityRole="button">
+          <MaterialIcons name={allFilteredSelected ? 'check-box' : 'check-box-outline-blank'} size={20} color={colors.primary} />
+          <Text style={styles.selectAllText}>{t('inventory.labels.selectAll')}</Text>
         </TouchableOpacity>
       </View>
 
       {/* Product List */}
       <FlatList
         data={filteredProducts}
-        keyExtractor={item => item.productId}
+        keyExtractor={item => buildInventoryItemKey(item.productId, item.variantId)}
         renderItem={renderProduct}
         contentContainerStyle={styles.listContent}
         ListEmptyComponent={
           <View style={styles.emptyState}>
-            <MaterialIcons name="label" size={64} color={lightColors.textHint} />
-            <Text style={styles.emptyText}>No products found</Text>
+            <MaterialIcons name="label" size={64} color={colors.textHint} />
+            <Text style={styles.emptyText}>{t('inventory.noProductsTitle')}</Text>
           </View>
         }
       />
 
       {/* Label Format Settings */}
-      {selectedProducts.length > 0 && <LabelFormatCard format={labelFormat} onFormatChange={setLabelFormat} />}
+      {selectedProducts.length > 0 ? <LabelFormatCard format={labelFormat} onFormatChange={setLabelFormat} /> : null}
 
       {/* Action Buttons */}
-      {selectedProducts.length > 0 && (
+      {selectedProducts.length > 0 ? (
         <View style={styles.actions}>
           <Button
-            title={`Print ${totalLabels} Labels`}
+            title={t('inventory.labels.printButton', { count: totalLabels })}
             variant="primary"
             onPress={handlePrint}
             loading={printing}
@@ -232,7 +289,7 @@ const BarcodeLabelScreen: React.FC = () => {
             style={styles.actionButton}
           />
           <Button
-            title="Export CSV"
+            title={t('inventory.labels.exportCsv')}
             variant="outline"
             onPress={handleExportCsv}
             loading={exporting}
@@ -240,78 +297,79 @@ const BarcodeLabelScreen: React.FC = () => {
             style={styles.actionButton}
           />
         </View>
-      )}
+      ) : null}
     </View>
   );
 };
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: lightColors.background,
-  },
-  header: {
-    padding: spacing.md,
-    backgroundColor: lightColors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: lightColors.border,
-  },
-  title: {
-    fontSize: typography.fontSize.xl,
-    fontWeight: '700',
-    color: lightColors.textPrimary,
-    marginBottom: spacing.xs,
-  },
-  subtitle: {
-    fontSize: typography.fontSize.sm,
-    color: lightColors.textSecondary,
-  },
-  controls: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: spacing.md,
-    backgroundColor: lightColors.surface,
-    gap: spacing.md,
-  },
-  searchInput: {
-    flex: 1,
-    marginBottom: 0,
-  },
-  selectAllButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  selectAllText: {
-    fontSize: typography.fontSize.sm,
-    color: lightColors.primary,
-    fontWeight: '600',
-  },
-  listContent: {
-    padding: spacing.md,
-  },
-  emptyState: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.xl,
-  },
-  emptyText: {
-    fontSize: typography.fontSize.md,
-    color: lightColors.textSecondary,
-    marginTop: spacing.md,
-  },
-  actions: {
-    flexDirection: 'row',
-    padding: spacing.md,
-    backgroundColor: lightColors.surface,
-    borderTopWidth: 1,
-    borderTopColor: lightColors.border,
-    gap: spacing.sm,
-  },
-  actionButton: {
-    flex: 1,
-  },
-});
+const createStyles = (colors: ReturnType<typeof useTheme>['colors']) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    header: {
+      padding: spacing.md,
+      backgroundColor: colors.surface,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    title: {
+      fontSize: typography.fontSize.xl,
+      fontWeight: '700',
+      color: colors.textPrimary,
+      marginBottom: spacing.xs,
+    },
+    subtitle: {
+      fontSize: typography.fontSize.sm,
+      color: colors.textSecondary,
+    },
+    controls: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      padding: spacing.md,
+      backgroundColor: colors.surface,
+      gap: spacing.md,
+    },
+    searchInput: {
+      flex: 1,
+      marginBottom: 0,
+    },
+    selectAllButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+    },
+    selectAllText: {
+      fontSize: typography.fontSize.sm,
+      color: colors.primary,
+      fontWeight: '600',
+    },
+    listContent: {
+      padding: spacing.md,
+    },
+    emptyState: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: spacing.xl,
+    },
+    emptyText: {
+      fontSize: typography.fontSize.md,
+      color: colors.textSecondary,
+      marginTop: spacing.md,
+    },
+    actions: {
+      flexDirection: 'row',
+      padding: spacing.md,
+      backgroundColor: colors.surface,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+      gap: spacing.sm,
+    },
+    actionButton: {
+      flex: 1,
+    },
+  });
 
 export default BarcodeLabelScreen;

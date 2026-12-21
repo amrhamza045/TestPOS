@@ -15,6 +15,10 @@ jest.mock('../../authentication/contexts/AuthProvider', () => ({
   useAuthContext: () => ({ user: { id: 'admin-1', username: 'Admin', role: 'admin' } }),
 }));
 
+jest.mock('../../authentication/hooks/useManagerApproval', () => ({
+  useManagerApproval: () => ({ requestApproval: jest.fn().mockResolvedValue(true) }),
+}));
+
 const mockGetSyncQueueStatus = jest.fn().mockResolvedValue({ pending: 1, failed: 0 });
 jest.mock('../../checkout/contexts/CheckoutProvider', () => ({
   useCheckoutContext: () => ({

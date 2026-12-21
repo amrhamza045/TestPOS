@@ -1,3 +1,5 @@
+import type { StockMovementReason, StockMovementRefType } from './StockMovementRepository';
+
 /**
  * Result of an inventory query
  */
@@ -19,6 +21,13 @@ export interface InventoryUpdate {
   variantId?: string;
   quantity: number;
   adjustment?: boolean; // If true, quantity is an adjustment (+/-), otherwise it's an absolute value
+  sku?: string;
+  reason?: StockMovementReason;
+  referenceType?: StockMovementRefType;
+  referenceId?: string;
+  unitCost?: number;
+  notes?: string;
+  actorId?: string;
 }
 
 /**

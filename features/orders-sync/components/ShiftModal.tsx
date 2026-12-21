@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, TextInput, Modal, StyleSheet } from 'react-native';
 import { lightColors, spacing, typography, borderRadius } from '../../../shared/utils/theme';
+import { useCurrency } from '../../platform-clients/hooks/useCurrency';
 
 interface ShiftModalProps {
   visible: boolean;
@@ -13,6 +14,7 @@ interface ShiftModalProps {
 }
 
 const ShiftModal: React.FC<ShiftModalProps> = ({ visible, mode, cashAmount, isProcessing, onCashAmountChange, onSubmit, onClose }) => {
+  const currency = useCurrency();
   return (
     <Modal visible={visible} animationType="slide" transparent>
       <View style={styles.modalOverlay}>
@@ -22,7 +24,7 @@ const ShiftModal: React.FC<ShiftModalProps> = ({ visible, mode, cashAmount, isPr
             {mode === 'open' ? 'Enter the opening cash amount in the drawer.' : 'Count and enter the closing cash amount in the drawer.'}
           </Text>
 
-          <Text style={styles.inputLabel}>Cash Amount ($)</Text>
+          <Text style={styles.inputLabel}>Cash Amount ({currency.symbol})</Text>
           <TextInput
             style={styles.modalInput}
             value={cashAmount}

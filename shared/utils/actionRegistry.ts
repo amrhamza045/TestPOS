@@ -43,6 +43,9 @@ export const ACTION_REGISTRY: readonly ActionDefinition[] = [
   { key: 'user:delete', description: 'Delete a user', defaultMinRole: 'admin' },
   { key: 'purchase_order:create', description: 'Create a purchase order', defaultMinRole: 'manager' },
   { key: 'purchase_order:receive', description: 'Receive goods against a purchase order', defaultMinRole: 'manager' },
+  { key: 'vendor:manage', description: 'Create, edit, or deactivate suppliers', defaultMinRole: 'manager' },
+  { key: 'purchase_payment:record', description: 'Record payments against a purchase order', defaultMinRole: 'manager' },
+  { key: 'vendor_return:manage', description: 'Create, confirm, or cancel vendor returns', defaultMinRole: 'manager' },
   { key: 'exchange:process', description: 'Process an exchange', defaultMinRole: 'manager' },
   { key: 'sync:retry', description: 'Manually retry a failed sync', defaultMinRole: 'manager' },
 ] as const;

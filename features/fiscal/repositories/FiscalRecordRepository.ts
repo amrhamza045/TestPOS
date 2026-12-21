@@ -109,6 +109,14 @@ export class FiscalRecordRepository {
     );
   }
 
+  /** All z_report records created within [fromMs, toMs), oldest first. */
+  async findZReportsByDateRange(fromMs: number, toMs: number): Promise<FiscalRecordRow[]> {
+    return db.getAllAsync<FiscalRecordRow>(
+      `SELECT * FROM fiscal_records WHERE type = 'z_report' AND created_at >= ? AND created_at < ? ORDER BY created_at ASC`,
+      [fromMs, toMs]
+    );
+  }
+
   /** Whether a shift is locked by a committed z_report (F12 period lock). */
   async isShiftLocked(dbh: SQLiteDatabase, shiftId: string): Promise<boolean> {
     const row = await dbh.getFirstAsync<{ n: number }>(

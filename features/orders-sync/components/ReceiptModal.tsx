@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, Modal, ScrollView, StyleSheet } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { lightColors, spacing, typography, borderRadius } from '../../../shared/utils/theme';
@@ -13,14 +13,24 @@ interface ReceiptModalProps {
 }
 
 const ReceiptModal: React.FC<ReceiptModalProps> = ({ visible, order, onPrint, onClose }) => {
+  const [giftReceipt, setGiftReceipt] = useState(false);
   return (
     <Modal visible={visible} animationType="slide" transparent>
       <View style={styles.modalOverlay}>
         <View style={styles.modalContent}>
           <Text style={styles.modalTitle}>Order Receipt</Text>
 
+          <TouchableOpacity
+            onPress={() => setGiftReceipt(g => !g)}
+            style={{ alignSelf: 'center', paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12, backgroundColor: giftReceipt ? lightColors.primary : lightColors.divider, marginBottom: 6 }}
+          >
+            <Text style={{ fontSize: 12, fontWeight: '600', color: giftReceipt ? lightColors.surface : lightColors.textPrimary }}>
+              {giftReceipt ? 'Gift Receipt: ON (Prices Hidden)' : 'Gift Receipt: OFF'}
+            </Text>
+          </TouchableOpacity>
+
           <ScrollView style={styles.receiptScroll} showsVerticalScrollIndicator={false}>
-            {order && <ReceiptTemplate order={order} />}
+            {order && <ReceiptTemplate order={order} hidePrices={giftReceipt} />}
           </ScrollView>
 
           <View style={styles.modalButtons}>

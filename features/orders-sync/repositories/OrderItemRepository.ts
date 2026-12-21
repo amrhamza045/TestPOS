@@ -86,6 +86,22 @@ export class OrderItemRepository {
     return db.getAllAsync<OrderItemRow>('SELECT * FROM order_items WHERE order_id = ?', [orderId]);
   }
 
+  /** Batch fetch order items for multiple orders (chunked for SQLite parameter limits). */
+  async findByOrderIds(orderIds: string[]): Promise<OrderItemRow[]> {
+    const uniqueIds = Array.from(new Set(orderIds.filter(Boolean)));
+    if (uniqueIds.length === 0) return [];
+
+    const CHUNK_SIZE = 500;
+    const rows: OrderItemRow[] = [];
+    for (let i = 0; i < uniqueIds.length; i += CHUNK_SIZE) {
+      const chunk = uniqueIds.slice(i, i + CHUNK_SIZE);
+      const placeholders = chunk.map(() => '?').join(', ');
+      const chunkRows = await db.getAllAsync<OrderItemRow>(`SELECT * FROM order_items WHERE order_id IN (${placeholders})`, chunk);
+      rows.push(...chunkRows);
+    }
+    return rows;
+  }
+
   async deleteByOrderId(orderId: string): Promise<void> {
     await db.runAsync('DELETE FROM order_items WHERE order_id = ?', [orderId]);
   }

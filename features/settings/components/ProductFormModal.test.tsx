@@ -1,7 +1,7 @@
 import React from 'react';
 import { renderUi, hasText, pressByText } from '../../../tests/testUtils';
 import { ProductFormModal } from './ProductFormModal';
-import { EMPTY_PRODUCT_FORM } from '../utils/productFormData';
+import { buildProductOptions, buildProductVariants, EMPTY_PRODUCT_FORM } from '../utils/productFormData';
 
 const baseProps = {
   visible: true,
@@ -46,5 +46,26 @@ describe('ProductFormModal', () => {
     expect(onCancel).toHaveBeenCalledTimes(1);
     await pressByText(tree, 'Create');
     expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it('builds Size x Color variant matrix and single-variant fallback', () => {
+    const single = buildProductVariants({ ...EMPTY_PRODUCT_FORM, price: '25', stock: '10', sku: 'TEE' });
+    expect(single).toHaveLength(1);
+    expect(single[0]).toMatchObject({ title: 'Default', price: 25, inventoryQuantity: 10, sku: 'TEE' });
+
+    const form = { ...EMPTY_PRODUCT_FORM, price: '25', stock: '5', sku: 'TEE', sizes: ['S', 'M'], colors: ['Black', 'White'] };
+    const options = buildProductOptions(form);
+    const variants = buildProductVariants(form);
+    expect(options).toEqual([
+      { name: 'Size', values: ['S', 'M'] },
+      { name: 'Color', values: ['Black', 'White'] },
+    ]);
+    expect(variants).toHaveLength(4);
+    expect(variants.map(v => `${v.title}:${v.sku}:${v.inventoryQuantity}`)).toEqual([
+      'S / Black:TEE-S-BLACK:5',
+      'S / White:TEE-S-WHITE:5',
+      'M / Black:TEE-M-BLACK:5',
+      'M / White:TEE-M-WHITE:5',
+    ]);
   });
 });

@@ -1,51 +1,55 @@
 /**
  * TransferOrdersScreen
  *
- * Lists transfer orders with status filter. Supports create, dispatch,
- * and receive flows. Manager/admin only.
+ * Lists transfer orders with status filter. Supports creating transfers using
+ * the real searchable ProductVariantPickerModal, dispatching, receiving, and
+ * cancelling with lifecycle guards and RBAC checks.
  */
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { Alert } from 'react-native';
+import { useTranslate } from '../../../shared/hooks/useTranslate';
+import { useCurrency } from '../../platform-clients/hooks/useCurrency';
 import { procurementService } from '../services/ProcurementService';
-import { TransferOrderRow, TransferOrderItemRow } from '../repositories/ProcurementRepository';
+import type { TransferOrderRow, TransferOrderItemRow } from '../repositories/ProcurementRepository';
 import { useAuthContext } from '../../authentication/contexts/AuthProvider';
 import { useEcommerceSettings } from '../../platform-clients/hooks/useEcommerceSettings';
-import { useProductsForDisplay } from '../../catalogue/hooks/useProducts';
 import { ECommercePlatform } from '../../../shared/utils/platforms';
 import { TransferOrdersListView, TransferStatusFilter } from '../components/TransferOrdersListView';
 import { TransferOrderDetailView } from '../components/TransferOrderDetailView';
 import { TransferOrderCreateView, TransferProductSelection } from '../components/TransferOrderCreateView';
+import { ProductVariantPickerModal, PickedProductVariant } from '../components/ProductVariantPickerModal';
 
 type ViewMode = 'list' | 'detail' | 'create';
 
 const TransferOrdersScreen: React.FC = () => {
   const { user } = useAuthContext();
+  const currency = useCurrency();
+  const { t } = useTranslate();
   const { ecommerceSettings } = useEcommerceSettings();
-  const { products } = useProductsForDisplay();
-  const platform = (ecommerceSettings?.platform ?? 'offline') as ECommercePlatform;
+  const platform = (ecommerceSettings?.platform ?? ECommercePlatform.OFFLINE) as ECommercePlatform;
 
   const [transfers, setTransfers] = useState<TransferOrderRow[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(true);
   const [view, setView] = useState<ViewMode>('list');
   const [statusFilter, setStatusFilter] = useState<TransferStatusFilter>('all');
   const [selectedTransfer, setSelectedTransfer] = useState<TransferOrderRow | null>(null);
   const [transferItems, setTransferItems] = useState<TransferOrderItemRow[]>([]);
   const [processing, setProcessing] = useState(false);
 
-  // Create form state
   const [fromLocation, setFromLocation] = useState('');
   const [toLocation, setToLocation] = useState('');
   const [notes, setNotes] = useState('');
   const [selectedProducts, setSelectedProducts] = useState<TransferProductSelection[]>([]);
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   const load = useCallback(async () => {
-    setLoading(true);
+    setIsLoading(true);
     try {
       const allTransfers = await procurementService.findAllTransferOrders(statusFilter === 'all' ? undefined : statusFilter);
       setTransfers(allTransfers);
     } finally {
-      setLoading(false);
+      setIsLoading(false);
     }
   }, [statusFilter]);
 
@@ -68,41 +72,57 @@ const TransferOrdersScreen: React.FC = () => {
     setView('create');
   };
 
+  const handlePickProduct = (picked: PickedProductVariant) => {
+    setSelectedProducts(prev => {
+      const idx = prev.findIndex(p => p.productId === picked.productId && (p.variantId ?? null) === picked.variantId);
+      if (idx >= 0) {
+        return prev.map((p, i) => (i === idx ? { ...p, quantity: String((parseInt(p.quantity, 10) || 0) + 1) } : p));
+      }
+      return [
+        ...prev,
+        {
+          productId: picked.productId,
+          variantId: picked.variantId,
+          productName: picked.productName,
+          optionSummary: picked.optionSummary,
+          quantity: '1',
+        },
+      ];
+    });
+  };
+
   const handleCreate = async () => {
     if (!fromLocation.trim() || !toLocation.trim()) {
-      Alert.alert('Validation Error', 'Please enter both from and to locations.');
+      Alert.alert(t('purchases.common.error'), t('purchases.transfers.locationsRequired'));
       return;
     }
-    if (selectedProducts.length === 0) {
-      Alert.alert('Validation Error', 'Please add at least one product to transfer.');
+    const items = selectedProducts
+      .map(sp => ({
+        productId: sp.productId,
+        variantId: sp.variantId ?? null,
+        productName: sp.optionSummary ? `${sp.productName} (${sp.optionSummary})` : sp.productName,
+        transferQty: parseInt(sp.quantity, 10) || 0,
+      }))
+      .filter(item => item.transferQty > 0);
+
+    if (items.length === 0) {
+      Alert.alert(t('purchases.common.error'), t('purchases.transfers.itemsRequired'));
       return;
     }
 
     setProcessing(true);
     try {
-      const items = selectedProducts.map(sp => {
-        const product = products.find(p => p.id === sp.productId);
-        return {
-          productId: sp.productId,
-          variantId: sp.variantId ?? null,
-          productName: product?.name ?? 'Unknown Product',
-          transferQty: sp.quantity,
-        };
-      });
-
       await procurementService.createTransferOrder({
-        fromLocation,
-        toLocation,
-        notes: notes || null,
+        fromLocation: fromLocation.trim(),
+        toLocation: toLocation.trim(),
+        notes: notes.trim() || null,
         items,
         createdBy: user?.id ?? null,
       });
-
-      Alert.alert('Success', 'Transfer order created successfully.');
-      load();
+      await load();
       setView('list');
     } catch (err) {
-      Alert.alert('Error', err instanceof Error ? err.message : 'Failed to create transfer order');
+      Alert.alert(t('purchases.common.error'), err instanceof Error ? err.message : t('purchases.transfers.createFailed'));
     } finally {
       setProcessing(false);
     }
@@ -110,19 +130,23 @@ const TransferOrdersScreen: React.FC = () => {
 
   const handleDispatch = async () => {
     if (!selectedTransfer) return;
-    Alert.alert('Dispatch Transfer', 'Mark this transfer as dispatched? Inventory will be decremented at the source location.', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('purchases.transfers.dispatch'), t('purchases.transfers.dispatchConfirm'), [
+      { text: t('purchases.common.cancel'), style: 'cancel' },
       {
-        text: 'Dispatch',
+        text: t('purchases.transfers.dispatch'),
         onPress: async () => {
           setProcessing(true);
           try {
-            await procurementService.dispatchTransferOrder(selectedTransfer.id, platform, user?.id);
-            Alert.alert('Success', 'Transfer order dispatched. Inventory decremented at source.');
-            load();
+            const res = await procurementService.dispatchTransferOrder(selectedTransfer.id, platform, user?.id);
+            if (!res.success) {
+              Alert.alert(t('purchases.common.error'), res.error ?? t('purchases.transfers.dispatchFailed'));
+              return;
+            }
+            if (res.platformSyncPending) {
+              Alert.alert(t('purchases.transfers.dispatch'), t('purchases.receive.syncPendingWarning'));
+            }
+            await load();
             setView('list');
-          } catch (err) {
-            Alert.alert('Error', err instanceof Error ? err.message : 'Failed to dispatch transfer');
           } finally {
             setProcessing(false);
           }
@@ -133,19 +157,23 @@ const TransferOrdersScreen: React.FC = () => {
 
   const handleReceive = async () => {
     if (!selectedTransfer) return;
-    Alert.alert('Receive Transfer', 'Confirm receipt of this transfer? Inventory will be incremented at the destination location.', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('purchases.transfers.receive'), t('purchases.transfers.receiveConfirm'), [
+      { text: t('purchases.common.cancel'), style: 'cancel' },
       {
-        text: 'Receive',
+        text: t('purchases.transfers.receive'),
         onPress: async () => {
           setProcessing(true);
           try {
-            await procurementService.receiveTransferOrder(selectedTransfer.id, platform, user?.id);
-            Alert.alert('Success', 'Transfer order received. Inventory incremented at destination.');
-            load();
+            const res = await procurementService.receiveTransferOrder(selectedTransfer.id, platform, user?.id);
+            if (!res.success) {
+              Alert.alert(t('purchases.common.error'), res.error ?? t('purchases.transfers.receiveFailed'));
+              return;
+            }
+            if (res.platformSyncPending) {
+              Alert.alert(t('purchases.transfers.receive'), t('purchases.receive.syncPendingWarning'));
+            }
+            await load();
             setView('list');
-          } catch (err) {
-            Alert.alert('Error', err instanceof Error ? err.message : 'Failed to receive transfer');
           } finally {
             setProcessing(false);
           }
@@ -156,20 +184,19 @@ const TransferOrdersScreen: React.FC = () => {
 
   const handleCancel = async () => {
     if (!selectedTransfer) return;
-    Alert.alert('Cancel Transfer', 'Cancel this transfer order?', [
-      { text: 'No', style: 'cancel' },
+    Alert.alert(t('purchases.common.cancel'), t('purchases.transfers.cancelConfirm'), [
+      { text: t('purchases.common.no'), style: 'cancel' },
       {
-        text: 'Cancel Transfer',
+        text: t('purchases.common.cancel'),
         style: 'destructive',
         onPress: async () => {
           setProcessing(true);
           try {
             await procurementService.cancelTransferOrder(selectedTransfer.id, user?.id);
-            Alert.alert('Success', 'Transfer order cancelled.');
-            load();
+            await load();
             setView('list');
           } catch (err) {
-            Alert.alert('Error', err instanceof Error ? err.message : 'Failed to cancel transfer');
+            Alert.alert(t('purchases.common.error'), err instanceof Error ? err.message : t('purchases.transfers.cancelFailed'));
           } finally {
             setProcessing(false);
           }
@@ -178,36 +205,13 @@ const TransferOrdersScreen: React.FC = () => {
     ]);
   };
 
-  const addProduct = () => {
-    if (products.length === 0) {
-      Alert.alert('No Products', 'Please load products first.');
-      return;
-    }
-    // Simple implementation: add first product with quantity 1
-    // In production, this would be a product picker modal
-    const firstProduct = products[0];
-    setSelectedProducts([...selectedProducts, { productId: firstProduct.id, quantity: 1 }]);
-  };
-
-  const removeProduct = (index: number) => {
-    setSelectedProducts(selectedProducts.filter((_, i) => i !== index));
-  };
-
-  const updateQuantity = (index: number, quantity: string) => {
-    const qty = parseInt(quantity, 10);
-    if (isNaN(qty) || qty < 1) return;
-    const updated = [...selectedProducts];
-    updated[index].quantity = qty;
-    setSelectedProducts(updated);
-  };
-
   if (view === 'list') {
-    const filteredTransfers = statusFilter === 'all' ? transfers : transfers.filter(t => t.status === statusFilter);
+    const filteredTransfers = statusFilter === 'all' ? transfers : transfers.filter(tr => tr.status === statusFilter);
     return (
       <TransferOrdersListView
         transfers={filteredTransfers}
         statusFilter={statusFilter}
-        isLoading={loading}
+        isLoading={isLoading}
         onStatusFilterChange={setStatusFilter}
         onCreate={openCreate}
         onSelectTransfer={openDetail}
@@ -230,22 +234,30 @@ const TransferOrdersScreen: React.FC = () => {
   }
 
   return (
-    <TransferOrderCreateView
-      products={products}
-      selectedProducts={selectedProducts}
-      fromLocation={fromLocation}
-      toLocation={toLocation}
-      notes={notes}
-      isProcessing={processing}
-      onBack={() => setView('list')}
-      onFromLocationChange={setFromLocation}
-      onToLocationChange={setToLocation}
-      onNotesChange={setNotes}
-      onAddProduct={addProduct}
-      onRemoveProduct={removeProduct}
-      onQuantityChange={updateQuantity}
-      onCreate={handleCreate}
-    />
+    <>
+      <TransferOrderCreateView
+        selectedProducts={selectedProducts}
+        fromLocation={fromLocation}
+        toLocation={toLocation}
+        notes={notes}
+        isProcessing={processing}
+        onBack={() => setView('list')}
+        onFromLocationChange={setFromLocation}
+        onToLocationChange={setToLocation}
+        onNotesChange={setNotes}
+        onOpenProductPicker={() => setPickerOpen(true)}
+        onRemoveProduct={idx => setSelectedProducts(prev => prev.filter((_, i) => i !== idx))}
+        onQuantityChange={(idx, quantity) => setSelectedProducts(prev => prev.map((p, i) => (i === idx ? { ...p, quantity } : p)))}
+        onCreate={handleCreate}
+      />
+      <ProductVariantPickerModal
+        visible={pickerOpen}
+        platform={platform}
+        currencyCode={currency.code}
+        onSelect={handlePickProduct}
+        onClose={() => setPickerOpen(false)}
+      />
+    </>
   );
 };
 

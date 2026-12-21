@@ -103,7 +103,7 @@ export const ExchangeAddItemsStep: React.FC<ExchangeAddItemsStepProps> = ({
       ) : (
         <FlatList
           data={visibleProducts}
-          keyExtractor={item => item.id}
+          keyExtractor={item => (item.variantId ? `${item.id}-${item.variantId}` : item.id)}
           renderItem={({ item }) => (
             <TouchableOpacity
               onPress={() => onAddProduct(item)}

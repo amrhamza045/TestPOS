@@ -6,7 +6,7 @@ import { useCurrency } from '../../platform-clients/hooks/useCurrency';
 import { productManagementStyles as styles } from '../components/productManagementStyles';
 import { ProductCard } from '../components/ProductCard';
 import { ProductFormModal } from '../components/ProductFormModal';
-import { EMPTY_PRODUCT_FORM, ProductFormData } from '../utils/productFormData';
+import { buildProductOptions, buildProductVariants, EMPTY_PRODUCT_FORM, ProductFormData } from '../utils/productFormData';
 
 const ProductManagementTab: React.FC = () => {
   const currency = useCurrency();
@@ -43,6 +43,8 @@ const ProductManagementTab: React.FC = () => {
       stock: defaultVariant?.inventoryQuantity?.toString() || '0',
       categoryId: product.productType || '',
       imageUrl: product.images?.[0]?.url || '',
+      sizes: product.options?.find(o => o.name === 'Size')?.values,
+      colors: product.options?.find(o => o.name === 'Color')?.values,
     });
     setShowModal(true);
   };
@@ -80,20 +82,13 @@ const ProductManagementTab: React.FC = () => {
   const handleSaveProduct = async () => {
     if (!validateForm()) return;
 
+    const options = buildProductOptions(formData);
     const productData: Omit<Product, 'id' | 'createdAt' | 'updatedAt'> = {
       title: formData.title.trim(),
       description: formData.description.trim(),
       productType: formData.categoryId || undefined,
-      variants: [
-        {
-          id: selectedProduct?.variants?.[0]?.id || `var-${Date.now()}`,
-          title: 'Default',
-          sku: formData.sku.trim() || undefined,
-          barcode: formData.barcode.trim() || undefined,
-          price: parseFloat(formData.price) || 0,
-          inventoryQuantity: parseInt(formData.stock) || 0,
-        },
-      ],
+      ...(options.length > 0 ? { options } : {}),
+      variants: buildProductVariants(formData, selectedProduct?.variants),
       images: formData.imageUrl.trim() ? [{ id: 'main', url: formData.imageUrl.trim(), alt: formData.title.trim() }] : [],
     };
 

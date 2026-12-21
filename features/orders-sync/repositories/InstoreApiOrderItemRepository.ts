@@ -29,6 +29,35 @@ export class InstoreApiOrderItemRepository implements OrderItemRepository {
     }
   }
 
+  async findByOrderIds(orderIds: string[]): Promise<OrderItemRow[]> {
+    const uniqueIds = Array.from(new Set(orderIds.filter(Boolean)));
+    if (uniqueIds.length === 0) return [];
+
+    const pendingIds: string[] = [];
+    const remoteIds: string[] = [];
+    for (const orderId of uniqueIds) {
+      if (await pendingOrderStore.isPending(orderId)) {
+        pendingIds.push(orderId);
+      } else {
+        remoteIds.push(orderId);
+      }
+    }
+
+    const results: OrderItemRow[] = [];
+    if (pendingIds.length > 0) {
+      results.push(...(await orderItemRepository.findByOrderIds(pendingIds)));
+    }
+    if (remoteIds.length > 0) {
+      try {
+        results.push(...(await instoreApiClient.getOrderItems(remoteIds)));
+      } catch (error) {
+        if (!isStoreApiUnavailable(error)) throw error;
+        results.push(...(await orderItemRepository.findByOrderIds(remoteIds)));
+      }
+    }
+    return results;
+  }
+
   async deleteByOrderId(orderId: string): Promise<void> {
     // The server owns order/item lifecycle — a cancelled order drops its items.
     void orderId;

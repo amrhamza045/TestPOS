@@ -1,181 +1,153 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator, Alert, Share } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { lightColors, spacing, typography, borderRadius, elevation } from '../../../shared/utils/theme';
-import { formatMoney } from '../../../shared/utils/money';
-import { useReporting } from '../hooks/useReporting';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { useTheme } from '../../../shared/contexts/ThemeProvider';
+import { useResponsive } from '../../../shared/hooks/useResponsive';
+import { useTranslate } from '../../../shared/hooks/useTranslate';
+import { spacing } from '../../../shared/utils/theme';
 import { useCurrency } from '../../platform-clients/hooks/useCurrency';
-
-type DateRange = 'today' | 'yesterday' | 'week' | 'month';
-
-const getDateRange = (range: DateRange): { from: number; to: number } => {
-  const now = new Date();
-  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const todayEnd = todayStart + 86400000;
-
-  switch (range) {
-    case 'today':
-      return { from: todayStart, to: todayEnd };
-    case 'yesterday':
-      return { from: todayStart - 86400000, to: todayStart };
-    case 'week':
-      return { from: todayStart - 7 * 86400000, to: todayEnd };
-    case 'month':
-      return { from: todayStart - 30 * 86400000, to: todayEnd };
-  }
-};
+import { useEcommerceSettings } from '../../platform-clients/hooks/useEcommerceSettings';
+import { FinanceOpsReportTab } from '../components/FinanceOpsReportTab';
+import { InventoryReportTab } from '../components/InventoryReportTab';
+import { ProductsReportTab } from '../components/ProductsReportTab';
+import { PurchasingReportTab } from '../components/PurchasingReportTab';
+import { ReportControls } from '../components/ReportControls';
+import { ReportLoadingBar, ReportNoticeBanner } from '../components/ReportPrimitives';
+import { SalesReportTab } from '../components/SalesReportTab';
+import { useReporting } from '../hooks/useReporting';
+import { buildReportFilename, getPresetDateRange } from '../services/reportDateRanges';
+import { deliverCsv } from '../services/reportCsvExporter';
+import type { DateRangePreset, ReportDateRange, ReportFilters, ReportTabId } from '../services/reportTypes';
 
 const ReportingScreen: React.FC = () => {
+  const { colors } = useTheme();
+  const { t } = useTranslate();
+  const { isDesktop, isWide } = useResponsive();
   const currency = useCurrency();
+  const { currentPlatform } = useEcommerceSettings();
+
   const {
-    summary,
-    salesByHour,
-    salesByDay,
-    cashierPerformance,
-    paymentBreakdown,
+    salesTabReport,
+    productsTabReport,
+    inventoryTabReport,
+    purchasingTabReport,
+    financeOpsTabReport,
     isLoading,
     error,
-    loadReport,
-    loadHourlyReport,
-    exportCsv,
+    loadTabReport,
+    exportTabCsv,
   } = useReporting();
 
-  const [selectedRange, setSelectedRange] = useState<DateRange>('today');
+  const [activeTab, setActiveTab] = useState<ReportTabId>('sales');
+  const [dateRange, setDateRange] = useState<ReportDateRange>(() => getPresetDateRange('today'));
+  const [comparePrevious, setComparePrevious] = useState(true);
+  const [selectedCashierId, setSelectedCashierId] = useState<string | undefined>(undefined);
+  const [selectedRegisterId, setSelectedRegisterId] = useState<string | undefined>(undefined);
+  const [isExporting, setIsExporting] = useState(false);
 
-  const loadData = useCallback(() => {
-    const { from, to } = getDateRange(selectedRange);
-    if (selectedRange === 'today' || selectedRange === 'yesterday') {
-      loadHourlyReport(from, to);
-    } else {
-      loadReport(from, to);
-    }
-  }, [selectedRange, loadReport, loadHourlyReport]);
+  const filters = useMemo<ReportFilters>(
+    () => ({
+      cashierId: selectedCashierId,
+      registerId: selectedRegisterId,
+      comparePrevious,
+      currencyCode: currency.code,
+      platform: currentPlatform ?? undefined,
+    }),
+    [comparePrevious, currency.code, currentPlatform, selectedCashierId, selectedRegisterId]
+  );
+
+  const reloadCurrentTab = useCallback(() => {
+    void loadTabReport(activeTab, dateRange.from, dateRange.to, filters);
+  }, [activeTab, dateRange.from, dateRange.to, filters, loadTabReport]);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    reloadCurrentTab();
+  }, [reloadCurrentTab]);
 
-  const handleExport = useCallback(async () => {
-    const { from, to } = getDateRange(selectedRange);
+  const handleSelectPreset = useCallback((preset: Exclude<DateRangePreset, 'custom'>) => {
+    setDateRange(getPresetDateRange(preset));
+  }, []);
+
+  const handleApplyCustomRange = useCallback((range: ReportDateRange) => {
+    setDateRange(range);
+  }, []);
+
+  const handleExportCsv = useCallback(async () => {
+    setIsExporting(true);
     try {
-      const csv = await exportCsv(from, to);
-      await Share.share({ message: csv, title: `Sales Report - ${selectedRange}` });
-    } catch {
-      Alert.alert('Export Failed', 'Could not export the report.');
+      const csv = await exportTabCsv(activeTab, dateRange.from, dateRange.to, filters);
+      const filename = buildReportFilename(activeTab, dateRange.from, dateRange.to);
+      const result = await deliverCsv(filename, csv, `${t(`reporting.tabs.${activeTab}`)} - ${filename}`);
+      if (result.cancelled) return;
+      if (result.method === 'download') {
+        Alert.alert(t('reporting.export.successTitle'), t('reporting.export.downloaded', { filename }));
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : '';
+      if (message.includes('Permission denied')) {
+        Alert.alert(t('reporting.export.deniedTitle'), t('reporting.export.deniedMessage'));
+      } else {
+        Alert.alert(t('reporting.export.failedTitle'), t('reporting.export.failedMessage'));
+      }
+    } finally {
+      setIsExporting(false);
     }
-  }, [selectedRange, exportCsv]);
+  }, [activeTab, dateRange.from, dateRange.to, exportTabCsv, filters, t]);
 
-  const salesData = selectedRange === 'today' || selectedRange === 'yesterday' ? salesByHour : salesByDay;
-  const maxSales = Math.max(...salesData.map(d => d.totalSales), 1);
+  const currentTabLoaded =
+    (activeTab === 'sales' && salesTabReport !== null) ||
+    (activeTab === 'products' && productsTabReport !== null) ||
+    (activeTab === 'inventory' && inventoryTabReport !== null) ||
+    (activeTab === 'purchasing' && purchasingTabReport !== null) ||
+    (activeTab === 'finance' && financeOpsTabReport !== null);
 
-  if (isLoading && !summary) {
-    return (
-      <View style={styles.centered}>
-        <ActivityIndicator size="large" color={lightColors.primary} />
-      </View>
-    );
-  }
+  const errorMessage = error ? (error.startsWith('reporting.') ? t(error) : error) : null;
+  const maxWidth = isWide ? 1400 : isDesktop ? 1200 : undefined;
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      {/* Date range selector */}
-      <View style={styles.rangeRow}>
-        {(['today', 'yesterday', 'week', 'month'] as DateRange[]).map(range => (
-          <TouchableOpacity
-            key={range}
-            style={[styles.rangeButton, selectedRange === range && styles.rangeButtonActive]}
-            onPress={() => setSelectedRange(range)}
-          >
-            <Text style={[styles.rangeText, selectedRange === range && styles.rangeTextActive]}>
-              {range.charAt(0).toUpperCase() + range.slice(1)}
-            </Text>
-          </TouchableOpacity>
-        ))}
-        <TouchableOpacity style={styles.exportButton} onPress={handleExport}>
-          <MaterialIcons name="file-download" size={18} color={lightColors.primary} />
-          <Text style={styles.exportText}>CSV</Text>
-        </TouchableOpacity>
-      </View>
+    <ScrollView
+      style={[styles.container, { backgroundColor: colors.background }]}
+      contentContainerStyle={[styles.content, maxWidth ? { maxWidth, width: '100%', alignSelf: 'center' } : undefined]}
+      refreshControl={<RefreshControl refreshing={isLoading && currentTabLoaded} onRefresh={reloadCurrentTab} tintColor={colors.primary} />}
+    >
+      <ReportControls
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        dateRange={dateRange}
+        onSelectPreset={handleSelectPreset}
+        onApplyCustomRange={handleApplyCustomRange}
+        comparePrevious={comparePrevious}
+        onToggleCompare={() => setComparePrevious(prev => !prev)}
+        cashierOptions={salesTabReport?.filterOptions.cashiers ?? []}
+        selectedCashierId={selectedCashierId}
+        onSelectCashier={setSelectedCashierId}
+        registerOptions={salesTabReport?.filterOptions.registers ?? []}
+        selectedRegisterId={selectedRegisterId}
+        onSelectRegister={setSelectedRegisterId}
+        onExportCsv={handleExportCsv}
+        isExporting={isExporting}
+      />
 
-      {error && (
-        <View style={styles.errorBox}>
-          <Text style={styles.errorText}>{error}</Text>
+      {errorMessage ? <ReportNoticeBanner tone="error" message={errorMessage} /> : null}
+
+      {isLoading && currentTabLoaded ? <ReportLoadingBar label={t('reporting.loading')} /> : null}
+
+      {isLoading && !currentTabLoaded ? (
+        <View style={styles.centered}>
+          <ActivityIndicator size="large" color={colors.primary} />
         </View>
-      )}
-
-      {/* Summary cards */}
-      {summary && (
-        <View style={styles.summaryGrid}>
-          <View style={styles.summaryCard}>
-            <Text style={styles.summaryLabel}>Total Sales</Text>
-            <Text style={styles.summaryValue}>{formatMoney(summary.totalSales, currency.code)}</Text>
-          </View>
-          <View style={styles.summaryCard}>
-            <Text style={styles.summaryLabel}>Orders</Text>
-            <Text style={styles.summaryValue}>{summary.totalOrders}</Text>
-          </View>
-          <View style={styles.summaryCard}>
-            <Text style={styles.summaryLabel}>Avg Order</Text>
-            <Text style={styles.summaryValue}>{formatMoney(summary.averageOrderValue, currency.code)}</Text>
-          </View>
-          <View style={styles.summaryCard}>
-            <Text style={styles.summaryLabel}>Tax</Text>
-            <Text style={styles.summaryValue}>{formatMoney(summary.totalTax, currency.code)}</Text>
-          </View>
-        </View>
-      )}
-
-      {/* Simple bar chart */}
-      {salesData.length > 0 && (
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Sales by {selectedRange === 'today' || selectedRange === 'yesterday' ? 'Hour' : 'Day'}</Text>
-          <View style={styles.chartContainer}>
-            {salesData
-              .filter(d => d.totalSales > 0 || d.orderCount > 0)
-              .map((d, i) => (
-                <View key={i} style={styles.barRow}>
-                  <Text style={styles.barLabel}>{d.label}</Text>
-                  <View style={styles.barTrack}>
-                    <View style={[styles.barFill, { width: `${Math.max((d.totalSales / maxSales) * 100, 2)}%` }]} />
-                  </View>
-                  <Text style={styles.barValue}>{formatMoney(d.totalSales, currency.code)}</Text>
-                </View>
-              ))}
-          </View>
-        </View>
-      )}
-
-      {/* Payment breakdown */}
-      {paymentBreakdown.length > 0 && (
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Payment Methods</Text>
-          {paymentBreakdown.map((p, i) => (
-            <View key={i} style={styles.breakdownRow}>
-              <Text style={styles.breakdownMethod}>{p.method || 'Unknown'}</Text>
-              <Text style={styles.breakdownCount}>{p.count} orders</Text>
-              <Text style={styles.breakdownTotal}>{formatMoney(p.total, currency.code)}</Text>
-              <Text style={styles.breakdownPercent}>{p.percentage}%</Text>
-            </View>
-          ))}
-        </View>
-      )}
-
-      {/* Cashier performance */}
-      {cashierPerformance.length > 0 && (
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Cashier Performance</Text>
-          {cashierPerformance.map((c, i) => (
-            <View key={i} style={styles.cashierRow}>
-              <View style={styles.cashierInfo}>
-                <Text style={styles.cashierName}>{c.cashierName}</Text>
-                <Text style={styles.cashierOrders}>{c.orderCount} orders</Text>
-              </View>
-              <View style={styles.cashierStats}>
-                <Text style={styles.cashierTotal}>{formatMoney(c.totalSales, currency.code)}</Text>
-                <Text style={styles.cashierAvg}>avg {formatMoney(c.averageOrderValue, currency.code)}</Text>
-              </View>
-            </View>
-          ))}
+      ) : (
+        <View style={styles.tabBody}>
+          {activeTab === 'sales' && salesTabReport && <SalesReportTab report={salesTabReport} currencyCode={currency.code} />}
+          {activeTab === 'products' && productsTabReport && <ProductsReportTab report={productsTabReport} currencyCode={currency.code} />}
+          {activeTab === 'inventory' && inventoryTabReport && (
+            <InventoryReportTab report={inventoryTabReport} currencyCode={currency.code} />
+          )}
+          {activeTab === 'purchasing' && purchasingTabReport && (
+            <PurchasingReportTab report={purchasingTabReport} currencyCode={currency.code} />
+          )}
+          {activeTab === 'finance' && financeOpsTabReport && (
+            <FinanceOpsReportTab report={financeOpsTabReport} currencyCode={currency.code} />
+          )}
         </View>
       )}
     </ScrollView>
@@ -185,198 +157,18 @@ const ReportingScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: lightColors.background,
   },
   content: {
     padding: spacing.md,
+    paddingBottom: spacing.xxl,
   },
   centered: {
-    flex: 1,
+    paddingVertical: spacing.xxl,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  rangeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: spacing.md,
-    gap: spacing.xs,
-  },
-  rangeButton: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: borderRadius.md,
-    backgroundColor: lightColors.surface,
-  },
-  rangeButtonActive: {
-    backgroundColor: lightColors.primary,
-  },
-  rangeText: {
-    fontSize: typography.fontSize.sm,
-    fontWeight: '600',
-    color: lightColors.textSecondary,
-  },
-  rangeTextActive: {
-    color: lightColors.textOnPrimary,
-  },
-  exportButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginLeft: 'auto',
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    borderRadius: borderRadius.sm,
-    borderWidth: 1,
-    borderColor: lightColors.primary,
-  },
-  exportText: {
-    fontSize: typography.fontSize.sm,
-    color: lightColors.primary,
-    fontWeight: '600',
-    marginLeft: 4,
-  },
-  errorBox: {
-    backgroundColor: lightColors.error + '10',
-    padding: spacing.md,
-    borderRadius: borderRadius.md,
-    marginBottom: spacing.md,
-  },
-  errorText: {
-    color: lightColors.error,
-    fontSize: typography.fontSize.sm,
-  },
-  summaryGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-    marginBottom: spacing.md,
-  },
-  summaryCard: {
-    flex: 1,
-    minWidth: '45%',
-    backgroundColor: lightColors.surface,
-    borderRadius: borderRadius.md,
-    padding: spacing.md,
-    ...elevation.low,
-  },
-  summaryLabel: {
-    fontSize: typography.fontSize.sm,
-    color: lightColors.textSecondary,
-  },
-  summaryValue: {
-    fontSize: typography.fontSize.xl,
-    fontWeight: '700',
-    color: lightColors.textPrimary,
+  tabBody: {
     marginTop: spacing.xs,
-  },
-  section: {
-    backgroundColor: lightColors.surface,
-    borderRadius: borderRadius.md,
-    padding: spacing.md,
-    marginBottom: spacing.md,
-    ...elevation.low,
-  },
-  sectionTitle: {
-    fontSize: typography.fontSize.md,
-    fontWeight: '700',
-    color: lightColors.textPrimary,
-    marginBottom: spacing.md,
-  },
-  chartContainer: {
-    gap: spacing.xs,
-  },
-  barRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  barLabel: {
-    width: 50,
-    fontSize: typography.fontSize.xs,
-    color: lightColors.textSecondary,
-  },
-  barTrack: {
-    flex: 1,
-    height: 16,
-    backgroundColor: lightColors.background,
-    borderRadius: borderRadius.sm,
-    overflow: 'hidden',
-    marginHorizontal: spacing.xs,
-  },
-  barFill: {
-    height: '100%',
-    backgroundColor: lightColors.primary,
-    borderRadius: borderRadius.sm,
-  },
-  barValue: {
-    width: 70,
-    fontSize: typography.fontSize.xs,
-    color: lightColors.textPrimary,
-    fontWeight: '600',
-    textAlign: 'right',
-  },
-  breakdownRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: lightColors.border,
-  },
-  breakdownMethod: {
-    flex: 1,
-    fontSize: typography.fontSize.sm,
-    fontWeight: '600',
-    color: lightColors.textPrimary,
-    textTransform: 'capitalize',
-  },
-  breakdownCount: {
-    fontSize: typography.fontSize.sm,
-    color: lightColors.textSecondary,
-    marginRight: spacing.md,
-  },
-  breakdownTotal: {
-    fontSize: typography.fontSize.sm,
-    fontWeight: '600',
-    color: lightColors.textPrimary,
-    marginRight: spacing.sm,
-  },
-  breakdownPercent: {
-    fontSize: typography.fontSize.sm,
-    color: lightColors.textSecondary,
-    width: 40,
-    textAlign: 'right',
-  },
-  cashierRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: lightColors.border,
-  },
-  cashierInfo: {
-    flex: 1,
-  },
-  cashierName: {
-    fontSize: typography.fontSize.sm,
-    fontWeight: '600',
-    color: lightColors.textPrimary,
-  },
-  cashierOrders: {
-    fontSize: typography.fontSize.xs,
-    color: lightColors.textSecondary,
-    marginTop: 2,
-  },
-  cashierStats: {
-    alignItems: 'flex-end',
-  },
-  cashierTotal: {
-    fontSize: typography.fontSize.sm,
-    fontWeight: '700',
-    color: lightColors.textPrimary,
-  },
-  cashierAvg: {
-    fontSize: typography.fontSize.xs,
-    color: lightColors.textSecondary,
-    marginTop: 2,
   },
 });
 

@@ -20,7 +20,7 @@ interface SyliusInventoryVariantDetail {
 }
 
 /**
- * Sylius-specific inventory service implementation
+ * Sylius-specific inventory service implementation.
  */
 export class SyliusInventoryService extends BaseInventoryService {
   private apiClient = SyliusApiClient.getInstance();
@@ -49,12 +49,11 @@ export class SyliusInventoryService extends BaseInventoryService {
         return false;
       }
 
-      // Configure and initialize the shared Sylius client
       if (!this.apiClient.isInitialized()) {
         this.apiClient.configure({
-          storeUrl: this.config.apiUrl as string,
-          accessToken: this.config.accessToken as string,
-          apiVersion: this.config.apiVersion as string,
+          storeUrl: this.config.apiUrl,
+          accessToken: this.config.accessToken,
+          apiVersion: this.config.apiVersion,
         });
         await this.apiClient.initialize();
       }
@@ -76,30 +75,33 @@ export class SyliusInventoryService extends BaseInventoryService {
     }
 
     const items: InventoryResult['items'] = [];
+    let lastError: unknown;
+    let succeeded = 0;
 
-    try {
-      for (const productId of productIds) {
-        try {
-          const product = await this.apiClient.get<SyliusInventoryProduct>(`products/${productId}`);
-          for (const variant of product.variants || []) {
-            items.push({ productId, variantId: variant.code || String(variant.id), sku: variant.code, quantity: variant.onHand || 0 });
-          }
-          if (!product.variants || product.variants.length === 0) {
-            items.push({ productId, variantId: productId, sku: product.code, quantity: product.onHand || 0 });
-          }
-        } catch (error) {
-          this.logger.error(
-            { message: `Error fetching inventory for product ${productId}:` },
-            error instanceof Error ? error : new Error(String(error))
-          );
+    for (const productId of productIds) {
+      try {
+        const product = await this.apiClient.get<SyliusInventoryProduct>(`products/${productId}`);
+        succeeded++;
+        for (const variant of product.variants || []) {
+          items.push({ productId, variantId: variant.code || String(variant.id), sku: variant.code, quantity: variant.onHand ?? 0 });
         }
+        if (!product.variants || product.variants.length === 0) {
+          items.push({ productId, sku: product.code, quantity: product.onHand ?? 0 });
+        }
+      } catch (error) {
+        lastError = error;
+        this.logger.error(
+          { message: `Error fetching inventory for product ${productId}:` },
+          error instanceof Error ? error : new Error(String(error))
+        );
       }
-
-      return { items };
-    } catch (error) {
-      this.logger.error({ message: 'Error fetching inventory from Sylius:' }, error instanceof Error ? error : new Error(String(error)));
-      return { items };
     }
+
+    if (productIds.length > 0 && succeeded === 0 && lastError) {
+      throw lastError instanceof Error ? lastError : new Error(String(lastError));
+    }
+
+    return { items };
   }
 
   async updateInventory(updates: InventoryUpdate[]): Promise<InventoryUpdateResult> {
@@ -117,14 +119,13 @@ export class SyliusInventoryService extends BaseInventoryService {
       try {
         const variantCode = update.variantId || update.productId;
 
-        let newQuantity = update.quantity;
+        let newQuantity = Math.max(0, update.quantity);
         if (update.adjustment === true) {
-          try {
-            const current = await this.apiClient.get<SyliusInventoryVariantDetail>(`product-variants/${variantCode}`);
-            newQuantity = (current.onHand || 0) + update.quantity;
-          } catch {
-            /* keep update.quantity */
+          const current = await this.apiClient.get<SyliusInventoryVariantDetail>(`product-variants/${variantCode}`);
+          if (current.onHand === undefined || current.onHand === null) {
+            throw new Error(`Could not resolve current Sylius stock for variant ${variantCode}`);
           }
+          newQuantity = Math.max(0, current.onHand + update.quantity);
         }
 
         await this.apiClient.put(`product-variants/${variantCode}`, {
@@ -136,6 +137,7 @@ export class SyliusInventoryService extends BaseInventoryService {
         result.failed++;
         result.errors.push({
           productId: update.productId,
+          variantId: update.variantId,
           error: error instanceof Error ? error.message : String(error),
         });
       }

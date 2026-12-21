@@ -62,6 +62,11 @@ export class RetryingInventoryService implements PlatformInventoryServiceInterfa
       await this.queueUpdates(this.extractFailedUpdates(updates, result));
     }
 
+    if (result.successful > 0) {
+      // A successful write also proves connectivity — drain queued writes opportunistically (R8)
+      this.drain().catch(() => {});
+    }
+
     return result;
   }
 
@@ -108,10 +113,11 @@ export class RetryingInventoryService implements PlatformInventoryServiceInterfa
   }
 
   private extractFailedUpdates(updates: InventoryUpdate[], result: InventoryUpdateResult): InventoryUpdate[] {
+    const hasGeneralError = result.errors.some(e => e.productId === 'general');
     const failedKeys = new Set(result.errors.filter(e => e.productId !== 'general').map(e => `${e.productId}::${e.variantId ?? ''}`));
 
-    if (failedKeys.size === 0) {
-      // Errors weren't item-addressable — safest is to replay the batch
+    if (hasGeneralError || failedKeys.size === 0) {
+      // General or non-item-addressable errors — safest is to replay the batch
       return updates;
     }
     return updates.filter(u => failedKeys.has(`${u.productId}::${u.variantId ?? ''}`));

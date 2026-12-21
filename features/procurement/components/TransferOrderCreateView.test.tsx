@@ -2,9 +2,16 @@ import React from 'react';
 import { renderUi, hasText, pressByText } from '../../../tests/testUtils';
 import { TransferOrderCreateView } from './TransferOrderCreateView';
 
+jest.mock('../../../shared/contexts/ThemeProvider', () => ({
+  useTheme: () => ({ colors: require('../../../shared/utils/theme').lightColors }),
+}));
+
+jest.mock('../../../shared/hooks/useTranslate', () => ({
+  useTranslate: () => ({ t: (key: string) => key }),
+}));
+
 const baseProps = {
-  products: [{ id: 'p1', name: 'Iced Latte' }],
-  selectedProducts: [{ productId: 'p1', quantity: 2 }],
+  selectedProducts: [{ productId: 'p1', productName: 'Iced Latte', quantity: '2' }],
   fromLocation: '',
   toLocation: '',
   notes: '',
@@ -13,7 +20,7 @@ const baseProps = {
   onFromLocationChange: jest.fn(),
   onToLocationChange: jest.fn(),
   onNotesChange: jest.fn(),
-  onAddProduct: jest.fn(),
+  onOpenProductPicker: jest.fn(),
   onRemoveProduct: jest.fn(),
   onQuantityChange: jest.fn(),
   onCreate: jest.fn(),
@@ -22,19 +29,19 @@ const baseProps = {
 describe('TransferOrderCreateView', () => {
   it('renders location fields and the selected product row', async () => {
     const tree = await renderUi(<TransferOrderCreateView {...baseProps} />);
-    expect(hasText(tree, 'New Transfer')).toBe(true);
-    expect(hasText(tree, 'From Location *')).toBe(true);
+    expect(hasText(tree, 'purchases.transfers.newTitle')).toBe(true);
+    expect(hasText(tree, 'purchases.transfers.fromLabel')).toBe(true);
     expect(hasText(tree, 'Iced Latte')).toBe(true);
   });
 
-  it('fires onCreate and onAddProduct', async () => {
+  it('fires onCreate and onOpenProductPicker', async () => {
     const onCreate = jest.fn();
-    const onAddProduct = jest.fn();
-    const tree = await renderUi(<TransferOrderCreateView {...baseProps} onCreate={onCreate} onAddProduct={onAddProduct} />);
-    await pressByText(tree, 'Create Transfer');
+    const onOpenProductPicker = jest.fn();
+    const tree = await renderUi(<TransferOrderCreateView {...baseProps} onCreate={onCreate} onOpenProductPicker={onOpenProductPicker} />);
+    await pressByText(tree, 'purchases.transfers.createAction');
     expect(onCreate).toHaveBeenCalledTimes(1);
-    await pressByText(tree, 'Add Product');
-    expect(onAddProduct).toHaveBeenCalledTimes(1);
+    await pressByText(tree, 'purchases.form.addItem');
+    expect(onOpenProductPicker).toHaveBeenCalledTimes(1);
   });
 
   it('fires onQuantityChange with the row index', async () => {

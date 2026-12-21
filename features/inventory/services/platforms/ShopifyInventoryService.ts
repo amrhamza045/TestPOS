@@ -1,19 +1,27 @@
-/* eslint-disable @typescript-eslint/no-explicit-any -- raw platform API response mapping */
 import { InventoryResult, InventoryUpdate, InventoryUpdateResult } from '../InventoryServiceInterface';
 import { PlatformConfigRequirements } from './PlatformInventoryServiceInterface';
 import { BaseInventoryService } from './BaseInventoryService';
 import { ShopifyApiClient } from '../../../platform-clients/services/clients/shopify/ShopifyApiClient';
 
+interface ShopifyVariantResponse {
+  id: number | string;
+  inventory_quantity?: number;
+  inventory_item_id?: number | string;
+  sku?: string;
+  updated_at?: string;
+}
+
+interface ShopifyLocationResponse {
+  id: number | string;
+  active?: boolean;
+}
+
 /**
- * Shopify-specific inventory service implementation
- * Handles Shopify inventory API interactions
+ * Shopify-specific inventory service implementation.
  */
 export class ShopifyInventoryService extends BaseInventoryService {
   private apiClient = ShopifyApiClient.getInstance();
 
-  /**
-   * Configuration requirements for Shopify
-   */
   getConfigRequirements(): PlatformConfigRequirements {
     return {
       required: ['storeUrl', 'accessToken'],
@@ -21,44 +29,47 @@ export class ShopifyInventoryService extends BaseInventoryService {
     };
   }
 
-  /**
-   * Get inventory levels for products from Shopify
-   */
   async getInventory(productIds: string[]): Promise<InventoryResult> {
     if (!this.isInitialized()) {
       throw new Error('Shopify inventory service not initialized');
     }
 
-    try {
-      const items: InventoryResult['items'] = [];
+    const items: InventoryResult['items'] = [];
+    let lastError: unknown;
+    let succeeded = 0;
 
-      for (const productId of productIds) {
-        const data = await this.apiClient.get<{ variants: any[] }>(`products/${productId}/variants.json`);
+    for (const productId of productIds) {
+      try {
+        const data = await this.apiClient.get<{ variants?: ShopifyVariantResponse[] }>(`products/${productId}/variants.json`);
+        succeeded++;
 
-        // Map Shopify variants to inventory items
-        if (data.variants && Array.isArray(data.variants)) {
+        if (Array.isArray(data.variants)) {
           for (const variant of data.variants) {
             items.push({
-              productId: productId,
+              productId,
               variantId: variant.id.toString(),
-              quantity: variant.inventory_quantity || 0,
+              quantity: variant.inventory_quantity ?? 0,
               sku: variant.sku,
-              updatedAt: new Date(variant.updated_at),
+              updatedAt: variant.updated_at ? new Date(variant.updated_at) : undefined,
             });
           }
         }
+      } catch (error) {
+        lastError = error;
+        this.logger.error(
+          { message: `Error fetching Shopify inventory for product ${productId}` },
+          error instanceof Error ? error : new Error(String(error))
+        );
       }
-
-      return { items };
-    } catch (error) {
-      this.logger.error({ message: 'Error fetching Shopify inventory' }, error instanceof Error ? error : new Error(String(error)));
-      return { items: [] };
     }
+
+    if (productIds.length > 0 && succeeded === 0 && lastError) {
+      throw lastError instanceof Error ? lastError : new Error(String(lastError));
+    }
+
+    return { items };
   }
 
-  /**
-   * Update inventory levels in Shopify
-   */
   async updateInventory(updates: InventoryUpdate[]): Promise<InventoryUpdateResult> {
     if (!this.isInitialized()) {
       throw new Error('Shopify inventory service not initialized');
@@ -70,8 +81,10 @@ export class ShopifyInventoryService extends BaseInventoryService {
       errors: [],
     };
 
-    try {
-      for (const update of updates) {
+    const locationId = await this.getFirstLocationId();
+
+    for (const update of updates) {
+      try {
         if (!update.variantId) {
           result.failed++;
           result.errors.push({
@@ -81,7 +94,6 @@ export class ShopifyInventoryService extends BaseInventoryService {
           continue;
         }
 
-        // For Shopify, we need to use the inventory_level endpoints to adjust inventory
         const inventoryItemId = await this.getInventoryItemId(update.variantId);
         if (!inventoryItemId) {
           result.failed++;
@@ -93,7 +105,6 @@ export class ShopifyInventoryService extends BaseInventoryService {
           continue;
         }
 
-        const locationId = await this.getFirstLocationId();
         if (!locationId) {
           result.failed++;
           result.errors.push({
@@ -118,32 +129,27 @@ export class ShopifyInventoryService extends BaseInventoryService {
           });
         }
         result.successful++;
+      } catch (error) {
+        this.logger.error(
+          { message: `Error updating Shopify inventory for product ${update.productId}` },
+          error instanceof Error ? error : new Error(String(error))
+        );
+        result.failed++;
+        result.errors.push({
+          productId: update.productId,
+          variantId: update.variantId,
+          error: error instanceof Error ? error.message : 'Unknown error',
+        });
       }
-
-      return result;
-    } catch (error) {
-      this.logger.error({ message: 'Error updating Shopify inventory' }, error instanceof Error ? error : new Error(String(error)));
-      return {
-        successful: result.successful,
-        failed: updates.length - result.successful,
-        errors: [
-          ...result.errors,
-          {
-            productId: 'general',
-            error: error instanceof Error ? error.message : 'Unknown error',
-          },
-        ],
-      };
     }
+
+    return result;
   }
 
-  /**
-   * Get the inventory item ID for a variant
-   */
   private async getInventoryItemId(variantId: string): Promise<string | null> {
     try {
-      const data = await this.apiClient.get<{ variant: any }>(`variants/${variantId}.json`);
-      return data.variant?.inventory_item_id?.toString() || null;
+      const data = await this.apiClient.get<{ variant?: ShopifyVariantResponse }>(`variants/${variantId}.json`);
+      return data.variant?.inventory_item_id?.toString() ?? null;
     } catch (error) {
       this.logger.error(
         { message: `Error getting inventory item ID for variant ${variantId}` },
@@ -153,14 +159,11 @@ export class ShopifyInventoryService extends BaseInventoryService {
     }
   }
 
-  /**
-   * Get the first location ID for inventory adjustments
-   */
   private async getFirstLocationId(): Promise<string | null> {
     try {
-      const data = await this.apiClient.get<{ locations: any[] }>('locations.json');
-      const location = data.locations?.find((loc: any) => loc.active);
-      return location?.id?.toString() || null;
+      const data = await this.apiClient.get<{ locations?: ShopifyLocationResponse[] }>('locations.json');
+      const location = data.locations?.find(loc => loc.active);
+      return location?.id?.toString() ?? null;
     } catch (error) {
       this.logger.error({ message: 'Error getting location ID' }, error instanceof Error ? error : new Error(String(error)));
       return null;

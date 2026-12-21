@@ -36,6 +36,7 @@ export const HidCaptureField: React.FC<HidCaptureFieldProps> = ({ onScan }) => {
   // Reclaim focus whenever no real input owns it — polls so it recovers after
   // sheets/modals dismiss without fighting their inputs while they are open.
   useEffect(() => {
+    if (Platform.OS === 'web') return;
     const poll = setInterval(() => {
       if (!TextInput.State.currentlyFocusedInput()) {
         inputRef.current?.focus();

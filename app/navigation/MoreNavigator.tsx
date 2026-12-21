@@ -35,6 +35,7 @@ const TransferOrdersScreen = lazy(() => import('../../features/procurement/scree
 const VendorReturnsScreen = lazy(() => import('../../features/procurement/screens/VendorReturnsScreen'));
 const ReorderPointConfigScreen = lazy(() => import('../../features/inventory/screens/ReorderPointConfigScreen'));
 const BarcodeLabelScreen = lazy(() => import('../../features/inventory/screens/BarcodeLabelScreen'));
+const StockMovementHistoryScreen = lazy(() => import('../../features/inventory/screens/StockMovementHistoryScreen'));
 
 const LazyFallback = () => {
   const { colors } = useTheme();
@@ -328,10 +329,10 @@ export const MoreNavigator: React.FC<MoreNavigatorProps> = ({ userRole, onLogout
           </Suspense>
         )}
       </Stack.Screen>
-      <Stack.Screen name="Procurement" options={{ title: 'Procurement' }}>
+      <Stack.Screen name="Procurement" options={{ title: 'Purchases' }}>
         {() => (
           <Suspense fallback={<LazyFallback />}>
-            <PermissionGate action="inventory:adjust">
+            <PermissionGate action="purchase_order:create">
               <ProcurementScreen />
             </PermissionGate>
           </Suspense>
@@ -367,7 +368,18 @@ export const MoreNavigator: React.FC<MoreNavigatorProps> = ({ userRole, onLogout
       <Stack.Screen name="BarcodeLabelPrint" options={{ title: 'Print Labels' }}>
         {() => (
           <Suspense fallback={<LazyFallback />}>
-            <BarcodeLabelScreen />
+            <PermissionGate action="inventory:adjust">
+              <BarcodeLabelScreen />
+            </PermissionGate>
+          </Suspense>
+        )}
+      </Stack.Screen>
+      <Stack.Screen name="StockMovements" options={{ title: 'Stock Movements' }}>
+        {() => (
+          <Suspense fallback={<LazyFallback />}>
+            <PermissionGate action="inventory:adjust">
+              <StockMovementHistoryScreen />
+            </PermissionGate>
           </Suspense>
         )}
       </Stack.Screen>

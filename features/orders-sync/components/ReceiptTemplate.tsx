@@ -12,6 +12,7 @@ interface ReceiptTemplateProps {
   businessPhone?: string;
   footerLine1?: string;
   footerLine2?: string;
+  hidePrices?: boolean;
 }
 
 const ReceiptTemplate: React.FC<ReceiptTemplateProps> = ({
@@ -22,6 +23,7 @@ const ReceiptTemplate: React.FC<ReceiptTemplateProps> = ({
   businessPhone,
   footerLine1 = 'Thank you for your purchase!',
   footerLine2,
+  hidePrices = false,
 }) => {
   const cs = currencySymbol;
   const subtotal = order.subtotal;
@@ -35,6 +37,7 @@ const ReceiptTemplate: React.FC<ReceiptTemplateProps> = ({
         <Text style={styles.businessName}>{businessName}</Text>
         {businessAddress && <Text style={styles.headerDetail}>{businessAddress}</Text>}
         {businessPhone && <Text style={styles.headerDetail}>Tel: {businessPhone}</Text>}
+        {hidePrices && <Text style={[styles.headerDetail, { fontWeight: '700', marginTop: 4 }]}>GIFT RECEIPT</Text>}
       </View>
 
       <View style={styles.divider} />
@@ -77,73 +80,80 @@ const ReceiptTemplate: React.FC<ReceiptTemplateProps> = ({
             <View key={index} style={styles.itemRow}>
               <View style={styles.itemInfo}>
                 <Text style={styles.itemName}>{item.name}</Text>
-                {item.quantity > 1 && (
+                {!hidePrices && item.quantity > 1 && (
                   <Text style={styles.itemQty}>
                     {item.quantity} x {cs}
                     {item.price.toFixed(2)}
                   </Text>
                 )}
+                {hidePrices && item.quantity > 1 && <Text style={styles.itemQty}>Qty: {item.quantity}</Text>}
               </View>
-              <Text style={styles.itemTotal}>
-                {cs}
-                {itemTotal.toFixed(2)}
-              </Text>
+              {!hidePrices && (
+                <Text style={styles.itemTotal}>
+                  {cs}
+                  {itemTotal.toFixed(2)}
+                </Text>
+              )}
             </View>
           );
         })}
       </View>
 
-      <View style={styles.divider} />
+      {!hidePrices && (
+        <>
+          <View style={styles.divider} />
 
-      {/* ===== TOTALS (bold & larger) ===== */}
-      <View style={styles.totalsSection}>
-        <View style={styles.totalRow}>
-          <Text style={styles.totalLabel}>Subtotal</Text>
-          <Text style={styles.totalValue}>
-            {cs}
-            {subtotal.toFixed(2)}
-          </Text>
-        </View>
+          {/* ===== TOTALS (bold & larger) ===== */}
+          <View style={styles.totalsSection}>
+            <View style={styles.totalRow}>
+              <Text style={styles.totalLabel}>Subtotal</Text>
+              <Text style={styles.totalValue}>
+                {cs}
+                {subtotal.toFixed(2)}
+              </Text>
+            </View>
 
-        {tax > 0 && (
-          <View style={styles.totalRow}>
-            <Text style={styles.totalLabel}>Tax</Text>
-            <Text style={styles.totalValue}>
-              {cs}
-              {tax.toFixed(2)}
-            </Text>
+            {tax > 0 && (
+              <View style={styles.totalRow}>
+                <Text style={styles.totalLabel}>Tax</Text>
+                <Text style={styles.totalValue}>
+                  {cs}
+                  {tax.toFixed(2)}
+                </Text>
+              </View>
+            )}
+
+            {discount > 0 && (
+              <View style={styles.totalRow}>
+                <Text style={[styles.totalLabel, styles.discountText]}>Discount</Text>
+                <Text style={[styles.totalValue, styles.discountText]}>
+                  -{cs}
+                  {discount.toFixed(2)}
+                </Text>
+              </View>
+            )}
+
+            <View style={styles.doubleDivider} />
+
+            <View style={styles.totalRow}>
+              <Text style={styles.grandTotalLabel}>TOTAL</Text>
+              <Text style={styles.grandTotalValue}>
+                {cs}
+                {order.total.toFixed(2)}
+              </Text>
+            </View>
+
+            <View style={styles.doubleDivider} />
+
+            {order.paymentMethod && (
+              <View style={[styles.totalRow, { marginTop: spacing.sm }]}>
+                <Text style={styles.paymentLabel}>Payment</Text>
+                <Text style={styles.paymentValue}>{order.paymentMethod}</Text>
+              </View>
+            )}
           </View>
-        )}
-
-        {discount > 0 && (
-          <View style={styles.totalRow}>
-            <Text style={[styles.totalLabel, styles.discountText]}>Discount</Text>
-            <Text style={[styles.totalValue, styles.discountText]}>
-              -{cs}
-              {discount.toFixed(2)}
-            </Text>
-          </View>
-        )}
-
-        <View style={styles.doubleDivider} />
-
-        <View style={styles.totalRow}>
-          <Text style={styles.grandTotalLabel}>TOTAL</Text>
-          <Text style={styles.grandTotalValue}>
-            {cs}
-            {order.total.toFixed(2)}
-          </Text>
-        </View>
-
-        <View style={styles.doubleDivider} />
-
-        {order.paymentMethod && (
-          <View style={[styles.totalRow, { marginTop: spacing.sm }]}>
-            <Text style={styles.paymentLabel}>Payment</Text>
-            <Text style={styles.paymentValue}>{order.paymentMethod}</Text>
-          </View>
-        )}
-      </View>
+        </>
+      )}
 
       {/* ===== FOOTER ===== */}
       <View style={styles.footer}>

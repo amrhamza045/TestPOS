@@ -14,6 +14,13 @@ jest.mock('../../../shared/hooks/useLogger', () => ({
   useLogger: () => mockLogger,
 }));
 
+jest.mock('../../platform-clients/hooks/useActivePlatform', () => ({
+  useActivePlatform: (explicit?: ECommercePlatform | null) => ({
+    platform: explicit ?? ECommercePlatform.SHOPIFY,
+    isResolved: true,
+  }),
+}));
+
 const mockGetInventory = jest.fn();
 const mockUpdateInventory = jest.fn();
 
@@ -65,17 +72,19 @@ describe('useInventory', () => {
     expect(get().error).toBeNull();
   });
 
-  it('adjusts and sets inventory quantities via updateInventory', async () => {
+  it('adjusts and sets inventory quantities via updateInventory with movement metadata', async () => {
     mockUpdateInventory.mockResolvedValue({ successful: 1, failed: 0, errors: [] });
 
     const { get } = mountHook();
 
     let adjusted = false;
     await act(async () => {
-      adjusted = await get().adjustInventory('p1', -2, 'v1');
+      adjusted = await get().adjustInventory('p1', -2, 'v1', { reason: 'damage', notes: 'Torn sleeve', actorId: 'u1' });
     });
     expect(adjusted).toBe(true);
-    expect(mockUpdateInventory).toHaveBeenCalledWith([{ productId: 'p1', variantId: 'v1', quantity: -2, adjustment: true }]);
+    expect(mockUpdateInventory).toHaveBeenCalledWith([
+      { productId: 'p1', variantId: 'v1', quantity: -2, adjustment: true, reason: 'damage', notes: 'Torn sleeve', actorId: 'u1' },
+    ]);
 
     let setOk = false;
     await act(async () => {

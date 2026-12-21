@@ -7,7 +7,7 @@ import { SyliusInventoryService } from './platforms/SyliusInventoryService';
 import { WixInventoryService } from './platforms/WixInventoryService';
 import { PrestaShopInventoryService } from './platforms/PrestaShopInventoryService';
 import { CommercefullInventoryService } from './platforms/CommercefullInventoryService';
-import { OfflineInventoryService } from './platforms/OfflineInventoryService';
+import { offlineInventoryService } from './platforms/OfflineInventoryService';
 import { instoreApiInventoryService } from './platforms/InstoreApiInventoryService';
 import { instoreApiConfig } from '../../multi-register/services/InstoreApiConfig';
 import { CompositeInventoryService } from './platforms/CompositeInventoryService';
@@ -39,7 +39,7 @@ export class InventoryServiceFactory {
   };
 
   private constructor() {
-    this.offlineDefaultService = new OfflineInventoryService();
+    this.offlineDefaultService = offlineInventoryService;
   }
 
   public static getInstance(): InventoryServiceFactory {
@@ -360,7 +360,7 @@ export class InventoryServiceFactory {
   }
 
   private createOfflineService(): InventoryServiceInterface {
-    return new OfflineInventoryService();
+    return offlineInventoryService;
   }
 
   /**
@@ -406,8 +406,8 @@ export class InventoryServiceFactory {
         break;
 
       case ECommercePlatform.OFFLINE:
-        // Offline service doesn't use configuration - just initialize it
-        this.serviceInstances[platform] = new OfflineInventoryService();
+        // Offline service shares one singleton so all callers see the same cache
+        this.serviceInstances[platform] = offlineInventoryService;
         return;
 
       default:

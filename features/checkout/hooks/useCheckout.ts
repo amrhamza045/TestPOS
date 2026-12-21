@@ -34,6 +34,7 @@ import { useLogger } from '../../../shared/hooks/useLogger';
 import { useCurrency } from '../../platform-clients/hooks/useCurrency';
 import { useManagerApproval } from '../../authentication/hooks/useManagerApproval';
 import { useBasketState } from '../../basket/contexts/BasketStateProvider';
+import { useBasketActions } from '../../basket/contexts/BasketActionsProvider';
 import { useCheckoutContext } from '../contexts/CheckoutProvider';
 import { posConfig } from '../../platform-clients/services/config/POSConfigService';
 
@@ -48,6 +49,7 @@ export function useCheckout({ platform, onSuccess }: UseCheckoutOptions = {}) {
   const logger = useLogger('useCheckout');
   const currency = useCurrency();
   const { basketItems, total: basketTotal, subtotal: basketSubtotal, tax: basketTax, itemCount, basket } = useBasketState();
+  const { clearBasket } = useBasketActions();
   const {
     currentOrder,
     startCheckout,
@@ -378,6 +380,7 @@ export function useCheckout({ platform, onSuccess }: UseCheckoutOptions = {}) {
           logger.error(err instanceof Error ? err.message : String(err));
         }
 
+        await clearBasket().catch(() => {});
         setSplitMode(false);
         setPaymentLines([]);
         setCheckoutVisible(false);
@@ -406,6 +409,7 @@ export function useCheckout({ platform, onSuccess }: UseCheckoutOptions = {}) {
     completePayment,
     revertToDraft,
     onSuccess,
+    clearBasket,
     subtotal,
     tax,
     total,
@@ -529,6 +533,7 @@ export function useCheckout({ platform, onSuccess }: UseCheckoutOptions = {}) {
             // Receipt printing is best-effort — never block the success path
           }
 
+          await clearBasket().catch(() => {});
           setCheckoutVisible(false);
           onSuccess?.(result.orderId);
         } else {

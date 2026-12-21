@@ -3,6 +3,16 @@ import { renderUi, hasText, pressByText } from '../../../tests/testUtils';
 import { TransferOrderDetailView } from './TransferOrderDetailView';
 import type { TransferOrderRow, TransferOrderItemRow } from '../repositories/ProcurementRepository';
 
+jest.mock('../../../shared/contexts/ThemeProvider', () => ({
+  useTheme: () => ({ colors: require('../../../shared/utils/theme').lightColors }),
+}));
+
+jest.mock('../../../shared/hooks/useTranslate', () => ({
+  useTranslate: () => ({
+    t: (key: string, params?: Record<string, unknown>) => (params?.qty !== undefined ? `${key}:${params.qty}` : key),
+  }),
+}));
+
 const makeTransfer = (status: TransferOrderRow['status']): TransferOrderRow => ({
   id: 'to-1',
   from_location: 'Main Store',
@@ -33,7 +43,7 @@ describe('TransferOrderDetailView', () => {
     expect(hasText(tree, 'Main Store')).toBe(true);
     expect(hasText(tree, 'Warehouse')).toBe(true);
     expect(hasText(tree, 'Iced Latte')).toBe(true);
-    expect(hasText(tree, 'Qty: 5')).toBe(true);
+    expect(hasText(tree, 'purchases.returns.qtyValue:5')).toBe(true);
   });
 
   it('shows Dispatch and Cancel actions for a draft', async () => {
@@ -42,17 +52,17 @@ describe('TransferOrderDetailView', () => {
     const tree = await renderUi(
       <TransferOrderDetailView {...baseProps} transfer={makeTransfer('draft')} onDispatch={onDispatch} onCancel={onCancel} />
     );
-    await pressByText(tree, 'Dispatch');
+    await pressByText(tree, 'purchases.transfers.dispatch');
     expect(onDispatch).toHaveBeenCalledTimes(1);
-    await pressByText(tree, 'Cancel');
+    await pressByText(tree, 'purchases.common.cancel');
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
   it('shows Receive for an in-transit order', async () => {
     const onReceive = jest.fn();
     const tree = await renderUi(<TransferOrderDetailView {...baseProps} transfer={makeTransfer('in_transit')} onReceive={onReceive} />);
-    await pressByText(tree, 'Receive');
+    await pressByText(tree, 'purchases.transfers.receive');
     expect(onReceive).toHaveBeenCalledTimes(1);
-    expect(hasText(tree, 'Dispatch')).toBe(false);
+    expect(hasText(tree, 'purchases.transfers.dispatch')).toBe(false);
   });
 });
