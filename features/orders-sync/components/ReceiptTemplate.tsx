@@ -3,6 +3,8 @@ import { View, Text, StyleSheet } from 'react-native';
 import { LocalOrder } from '../../basket/services/BasketServiceInterface';
 import { lightColors, spacing, typography, borderRadius } from '../../../shared/utils/theme';
 import { multiplyMoney } from '../../../shared/utils/money';
+import { receiptDetailLines } from '../../apparel/domain/receiptLines';
+import { useTranslate } from '../../../shared/hooks/useTranslate';
 
 interface ReceiptTemplateProps {
   order: LocalOrder;
@@ -25,6 +27,7 @@ const ReceiptTemplate: React.FC<ReceiptTemplateProps> = ({
   footerLine2,
   hidePrices = false,
 }) => {
+  const { t } = useTranslate();
   const cs = currencySymbol;
   const subtotal = order.subtotal;
   const tax = order.tax || 0;
@@ -62,6 +65,12 @@ const ReceiptTemplate: React.FC<ReceiptTemplateProps> = ({
             <Text style={styles.infoValue}>{order.cashierName}</Text>
           </View>
         )}
+        {order.salespersonName && (
+          <View style={styles.infoRow}>
+            <Text style={styles.infoLabel}>{t('apparel.receipt.salespersonLabel')}</Text>
+            <Text style={styles.infoValue}>{order.salespersonName}</Text>
+          </View>
+        )}
         {order.customerName && (
           <View style={styles.infoRow}>
             <Text style={styles.infoLabel}>Customer</Text>
@@ -80,6 +89,11 @@ const ReceiptTemplate: React.FC<ReceiptTemplateProps> = ({
             <View key={index} style={styles.itemRow}>
               <View style={styles.itemInfo}>
                 <Text style={styles.itemName}>{item.name}</Text>
+                {receiptDetailLines(item).map(line => (
+                  <Text key={line} style={styles.itemQty}>
+                    {line}
+                  </Text>
+                ))}
                 {!hidePrices && item.quantity > 1 && (
                   <Text style={styles.itemQty}>
                     {item.quantity} x {cs}

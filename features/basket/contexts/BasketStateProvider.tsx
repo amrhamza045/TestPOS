@@ -23,6 +23,9 @@ export interface BasketItem {
   optionSummary?: string;
   /** Line properties (e.g. a per-line note) — persisted in the items JSON */
   properties?: Record<string, string>;
+  /** Per-line salesperson; overrides the sale-level one when set. */
+  salespersonId?: string;
+  salespersonName?: string;
 }
 
 // Cart items as a map (productId -> quantity) for efficient lookups

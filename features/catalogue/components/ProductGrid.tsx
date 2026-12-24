@@ -134,6 +134,7 @@ const ProductGridInner: React.FC<ProductGridProps> = ({
           productTitle={pickerProduct.name}
           variants={pickerProduct.variants}
           options={pickerProduct.options ?? []}
+          images={pickerProduct.images}
           currencyCode={currency.code}
           onSelect={handleVariantSelect}
           onClose={() => setPickerProduct(null)}

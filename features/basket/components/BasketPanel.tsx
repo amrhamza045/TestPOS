@@ -32,6 +32,13 @@ import type { TenderShortcut } from '../../checkout/hooks/useCheckout';
 import { BasketLineItem } from './BasketLineItem';
 import { BasketMetaRow } from './BasketMetaRow';
 import { LoyaltyActionsRow } from './LoyaltyActionsRow';
+import { HeldSalesModal } from '../../apparel/components/HeldSalesModal';
+import { LayawayModal } from '../../apparel/components/LayawayModal';
+import { settleLayawayAsSale } from '../../apparel/services/layawaySettlement';
+import { LineSwapModal } from './LineSwapModal';
+import { useAuthContext } from '../../authentication/contexts/AuthProvider';
+import { SalespersonPicker } from '../../apparel/components/SalespersonPicker';
+import { useTranslate } from '../../../shared/hooks/useTranslate';
 import { BasketSummary } from './BasketSummary';
 import { basketPanelStyles as styles } from './basketPanelStyles';
 
@@ -58,7 +65,12 @@ export const BasketPanel: React.FC<BasketPanelProps> = ({ platform, onCheckout, 
     setLineProperties,
     applyDiscount,
     applyRedemptionDiscount,
+    clearBasket,
+    restoreBasketItems,
+    swapLineVariant,
   } = useBasketActions();
+  const { user } = useAuthContext();
+  const { t } = useTranslate();
   const { unsyncedOrdersCount, syncAllPendingOrders } = useCheckoutContext();
   const { blockers, blockingBlockers, saleState, getAvailableForItem, checkout, openTender, loyalty } = useSale();
 
@@ -75,6 +87,9 @@ export const BasketPanel: React.FC<BasketPanelProps> = ({ platform, onCheckout, 
   const [discountMode, setDiscountMode] = useState<'pct' | 'fixed'>('pct');
   const [discountInput, setDiscountInput] = useState('');
   const [customerModalVisible, setCustomerModalVisible] = useState(false);
+  const [holdVisible, setHoldVisible] = useState(false);
+  const [layawayVisible, setLayawayVisible] = useState(false);
+  const [swapVisible, setSwapVisible] = useState(false);
   const { requestApproval } = useManagerApproval();
   const [isSyncing, setIsSyncing] = useState(false);
   const [flashLineId, setFlashLineId] = useState<string | null>(null);
@@ -340,6 +355,49 @@ export const BasketPanel: React.FC<BasketPanelProps> = ({ platform, onCheckout, 
           onEndEditing={e => void setNote(e.nativeEvent.text)}
         />
       )}
+
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+        <Pressable onPress={() => setHoldVisible(true)} style={[styles.metaButton, styles.metaButtonActive]} accessibilityRole="button">
+          <Text style={{ color: lightColors.primary, fontWeight: '600' }}>{t('apparel.hold.button')}</Text>
+        </Pressable>
+        <View style={{ flex: 1 }}>
+          <SalespersonPicker />
+        </View>
+      </View>
+
+      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
+        <Pressable onPress={() => setLayawayVisible(true)} style={[styles.metaButton, styles.metaButtonActive]} accessibilityRole="button">
+          <Text style={{ color: lightColors.primary, fontWeight: '600' }}>{t('apparel.layaway.button')}</Text>
+        </Pressable>
+        {selectedLineId && basketItems.find(i => i.id === selectedLineId)?.variantId ? (
+          <Pressable onPress={() => setSwapVisible(true)} style={[styles.metaButton, styles.metaButtonActive]} accessibilityRole="button">
+            <Text style={{ color: lightColors.primary, fontWeight: '600' }}>{t('apparel.swap.button')}</Text>
+          </Pressable>
+        ) : null}
+      </View>
+
+      <LayawayModal
+        visible={layawayVisible}
+        onClose={() => setLayawayVisible(false)}
+        basketItems={basketItems}
+        onClearBasket={clearBasket}
+        settle={layaway => settleLayawayAsSale(layaway, { id: user?.id, name: user?.username })}
+      />
+
+      <LineSwapModal
+        visible={swapVisible}
+        onClose={() => setSwapVisible(false)}
+        item={basketItems.find(i => i.id === selectedLineId) ?? null}
+        onSwap={swapLineVariant}
+      />
+
+      <HeldSalesModal
+        visible={holdVisible}
+        onClose={() => setHoldVisible(false)}
+        basketItems={basketItems}
+        onClearBasket={clearBasket}
+        onResume={restoreBasketItems}
+      />
 
       {basket?.customerEmail && (
         <LoyaltyActionsRow

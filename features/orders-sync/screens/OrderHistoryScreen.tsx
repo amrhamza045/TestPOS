@@ -1,4 +1,5 @@
 import React, { useState, useCallback } from 'react';
+import { receiptDetailLines } from '../../apparel/domain/receiptLines';
 import { View, Text, Alert, RefreshControl, Platform } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
@@ -12,6 +13,7 @@ import { formatMoney } from '../../../shared/utils/money';
 import ShiftModal from '../components/ShiftModal';
 import ReportModal from '../components/ReportModal';
 import ReceiptModal from '../components/ReceiptModal';
+import { AlterationModal } from '../../apparel/components/AlterationModal';
 import { OrderHistoryHeader } from '../components/OrderHistoryHeader';
 import { SyncQueueBanner } from '../components/SyncQueueBanner';
 import { OrderHistoryListItem } from '../components/OrderHistoryListItem';
@@ -69,6 +71,7 @@ const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = () => {
   // Receipt preview state
   const [selectedOrder, setSelectedOrder] = useState<LocalOrder | null>(null);
   const [showReceiptModal, setShowReceiptModal] = useState(false);
+  const [showAlterationModal, setShowAlterationModal] = useState(false);
   const { requestApproval } = useManagerApproval();
 
   const handlePrintReceipt = useCallback((order: LocalOrder) => {
@@ -113,7 +116,12 @@ const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = () => {
         orderId: selectedOrder.id.slice(-8),
         fiscalNumber: selectedOrder.fiscalNumber,
         fiscalQr,
-        items: selectedOrder.items.map(item => ({ name: item.name, quantity: item.quantity, price: item.price })),
+        items: selectedOrder.items.map(item => ({
+          name: item.name,
+          quantity: item.quantity,
+          price: item.price,
+          details: receiptDetailLines(item),
+        })),
         subtotal: selectedOrder.subtotal,
         tax: selectedOrder.tax,
         total: selectedOrder.total,
@@ -267,7 +275,10 @@ const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = () => {
         onOpenShift={handleOpenShift}
         onCloseShift={handleCloseShift}
         onViewReport={handleGenerateReport}
+        onAlterations={() => setShowAlterationModal(true)}
       />
+
+      <AlterationModal visible={showAlterationModal} onClose={() => setShowAlterationModal(false)} orders={orders} />
 
       <SyncQueueBanner pending={syncQueueStatus.pending} failed={syncQueueStatus.failed} />
 

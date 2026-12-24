@@ -1265,5 +1265,116 @@
       "damaged": "Damaged — not restocked",
       "required": "Choose saleable or damaged for each returned item"
     }
+  },
+  "apparel": {
+    "grid": {
+      "title": "Sizes and colours",
+      "colour": "Colour",
+      "size": "Size",
+      "stock": "{{count}} in stock",
+      "stock_plural": "{{count}} in stock",
+      "noStock": "Out of stock",
+      "notStocked": "Not stocked",
+      "selected": "Selected: {{size}} / {{color}}",
+      "cellLabel": "{{color}}, size {{size}}, {{status}}",
+      "noVariants": "This product has no size or colour variants."
+    },
+    "salesperson": {
+      "title": "Salesperson",
+      "none": "No salesperson",
+      "selected": "Selling: {{name}}",
+      "empty": "No active salespeople. Add one in Settings.",
+      "choose": "Choose salesperson {{name}}"
+    },
+    "hold": {
+      "button": "Hold / Resume",
+      "title": "Held sales",
+      "nameLabel": "Name this sale",
+      "namePlaceholder": "e.g. Mrs Adel — fitting room",
+      "holdAction": "Hold sale",
+      "resume": "Resume",
+      "cancel": "Cancel",
+      "close": "Close",
+      "empty": "No held sales.",
+      "needName": "Give the held sale a name.",
+      "needItems": "Add items before holding the sale.",
+      "basketNotEmpty": "Hold or clear the current sale before resuming.",
+      "held": "Held {{time}}"
+    },
+    "layaway": {
+      "button": "Layaway",
+      "title": "Layaways",
+      "close": "Close",
+      "newTitle": "New layaway from this basket",
+      "depositLabel": "Deposit amount",
+      "depositPlaceholder": "Deposit amount",
+      "dueDaysLabel": "Due in days",
+      "dueDaysPlaceholder": "Due in days (optional)",
+      "create": "Create layaway",
+      "empty": "No open layaways.",
+      "balance": "Paid {{paid}} · Balance {{balance}}",
+      "due": "Due {{date}}",
+      "paymentLabel": "Payment amount",
+      "paymentPlaceholder": "Payment amount",
+      "pay": "Take payment",
+      "complete": "Complete sale",
+      "cancel": "Cancel layaway",
+      "refundDue": "Layaway cancelled. Refund {{amount}} to the customer.",
+      "errors": {
+        "dueDays": "Enter a number of days greater than zero.",
+        "create": "Could not create the layaway.",
+        "payment": "Could not take the payment.",
+        "complete": "Could not complete the layaway.",
+        "cancel": "Could not cancel the layaway."
+      }
+    },
+    "alteration": {
+      "button": "Alterations",
+      "title": "Alterations",
+      "close": "Close",
+      "newTitle": "New alteration request",
+      "notePlaceholder": "What needs doing, e.g. hem 3 cm",
+      "noteLabel": "Alteration note",
+      "feePlaceholder": "Fee",
+      "feeLabel": "Alteration fee",
+      "dueDaysPlaceholder": "Due in days",
+      "dueDaysLabel": "Alteration due in days",
+      "create": "Create request",
+      "openTitle": "Open requests",
+      "empty": "No open alteration requests.",
+      "statusLine": "{{status}} · Fee {{fee}}",
+      "status": {
+        "requested": "Requested",
+        "in_progress": "In progress",
+        "ready": "Ready for collection",
+        "collected": "Collected",
+        "cancelled": "Cancelled"
+      },
+      "move": {
+        "in_progress": "Start",
+        "ready": "Mark ready",
+        "collected": "Mark collected",
+        "cancelled": "Cancel"
+      },
+      "errors": {
+        "pickItem": "Choose an order and an item first.",
+        "dueDays": "Enter a number of days greater than zero.",
+        "create": "Could not create the request.",
+        "status": "Could not update the request."
+      }
+    },
+    "swap": {
+      "button": "Size / colour",
+      "title": "Change size or colour",
+      "close": "Close",
+      "loading": "Loading sizes…",
+      "unavailable": "Sizes are not available for this item.",
+      "errors": {
+        "failed": "Could not change the line."
+      }
+    },
+    "receipt": {
+      "salespersonLabel": "Salesperson"
+    }
   }
 }

@@ -254,6 +254,9 @@ export class UnifiedPrinterService extends AbstractPrinterService {
         // Items
         for (const item of data.items) {
           const itemTotal = item.quantity * item.price;
+          for (const detail of item.details ?? []) {
+            await print(`  ${detail}\n`);
+          }
           if (item.quantity > 1) {
             await print(`${item.name}\n`);
             await print(

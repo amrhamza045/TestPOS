@@ -8,6 +8,10 @@ export interface ProductQueryOptions {
   search?: string;
   ids?: string[];
   includeOutOfStock?: boolean;
+  /** Brand filter (matched against the product vendor, case-insensitive) */
+  brand?: string;
+  /** Season filter (case-insensitive exact match) */
+  season?: string;
   /** Cursor for cursor-based pagination (used by Shopify) */
   cursor?: string;
 }
@@ -41,6 +45,8 @@ export interface Product {
   /** Raw platform category ids the product belongs to (unprefixed), when the platform exposes them */
   categoryIds?: string[];
   tags?: string[];
+  /** Apparel season, e.g. "SS27" — searchable and filterable */
+  season?: string;
   options?: ProductOption[];
   variants: ProductVariant[];
   images?: ProductImage[];
@@ -114,6 +120,8 @@ export interface ProductServiceInterface {
    * @returns Promise resolving to a list of products and pagination info
    */
   getProducts(options: ProductQueryOptions): Promise<ProductResult>;
+  /** Optional: single product lookup (offline catalogue). Platforms without it return undefined. */
+  getProductById?(productId: string): Promise<Product | null>;
 
   /**
    * Sync products from POS to e-commerce platform

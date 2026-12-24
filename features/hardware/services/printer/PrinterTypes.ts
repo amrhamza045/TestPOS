@@ -31,6 +31,8 @@ export interface ReceiptItem {
   name: string;
   quantity: number;
   price: number;
+  /** Detail lines under the name, e.g. "Size: M / Color: Red", "SKU: …". */
+  details?: string[];
 }
 
 /**

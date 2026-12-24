@@ -213,6 +213,10 @@ export abstract class AbstractPrinterService implements BasePrinterService {
     // Order items
     for (const item of data.items) {
       const itemTotal = item.quantity * item.price;
+      for (const detail of item.details ?? []) {
+        commands.push(...stringToBytes(`  ${detail}`));
+        commands.push(...CMD.NEWLINE);
+      }
       if (item.quantity > 1) {
         commands.push(...stringToBytes(item.name));
         commands.push(...CMD.NEWLINE);

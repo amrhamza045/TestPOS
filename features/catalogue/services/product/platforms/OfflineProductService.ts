@@ -93,15 +93,20 @@ export class OfflineProductService implements PlatformProductServiceInterface {
       filteredProducts = filteredProducts.filter(p => p.productType === options.category || p.tags?.includes(options.category || ''));
     }
 
-    // Apply search filter
+    // Brand and season filters (apparel)
+    if (options.brand) {
+      const brand = options.brand.trim().toLowerCase();
+      filteredProducts = filteredProducts.filter(p => (p.vendor ?? '').trim().toLowerCase() === brand);
+    }
+    if (options.season) {
+      const season = options.season.trim().toLowerCase();
+      filteredProducts = filteredProducts.filter(p => (p.season ?? '').trim().toLowerCase() === season);
+    }
+
+    // Apply search filter: name, description, brand, category, season, tags, SKU and barcode
     if (options.search) {
-      const searchLower = options.search.toLowerCase();
-      filteredProducts = filteredProducts.filter(
-        p =>
-          p.title.toLowerCase().includes(searchLower) ||
-          p.description?.toLowerCase().includes(searchLower) ||
-          p.variants.some(v => v.sku?.toLowerCase().includes(searchLower))
-      );
+      const searchLower = options.search.trim().toLowerCase();
+      filteredProducts = filteredProducts.filter(p => productMatchesSearch(p, searchLower));
     }
 
     // Apply ID filter
@@ -333,6 +338,20 @@ export class OfflineProductService implements PlatformProductServiceInterface {
 }
 
 export const offlineProductService = new OfflineProductService();
+
+/** Whether a product matches a free-text search (already lower-cased). */
+export function productMatchesSearch(p: Product, searchLower: string): boolean {
+  const hit = (value?: string) => !!value && value.toLowerCase().includes(searchLower);
+  return (
+    hit(p.title) ||
+    hit(p.description) ||
+    hit(p.vendor) ||
+    hit(p.productType) ||
+    hit(p.season) ||
+    (p.tags ?? []).some(tag => hit(tag)) ||
+    p.variants.some(v => hit(v.sku) || hit(v.barcode))
+  );
+}
 
 /** Drop the stock field from a catalogue variant before it is stored as metadata. */
 function stripStock(product: Product): Product {

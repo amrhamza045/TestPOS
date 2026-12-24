@@ -1,3 +1,4 @@
+import type { SwapTarget } from '../../apparel/domain/lineSwap';
 // Re-export shared types so existing consumers don't break
 export type { BasketItem, Basket } from './basket';
 export type { LocalOrder, LocalOrderStatus, CheckoutResult, SyncResult } from '../../orders-sync/services/order/order';
@@ -28,4 +29,8 @@ export interface BasketServiceInterface {
   setSaleMode(mode: string | undefined): Promise<Basket>;
   /** Replace a line's free-form properties (e.g. a per-line note) */
   updateItemProperties(itemId: string, properties: Record<string, string>): Promise<Basket>;
+  /** Swap size/colour on a line; merges into an existing line for the same variant. */
+  swapItemVariant(itemId: string, target: SwapTarget): Promise<Basket>;
+  /** Resume a held sale: lines go into an empty basket only. */
+  restoreItems(lines: Omit<BasketItem, 'id'>[]): Promise<Basket>;
 }

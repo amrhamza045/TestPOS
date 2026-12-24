@@ -1,5 +1,7 @@
 import React, { ReactNode, createContext, useContext, useMemo, useCallback } from 'react';
 import { ImageSourcePropType } from 'react-native';
+import type { BasketItem } from '../services/basket';
+import type { SwapTarget } from '../../apparel/domain/lineSwap';
 import { ECommercePlatform } from '../../../shared/utils/platforms';
 import { useBasketState } from './BasketStateProvider';
 import { useAuthContext } from '../../authentication/contexts/AuthProvider';
@@ -39,6 +41,10 @@ export interface BasketActionsContextType {
   incrementQuantity: (itemId: string) => Promise<void>;
   decrementQuantity: (itemId: string) => Promise<void>;
   clearBasket: () => Promise<void>;
+  /** Resume a held sale into an empty basket. Sets the basket error and rethrows when refused. */
+  restoreBasketItems: (lines: Omit<BasketItem, 'id'>[]) => Promise<void>;
+  /** Change a line's size/colour in place (merges into an existing line for the same variant). */
+  swapLineVariant: (itemId: string, target: SwapTarget) => Promise<void>;
 
   // Customer and discount
   setCustomer: (email?: string, name?: string) => Promise<void>;
@@ -199,6 +205,38 @@ export const BasketActionsProvider = ({ children }: Readonly<{ children: ReactNo
       }
     },
     [state.basketItems, updateQuantity]
+  );
+
+  const restoreBasketItems = useCallback(
+    async (lines: Omit<BasketItem, 'id'>[]) => {
+      if (!state._containerRef.current) return;
+      try {
+        await state._containerRef.current.basketService.restoreItems(lines);
+        await refreshBasket();
+      } catch (err) {
+        if (state._mountedRef.current) {
+          state._setError((err as Error).message);
+        }
+        throw err;
+      }
+    },
+    [state, refreshBasket]
+  );
+
+  const swapLineVariant = useCallback(
+    async (itemId: string, target: SwapTarget) => {
+      if (!state._containerRef.current) return;
+      try {
+        await state._containerRef.current.basketService.swapItemVariant(itemId, target);
+        await refreshBasket();
+      } catch (err) {
+        if (state._mountedRef.current) {
+          state._setError((err as Error).message);
+        }
+        throw err;
+      }
+    },
+    [state, refreshBasket]
   );
 
   const clearBasket = useCallback(async () => {
@@ -364,6 +402,8 @@ export const BasketActionsProvider = ({ children }: Readonly<{ children: ReactNo
       incrementQuantity,
       decrementQuantity,
       clearBasket,
+      restoreBasketItems,
+      swapLineVariant,
       setCustomer,
       setNote,
       setSaleMode,
@@ -380,6 +420,8 @@ export const BasketActionsProvider = ({ children }: Readonly<{ children: ReactNo
       incrementQuantity,
       decrementQuantity,
       clearBasket,
+      restoreBasketItems,
+      swapLineVariant,
       setCustomer,
       setNote,
       setSaleMode,

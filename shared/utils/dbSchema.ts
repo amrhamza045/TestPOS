@@ -7,7 +7,7 @@ const logger = LoggerFactory.getInstance().createLogger('dbSchema');
  * Current database schema version.
  * Bump this number and add a migration block whenever the schema changes.
  */
-export const LATEST_DB_VERSION = 19;
+export const LATEST_DB_VERSION = 20;
 
 /**
  * Initialise (or migrate) the database schema.
@@ -39,6 +39,11 @@ async function addColumnIfMissing(db: SQLiteDatabase, table: string, colName: st
   if (!col) {
     await db.runAsync(ddl);
   }
+}
+
+async function tableExists(db: SQLiteDatabase, table: string): Promise<boolean> {
+  const row = await db.getFirstAsync<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = '${table}'`);
+  return !!row;
 }
 
 async function migrateDatabase(db: SQLiteDatabase, fromVersion: number, toVersion: number): Promise<void> {
@@ -1142,6 +1147,86 @@ async function migrateDatabase(db: SQLiteDatabase, fromVersion: number, toVersio
       logger.info(
         `v19 applied: ${report.variantsWritten} variant row(s) written, ${report.ledgerApplied} ledger quantity(ies) applied, ${report.orphanLedgerEntries} orphan ledger entr(ies).`
       );
+    }
+
+    // ── v20 – Apparel selling: salesperson, holds, layaways, alterations ──
+    if (fromVersion < 20) {
+      logger.info('Applying v20: apparel selling tables…');
+      // Sales tables exist on every real install; skip the ALTERs only for partial test fixtures.
+      if (await tableExists(db, 'orders')) {
+        await addColumnIfMissing(db, 'orders', 'salesperson_id', `ALTER TABLE orders ADD COLUMN salesperson_id TEXT`);
+        await addColumnIfMissing(db, 'orders', 'salesperson_name', `ALTER TABLE orders ADD COLUMN salesperson_name TEXT`);
+      }
+      if (await tableExists(db, 'order_items')) {
+        await addColumnIfMissing(db, 'order_items', 'salesperson_id', `ALTER TABLE order_items ADD COLUMN salesperson_id TEXT`);
+        await addColumnIfMissing(db, 'order_items', 'salesperson_name', `ALTER TABLE order_items ADD COLUMN salesperson_name TEXT`);
+      }
+
+      // Held (parked) sales, e.g. a fitting-room basket that is named and resumed later.
+      await db.runAsync(`
+        CREATE TABLE IF NOT EXISTS held_sales (
+          id              TEXT PRIMARY KEY NOT NULL,
+          name            TEXT NOT NULL,
+          items_json      TEXT NOT NULL,
+          customer_email  TEXT,
+          customer_name   TEXT,
+          salesperson_id  TEXT,
+          note            TEXT,
+          status          TEXT NOT NULL DEFAULT 'held' CHECK(status IN ('held', 'resumed', 'cancelled')),
+          held_by         TEXT,
+          created_at      INTEGER NOT NULL,
+          updated_at      INTEGER NOT NULL
+        );
+      `);
+      await db.runAsync(`CREATE INDEX IF NOT EXISTS idx_held_sales_status ON held_sales(status, created_at);`);
+
+      // Layaway / reservation: items held against a deposit, settled later into a sale.
+      await db.runAsync(`
+        CREATE TABLE IF NOT EXISTS layaways (
+          id                TEXT PRIMARY KEY NOT NULL,
+          items_json        TEXT NOT NULL,
+          total             REAL NOT NULL,
+          customer_email    TEXT,
+          customer_name    TEXT,
+          salesperson_id    TEXT,
+          due_date          INTEGER,
+          status            TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open', 'completed', 'cancelled')),
+          completed_order_id TEXT,
+          created_at        INTEGER NOT NULL,
+          updated_at        INTEGER NOT NULL
+        );
+      `);
+      await db.runAsync(`CREATE INDEX IF NOT EXISTS idx_layaways_status ON layaways(status, due_date);`);
+      await db.runAsync(`
+        CREATE TABLE IF NOT EXISTS layaway_payments (
+          id          TEXT PRIMARY KEY NOT NULL,
+          layaway_id  TEXT NOT NULL,
+          amount      REAL NOT NULL,
+          method      TEXT NOT NULL,
+          created_at  INTEGER NOT NULL,
+          FOREIGN KEY (layaway_id) REFERENCES layaways(id) ON DELETE CASCADE
+        );
+      `);
+      await db.runAsync(`CREATE INDEX IF NOT EXISTS idx_layaway_payments_layaway ON layaway_payments(layaway_id);`);
+
+      // Alteration requests against a sold line (hemming, taking in, …).
+      await db.runAsync(`
+        CREATE TABLE IF NOT EXISTS alteration_requests (
+          id              TEXT PRIMARY KEY NOT NULL,
+          order_id        TEXT NOT NULL,
+          order_item_id   TEXT,
+          product_name    TEXT NOT NULL,
+          note            TEXT NOT NULL,
+          fee             REAL NOT NULL DEFAULT 0,
+          due_date        INTEGER,
+          status          TEXT NOT NULL DEFAULT 'requested'
+                          CHECK(status IN ('requested', 'in_progress', 'ready', 'collected', 'cancelled')),
+          created_at      INTEGER NOT NULL,
+          updated_at      INTEGER NOT NULL
+        );
+      `);
+      await db.runAsync(`CREATE INDEX IF NOT EXISTS idx_alterations_order ON alteration_requests(order_id);`);
+      await db.runAsync(`CREATE INDEX IF NOT EXISTS idx_alterations_status ON alteration_requests(status, due_date);`);
     }
 
     // Stamp the version

@@ -581,6 +581,7 @@ export function useCheckout({ platform, onSuccess }: UseCheckoutOptions = {}) {
       itemCount,
       subtotal,
       onSuccess,
+      clearBasket,
       logger,
       requestApproval,
       currency.code,

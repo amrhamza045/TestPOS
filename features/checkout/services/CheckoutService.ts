@@ -23,6 +23,7 @@ import { InventoryServiceFactory } from '../../inventory/services/InventoryServi
 import { stockMovementRepository } from '../../inventory/services/StockMovementRepository';
 import { instoreApiConfig } from '../../multi-register/services/InstoreApiConfig';
 import { isRetryableTransportError } from '../../../shared/utils/apiErrors';
+import { salespersonService } from '../../apparel/services/SalespersonService';
 import { getFiscalService } from '../../fiscal/services/FiscalServiceFactory';
 import { getFiscalAuthorityAdapter } from '../../fiscal/services/authorities/getFiscalAuthorityAdapter';
 
@@ -128,10 +129,13 @@ export class CheckoutService implements CheckoutServiceInterface {
       }
     }
 
+    const salesperson = await salespersonService.getActiveForSale();
     return this.persistOrderRecord({
       platform,
       platformOrderId,
       items: basket.items,
+      salespersonId: salesperson?.id,
+      salespersonName: salesperson?.name,
       subtotal,
       tax,
       total,
@@ -156,7 +160,12 @@ export class CheckoutService implements CheckoutServiceInterface {
    * so the new order must be built from those items, not whatever happens
    * to be in the live sale basket (RET-01).
    */
-  async createOrderFromItems(items: BasketItem[], cashierId?: string, cashierName?: string): Promise<LocalOrder> {
+  async createOrderFromItems(
+    items: BasketItem[],
+    cashierId?: string,
+    cashierName?: string,
+    salesperson?: { id?: string; name?: string }
+  ): Promise<LocalOrder> {
     if (!items || items.length === 0) {
       throw new Error('Cannot create an order with no items');
     }
@@ -180,6 +189,8 @@ export class CheckoutService implements CheckoutServiceInterface {
       status: 'pending',
       cashierId,
       cashierName,
+      salespersonId: salesperson?.id,
+      salespersonName: salesperson?.name,
     });
   }
 
@@ -203,6 +214,8 @@ export class CheckoutService implements CheckoutServiceInterface {
     taxRates?: (number | undefined)[];
     cashierId?: string;
     cashierName?: string;
+    salespersonId?: string;
+    salespersonName?: string;
   }): Promise<LocalOrder> {
     const { items, subtotal, tax, total, status, cashierId, cashierName } = params;
     const now = Date.now();
@@ -225,6 +238,8 @@ export class CheckoutService implements CheckoutServiceInterface {
       saleMode: params.saleMode,
       cashierId,
       cashierName,
+      salespersonId: params.salespersonId,
+      salespersonName: params.salespersonName,
       registerId: params.registerId,
       status,
       syncStatus: 'pending',
@@ -247,6 +262,8 @@ export class CheckoutService implements CheckoutServiceInterface {
       saleMode: params.saleMode ?? null,
       cashierId: cashierId ?? null,
       cashierName: cashierName ?? null,
+      salespersonId: params.salespersonId ?? null,
+      salespersonName: params.salespersonName ?? null,
       registerId: params.registerId ?? null,
       platformOrderId: params.platformOrderId ?? null,
       status,
@@ -272,6 +289,9 @@ export class CheckoutService implements CheckoutServiceInterface {
       taxProfileId: item.taxProfileId ?? null,
       inventoryPolicy: item.inventoryPolicy ?? null,
       catalogVersion: item.catalogVersion ?? null,
+      // A line's own salesperson overrides the sale-level one.
+      salespersonId: item.salespersonId ?? params.salespersonId ?? null,
+      salespersonName: item.salespersonName ?? params.salespersonName ?? null,
     }));
 
     await this.orderRepo.createWithItems(orderInput, itemInputs);
@@ -608,6 +628,8 @@ export class CheckoutService implements CheckoutServiceInterface {
       discountCode: row.discount_code ?? undefined,
       cashierId: row.cashier_id ?? undefined,
       cashierName: row.cashier_name ?? undefined,
+      salespersonId: row.salesperson_id ?? undefined,
+      salespersonName: row.salesperson_name ?? undefined,
       customerEmail: row.customer_email ?? undefined,
       customerName: row.customer_name ?? undefined,
       note: row.note ?? undefined,

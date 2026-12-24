@@ -10,6 +10,9 @@ jest.mock('../../platform-clients/hooks/useCurrency', () => ({
   useCurrency: () => ({ code: 'GBP', symbol: '£' }),
 }));
 
+jest.mock('../../authentication/contexts/AuthProvider', () => ({
+  useAuthContext: () => ({ user: { id: 'u1', username: 'cashier' } }),
+}));
 jest.mock('../../authentication/hooks/useManagerApproval', () => ({
   useManagerApproval: () => ({ requestApproval: jest.fn().mockResolvedValue(true) }),
 }));

@@ -1258,5 +1258,116 @@
         "discarded": "ملغى"
       }
     }
+  },
+  "apparel": {
+    "grid": {
+      "title": "المقاسات والألوان",
+      "colour": "اللون",
+      "size": "المقاس",
+      "stock": "{{count}} في المخزون",
+      "stock_plural": "{{count}} في المخزون",
+      "noStock": "نفد من المخزون",
+      "notStocked": "غير متوفر",
+      "selected": "المختار: {{size}} / {{color}}",
+      "cellLabel": "{{color}}، مقاس {{size}}، {{status}}",
+      "noVariants": "لا توجد مقاسات أو ألوان لهذا المنتج."
+    },
+    "salesperson": {
+      "title": "البائع",
+      "none": "بدون بائع",
+      "selected": "البيع بواسطة: {{name}}",
+      "empty": "لا يوجد بائعون نشطون. أضف بائعًا من الإعدادات.",
+      "choose": "اختيار البائع {{name}}"
+    },
+    "hold": {
+      "button": "تعليق / استئناف",
+      "title": "المبيعات المعلقة",
+      "nameLabel": "اسم هذه العملية",
+      "namePlaceholder": "مثال: السيدة عادل — غرفة القياس",
+      "holdAction": "تعليق البيع",
+      "resume": "استئناف",
+      "cancel": "إلغاء",
+      "close": "إغلاق",
+      "empty": "لا توجد مبيعات معلقة.",
+      "needName": "أعطِ البيع المعلق اسمًا.",
+      "needItems": "أضف أصنافًا قبل تعليق البيع.",
+      "basketNotEmpty": "علّق البيع الحالي أو أفرغه قبل الاستئناف.",
+      "held": "معلّق منذ {{time}}"
+    },
+    "layaway": {
+      "button": "حجز بالتقسيط",
+      "title": "الحجوزات",
+      "close": "إغلاق",
+      "newTitle": "حجز جديد من السلة الحالية",
+      "depositLabel": "مبلغ العربون",
+      "depositPlaceholder": "مبلغ العربون",
+      "dueDaysLabel": "الاستحقاق خلال أيام",
+      "dueDaysPlaceholder": "الاستحقاق خلال أيام (اختياري)",
+      "create": "إنشاء الحجز",
+      "empty": "لا توجد حجوزات مفتوحة.",
+      "balance": "المدفوع {{paid}} · المتبقي {{balance}}",
+      "due": "الاستحقاق {{date}}",
+      "paymentLabel": "مبلغ الدفعة",
+      "paymentPlaceholder": "مبلغ الدفعة",
+      "pay": "تسجيل دفعة",
+      "complete": "إتمام البيع",
+      "cancel": "إلغاء الحجز",
+      "refundDue": "تم إلغاء الحجز. يُرد للعميل {{amount}}.",
+      "errors": {
+        "dueDays": "أدخل عدد أيام أكبر من صفر.",
+        "create": "تعذر إنشاء الحجز.",
+        "payment": "تعذر تسجيل الدفعة.",
+        "complete": "تعذر إتمام الحجز.",
+        "cancel": "تعذر إلغاء الحجز."
+      }
+    },
+    "alteration": {
+      "button": "التعديلات",
+      "title": "التعديلات",
+      "close": "إغلاق",
+      "newTitle": "طلب تعديل جديد",
+      "notePlaceholder": "ما المطلوب، مثال: تقصير 3 سم",
+      "noteLabel": "ملاحظة التعديل",
+      "feePlaceholder": "الرسوم",
+      "feeLabel": "رسوم التعديل",
+      "dueDaysPlaceholder": "الاستحقاق خلال أيام",
+      "dueDaysLabel": "استحقاق التعديل خلال أيام",
+      "create": "إنشاء الطلب",
+      "openTitle": "الطلبات المفتوحة",
+      "empty": "لا توجد طلبات تعديل مفتوحة.",
+      "statusLine": "{{status}} · الرسوم {{fee}}",
+      "status": {
+        "requested": "مطلوب",
+        "in_progress": "قيد التنفيذ",
+        "ready": "جاهز للاستلام",
+        "collected": "تم الاستلام",
+        "cancelled": "ملغى"
+      },
+      "move": {
+        "in_progress": "بدء",
+        "ready": "وضع علامة جاهز",
+        "collected": "وضع علامة تم الاستلام",
+        "cancelled": "إلغاء"
+      },
+      "errors": {
+        "pickItem": "اختر طلبًا وصنفًا أولًا.",
+        "dueDays": "أدخل عدد أيام أكبر من صفر.",
+        "create": "تعذر إنشاء الطلب.",
+        "status": "تعذر تحديث الطلب."
+      }
+    },
+    "swap": {
+      "button": "المقاس / اللون",
+      "title": "تغيير المقاس أو اللون",
+      "close": "إغلاق",
+      "loading": "جارٍ تحميل المقاسات…",
+      "unavailable": "المقاسات غير متوفرة لهذا الصنف.",
+      "errors": {
+        "failed": "تعذر تغيير الصنف."
+      }
+    },
+    "receipt": {
+      "salespersonLabel": "البائع"
+    }
   }
 }

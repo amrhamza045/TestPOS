@@ -125,7 +125,7 @@ describe('v15 — fiscal chain schema', () => {
     }
 
     const orderCols = (await db.getAllAsync<{ name: string }>(`SELECT name FROM pragma_table_info('orders')`)).map(c => c.name);
-    expect(orderCols.slice(-3)).toEqual(['fiscal_record_id', 'fiscal_status', 'fiscal_number']);
+    expect(orderCols).toEqual(expect.arrayContaining(['fiscal_record_id', 'fiscal_status', 'fiscal_number']));
   });
 
   it('enforces UNIQUE(chain_id, seq) — duplicate sequence allocation fails', async () => {

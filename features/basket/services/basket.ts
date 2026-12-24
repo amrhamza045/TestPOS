@@ -43,6 +43,9 @@ export interface BasketItem {
   inventoryPolicy?: 'deny' | 'continue';
   /** Catalog version or syncedAt timestamp — used to detect stale snapshots */
   catalogVersion?: string;
+  /** Per-line salesperson; overrides the sale-level one when set. */
+  salespersonId?: string;
+  salespersonName?: string;
   properties?: Record<string, string>;
 }
 

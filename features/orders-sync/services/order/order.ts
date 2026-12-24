@@ -53,6 +53,9 @@ export interface LocalOrder {
   payments?: PaymentLine[];
   cashierId?: string;
   cashierName?: string;
+  /** Salesperson who sold the sale — separate from the cashier. */
+  salespersonId?: string;
+  salespersonName?: string;
   status: LocalOrderStatus;
   syncStatus: 'pending' | 'synced' | 'failed';
   syncError?: string;

@@ -1,3 +1,4 @@
+import { swapLineVariant, SwapTarget } from '../../apparel/domain/lineSwap';
 import { BasketServiceInterface } from './BasketServiceInterface';
 import { Basket, BasketItem } from './basket';
 import { BasketRepository, BasketRow } from '../repositories/BasketRepository';
@@ -67,6 +68,22 @@ export class BasketService implements BasketServiceInterface {
 
   async removeItem(itemId: string): Promise<Basket> {
     return this.updateItemQuantity(itemId, 0);
+  }
+
+  /**
+   * Put a held sale's lines back into an empty basket (resume). Refuses to
+   * merge into a sale that already has items, so nothing is silently lost.
+   */
+  async restoreItems(lines: Omit<BasketItem, 'id'>[]): Promise<Basket> {
+    return this.mutateBasket(async () => {
+      const basket = await this.getOrCreateBasket();
+      if (basket.items.length > 0) {
+        throw new Error('The current sale has items. Hold or clear it before resuming.');
+      }
+      if (lines.length === 0) throw new Error('The held sale has no items');
+      basket.items = lines.map(line => ({ ...line, id: generateUUID() }));
+      return this.recalculateAndSave(basket);
+    });
   }
 
   async clearBasket(): Promise<void> {
@@ -192,6 +209,20 @@ export class BasketService implements BasketServiceInterface {
         basket.updatedAt = new Date();
         await this.updateBasketInDb(basket);
       }
+      return basket;
+    });
+  }
+
+  /**
+   * Swap the size/colour of an existing line (the line keeps its quantity).
+   * Merges into an existing line for the same variant. See features/apparel/domain/lineSwap.
+   */
+  async swapItemVariant(itemId: string, target: SwapTarget): Promise<Basket> {
+    return this.mutateBasket(async () => {
+      const basket = await this.getOrCreateBasket();
+      basket.items = swapLineVariant(basket.items, itemId, target);
+      basket.updatedAt = new Date();
+      await this.updateBasketInDb(basket);
       return basket;
     });
   }

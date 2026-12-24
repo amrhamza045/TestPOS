@@ -45,6 +45,9 @@ export interface CreateOrderItemInput {
   taxProfileId?: string | null;
   inventoryPolicy?: 'deny' | 'continue' | null;
   catalogVersion?: string | null;
+  /** Per-line salesperson; overrides the sale-level one when set. */
+  salespersonId?: string | null;
+  salespersonName?: string | null;
 }
 
 export class OrderItemRepository {
@@ -55,8 +58,9 @@ export class OrderItemRepository {
         `INSERT INTO order_items (
           id, order_id, product_id, variant_id, sku, name, price, quantity,
           image, taxable, tax_rate, is_ecommerce_product, original_id, properties,
-          option_summary, tax_code, tax_profile_id, inventory_policy, catalog_version
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          option_summary, tax_code, tax_profile_id, inventory_policy, catalog_version,
+          salesperson_id, salesperson_name
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           id,
           item.orderId,
@@ -77,6 +81,8 @@ export class OrderItemRepository {
           item.taxProfileId ?? null,
           item.inventoryPolicy ?? null,
           item.catalogVersion ?? null,
+          item.salespersonId ?? null,
+          item.salespersonName ?? null,
         ]
       );
     }
