@@ -454,7 +454,7 @@ export function useCheckout({ platform, onSuccess }: UseCheckoutOptions = {}) {
             if (order) {
               printerFactory
                 .printReceipt({
-                  orderId: order.id.slice(-8),
+                  orderId: order.id,
                   fiscalNumber: result.fiscalNumber,
                   fiscalQr: result.fiscalQr,
                   items: order.items.map(i => ({ name: i.name, quantity: i.quantity, price: i.price })),
@@ -617,7 +617,7 @@ export function useCheckout({ platform, onSuccess }: UseCheckoutOptions = {}) {
               if (order) {
                 printerFactory
                   .printReceipt({
-                    orderId: order.id.slice(-8),
+                    orderId: order.id,
                     fiscalNumber: result.fiscalNumber,
                     fiscalQr: result.fiscalQr,
                     items: order.items.map(i => ({ name: i.name, quantity: i.quantity, price: i.price })),

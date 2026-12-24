@@ -20,6 +20,7 @@ import type { SwapTarget } from '../../apparel/domain/lineSwap';
 import type { PolicyOverride } from '../services/refunds/RefundService';
 import { buildSwapReturnLine } from '../domain/exchangeSwap';
 import { buildExchangeReceipt } from '../domain/exchangeReceipt';
+import { exchangeLineTaxFields } from '../domain/exchangeTax';
 import { PrinterServiceFactory } from '../../hardware/services/printer/PrinterServiceFactory';
 import { ExchangeRestockChooser } from '../components/ExchangeRestockChooser';
 import { PolicyOverridePanel } from '../components/PolicyOverridePanel';
@@ -62,6 +63,7 @@ const ExchangeScreen: React.FC = () => {
               price: v.price,
               variantId: v.id,
               sku: v.sku || p.sku,
+              taxProfileId: p.taxProfileId,
             }));
         }
         return [
@@ -71,6 +73,7 @@ const ExchangeScreen: React.FC = () => {
             price: p.price,
             variantId: p.variantId,
             sku: p.sku,
+            taxProfileId: p.taxProfileId,
           },
         ];
       }),
@@ -174,10 +177,9 @@ const ExchangeScreen: React.FC = () => {
   // ── Step 2: Add new items ────────────────────────────────────────────
 
   /** Tax on new exchange lines follows the basket rule, so the price difference includes tax. */
-  const exchangeTax = async (): Promise<{ taxable: boolean; taxRate?: number }> => {
+  const exchangeTax = async (taxProfileId?: string): Promise<{ taxable: boolean; taxRate?: number }> => {
     const { resolveOfflineTaxRate } = await import('../../platform-clients/services/tax/OfflineTaxResolver');
-    const taxRate = await resolveOfflineTaxRate(undefined);
-    return { taxable: taxRate !== undefined, taxRate };
+    return exchangeLineTaxFields(await resolveOfflineTaxRate(taxProfileId));
   };
 
   const handleAddProduct = useCallback(
@@ -192,7 +194,7 @@ const ExchangeScreen: React.FC = () => {
         name: product.name,
         price: product.price,
         quantity: 1,
-        ...(await exchangeTax()),
+        ...(await exchangeTax(product.taxProfileId)),
       };
       setSession(svc.addItem(session, item));
     },
@@ -204,6 +206,8 @@ const ExchangeScreen: React.FC = () => {
     async (source: ReturnableItem, target: SwapTarget) => {
       const svc = await getExchangeService();
       const returnLine = buildSwapReturnLine(source);
+      // The swap keeps the same product, so it uses that product's tax profile
+      const taxProfileId = catalogueProducts.find(p => p.id === source.productId)?.taxProfileId;
       const replacement = {
         id: generateUUID(),
         productId: source.productId,
@@ -212,13 +216,13 @@ const ExchangeScreen: React.FC = () => {
         name: source.name,
         price: target.price,
         quantity: 1,
-        ...(await exchangeTax()),
+        ...(await exchangeTax(taxProfileId)),
       };
       setSession(svc.addItem(svc.createSession(orderId ?? '', [returnLine]), replacement));
       setPolicyBlockedIds([]);
       setStep('settle');
     },
-    [getExchangeService, orderId]
+    [getExchangeService, orderId, catalogueProducts]
   );
 
   const handleSetRestock = useCallback(

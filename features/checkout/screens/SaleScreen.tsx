@@ -104,7 +104,7 @@ const SaleScreenContent: React.FC<SaleScreenProps> = ({ username = 'User', onLoc
         return;
       }
       await printer.printReceipt({
-        orderId: last.id.slice(-8),
+        orderId: last.id,
         items: last.items.map(i => ({ name: i.name, quantity: i.quantity, price: i.price })),
         subtotal: last.subtotal,
         tax: last.tax,
