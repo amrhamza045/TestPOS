@@ -1,3 +1,5 @@
+import type { ManualDiscount } from '../../pricing/domain/pricing';
+import type { LinePricingSnapshot } from '../services/basket';
 import React, { ReactNode, createContext, useContext, useMemo, useState, useEffect, useRef } from 'react';
 import { ImageSourcePropType } from 'react-native';
 import { Basket } from '../services/basket';
@@ -23,6 +25,13 @@ export interface BasketItem {
   optionSummary?: string;
   /** Line properties (e.g. a per-line note) — persisted in the items JSON */
   properties?: Record<string, string>;
+  /** Per-line salesperson; overrides the sale-level one when set. */
+  salespersonId?: string;
+  salespersonName?: string;
+  /** Manual discount on this line, if any. */
+  lineDiscount?: ManualDiscount;
+  /** Pricing breakdown from the last basket refresh (dollars). */
+  pricing?: LinePricingSnapshot;
 }
 
 // Cart items as a map (productId -> quantity) for efficient lookups

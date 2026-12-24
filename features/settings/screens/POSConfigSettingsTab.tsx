@@ -6,6 +6,8 @@ import { getCurrencyOptions } from '../../../shared/utils/currency';
 import { useTranslate } from '../../../shared/hooks/useTranslate';
 import { loyaltyService } from '../../customers/services/loyalty/LoyaltyService';
 import { storeCreditService } from '../../customers/services/customer/StoreCreditService';
+import { TENDER_METHODS, TenderMethod, defaultTender, enabledTenders } from '../../payments/domain/tenders';
+import { DEFAULT_RETURN_WINDOW_DAYS, resolveReturnWindowDays } from '../../returns/domain/returnPolicy';
 
 const POSConfigSettingsTab: React.FC = () => {
   const { t } = useTranslate();
@@ -15,7 +17,10 @@ const POSConfigSettingsTab: React.FC = () => {
   const [taxRate, setTaxRate] = useState('');
   const [currencySymbol, setCurrencySymbol] = useState('£');
   const [maxSyncRetries, setMaxSyncRetries] = useState('3');
+  const [returnWindowDays, setReturnWindowDays] = useState('30');
   const [drawerOpenOnCash, setDrawerOpenOnCash] = useState(true);
+  const [tendersEnabled, setTendersEnabled] = useState<TenderMethod[]>([...TENDER_METHODS]);
+  const [tenderDefault, setTenderDefault] = useState<TenderMethod>('cash');
   const [autoLockMinutes, setAutoLockMinutes] = useState(String(DEFAULT_AUTO_LOCK_MINUTES));
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -39,7 +44,11 @@ const POSConfigSettingsTab: React.FC = () => {
     if (cfg.taxRate !== undefined) setTaxRate(String(Math.round(cfg.taxRate * 10000) / 100));
     if (cfg.currencySymbol) setCurrencySymbol(cfg.currencySymbol);
     if (cfg.maxSyncRetries !== undefined) setMaxSyncRetries(String(cfg.maxSyncRetries));
+    if (cfg.returnWindowDays !== undefined) setReturnWindowDays(String(cfg.returnWindowDays));
     if (cfg.drawerOpenOnCash !== undefined) setDrawerOpenOnCash(cfg.drawerOpenOnCash);
+    const enabled = enabledTenders(cfg.paymentTendersEnabled);
+    setTendersEnabled(enabled);
+    setTenderDefault(defaultTender(enabled, cfg.paymentTenderDefault));
     setAutoLockMinutes(String(cfg.autoLockMinutes ?? DEFAULT_AUTO_LOCK_MINUTES));
 
     // Load loyalty and store credit settings
@@ -112,15 +121,23 @@ const POSConfigSettingsTab: React.FC = () => {
       }
     }
 
+    if (tendersEnabled.length === 0) {
+      Alert.alert(t('common.required'), t('settings.posConfig.payments.noneEnabled'));
+      return;
+    }
+
     setSaving(true);
     try {
       await posConfig.updateAll({
+        paymentTendersEnabled: [...tendersEnabled],
+        paymentTenderDefault: defaultTender(tendersEnabled, tenderDefault),
         storeName: storeName.trim(),
         storeAddress: storeAddress.trim(),
         storePhone: storePhone.trim(),
         taxRate: rate / 100,
         currencySymbol,
         maxSyncRetries: parseInt(maxSyncRetries, 10) || 3,
+        returnWindowDays: resolveReturnWindowDays(parseInt(returnWindowDays, 10)),
         drawerOpenOnCash,
         autoLockMinutes: lockMinutes,
       });
@@ -211,6 +228,62 @@ const POSConfigSettingsTab: React.FC = () => {
         </View>
       </View>
 
+      {/* Payment methods: which tenders the store takes, and the one preselected */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>{t('settings.posConfig.payments.title')}</Text>
+        <Text style={styles.label}>{t('settings.posConfig.payments.description')}</Text>
+        {TENDER_METHODS.map(tender => {
+          const on = tendersEnabled.includes(tender);
+          return (
+            <View key={tender} style={styles.switchRow}>
+              <View style={styles.switchLabel}>
+                <Text style={styles.label}>{t(`payment.tenders.${tender}`)}</Text>
+              </View>
+              <Switch
+                value={on}
+                onValueChange={v => {
+                  const next = v
+                    ? TENDER_METHODS.filter(m => m === tender || tendersEnabled.includes(m))
+                    : tendersEnabled.filter(m => m !== tender);
+                  setTendersEnabled(next);
+                  if (!next.includes(tenderDefault)) setTenderDefault(defaultTender(next));
+                  setDirty(true);
+                }}
+                accessibilityLabel={t('settings.posConfig.payments.enabled', { tender: t(`payment.tenders.${tender}`) })}
+                trackColor={{ false: lightColors.border, true: lightColors.primary + '60' }}
+                thumbColor={on ? lightColors.primary : lightColors.textSecondary}
+              />
+            </View>
+          );
+        })}
+
+        <Text style={styles.label}>{t('settings.posConfig.payments.default')}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {tendersEnabled.map(tender => {
+            const selected = tenderDefault === tender;
+            return (
+              <TouchableOpacity
+                key={tender}
+                onPress={() => {
+                  setTenderDefault(tender);
+                  setDirty(true);
+                }}
+                style={[
+                  styles.input,
+                  { paddingVertical: 8, paddingHorizontal: 12, borderColor: selected ? lightColors.primary : lightColors.border },
+                ]}
+                accessibilityRole="radio"
+                accessibilityState={{ selected }}
+              >
+                <Text style={{ color: selected ? lightColors.primary : lightColors.textPrimary, fontWeight: selected ? '700' : '400' }}>
+                  {t(`payment.tenders.${tender}`)}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </View>
+
       {/* Advanced */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>{t('settings.posConfig.advanced')}</Text>
@@ -224,6 +297,18 @@ const POSConfigSettingsTab: React.FC = () => {
           placeholderTextColor={lightColors.textSecondary}
           keyboardType="number-pad"
         />
+
+        <Text style={styles.label}>{t('settings.posConfig.returns.windowDays')}</Text>
+        <TextInput
+          style={styles.input}
+          value={returnWindowDays}
+          onChangeText={markDirty(setReturnWindowDays)}
+          placeholder={String(DEFAULT_RETURN_WINDOW_DAYS)}
+          placeholderTextColor={lightColors.textSecondary}
+          keyboardType="number-pad"
+          accessibilityLabel={t('settings.posConfig.returns.windowDays')}
+        />
+        <Text style={styles.hint}>{t('settings.posConfig.returns.windowDaysHint')}</Text>
 
         <View style={styles.switchRow}>
           <View style={styles.switchLabel}>
@@ -442,6 +527,11 @@ const styles = StyleSheet.create({
     color: lightColors.textSecondary,
     marginTop: spacing.xs,
     marginBottom: spacing.xs,
+  },
+  hint: {
+    fontSize: 12,
+    color: lightColors.textSecondary,
+    marginTop: 4,
   },
   saveButton: {
     backgroundColor: lightColors.primary,

@@ -5,8 +5,17 @@ import { PaymentProvider } from '../../payments/services/PaymentServiceFactory';
 import { MethodSelectStep } from './MethodSelectStep';
 import { CashTenderStep } from './CashTenderStep';
 import { SplitTenderStep } from './SplitTenderStep';
+import type { TenderLineInput } from '../domain/tenderLine';
+import { defaultTender, enabledTenders } from '../../payments/domain/tenders';
+import { posConfig } from '../../platform-clients/services/config/POSConfigService';
 
-export type PaymentMethod = 'cash' | 'card' | 'terminal' | 'store_credit' | 'loyalty';
+/** The checkout's preselected method, read from settings when the sale opens. */
+function defaultMethodFromConfig(): PaymentMethod {
+  const enabled = enabledTenders(posConfig.values.paymentTendersEnabled);
+  return defaultTender(enabled, posConfig.values.paymentTenderDefault) === 'card' ? 'terminal' : 'cash';
+}
+
+export type PaymentMethod = 'cash' | 'card' | 'terminal' | 'store_credit' | 'loyalty' | 'gift_card';
 
 export interface PaymentSelection {
   method: PaymentMethod;
@@ -34,7 +43,7 @@ interface CheckoutModalProps {
   activeProvider?: PaymentProvider;
   /** Collected payment lines so far (split tender) */
   paymentLines?: OrderPaymentLine[];
-  onAddPaymentLine?: (line: Omit<OrderPaymentLine, 'id' | 'processedAt'>) => void;
+  onAddPaymentLine?: (line: TenderLineInput) => void;
   onRemovePaymentLine?: (lineId: string) => void;
   onCompleteSplit?: () => void;
   splitMode?: boolean;
@@ -47,6 +56,9 @@ interface CheckoutModalProps {
   loyaltyPoints?: number;
   /** Available store credit in dollars */
   storeCreditDollars?: number;
+  /** Coupon applied to the sale, and the handler that applies another one. */
+  couponCode?: string;
+  onApplyCoupon?: (code: string) => Promise<void>;
   /**
    * Fast-path tender picked on the tender bar (spec §4.7):
    * 'cash' opens straight into the cash-tender keypad; 'card' pre-selects the
@@ -85,9 +97,14 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = props => {
     storeCreditDollars = 0,
     initialTender = null,
     error = null,
+    couponCode,
+    onApplyCoupon,
   } = props;
 
-  const [selectedMethod, setSelectedMethod] = useState<PaymentMethod>('cash');
+  // Tenders the store has switched on, and the one preselected at checkout.
+  const enabledTenderList = enabledTenders(posConfig.values.paymentTendersEnabled);
+  const defaultTenderId = defaultTender(enabledTenderList, posConfig.values.paymentTenderDefault);
+  const [selectedMethod, setSelectedMethod] = useState<PaymentMethod>(defaultTenderId === 'card' ? 'terminal' : 'cash');
   const [step, setStep] = useState<ModalStep>(splitMode ? 'split_tender' : 'method');
   // Cash tendering — stored as a string so the keypad can build it digit by digit
   const [tenderedStr, setTenderedStr] = useState('');
@@ -106,15 +123,15 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = props => {
     if (splitMode) {
       setStep('split_tender');
       setSelectedMethod('cash');
-    } else if (initialTender === 'cash') {
+    } else if (initialTender === 'cash' && enabledTenders(posConfig.values.paymentTendersEnabled).includes('cash')) {
       setSelectedMethod('cash');
       setStep('cash_tender');
     } else if (initialTender === 'card') {
-      setSelectedMethod(paymentMode === 'tap_to_pay' ? 'terminal' : 'cash');
+      setSelectedMethod(paymentMode === 'tap_to_pay' ? 'terminal' : defaultMethodFromConfig());
       setStep('method');
     } else {
       setStep('method');
-      setSelectedMethod('cash');
+      setSelectedMethod(defaultMethodFromConfig());
     }
   }, [visible, splitMode, initialTender, paymentMode]);
 
@@ -229,6 +246,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = props => {
         splitMethod={splitMethod}
         onSplitMethodChange={setSplitMethod}
         paymentMode={paymentMode}
+        enabledTenders={enabledTenderList}
         customerEmail={customerEmail}
         loyaltyPoints={loyaltyPoints}
         storeCreditDollars={storeCreditDollars}
@@ -285,6 +303,9 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = props => {
       onConfirm={handleMethodConfirm}
       onSplit={() => setStep('split_tender')}
       onCancel={handleCancel}
+      couponCode={couponCode}
+      onApplyCoupon={onApplyCoupon}
+      enabledTenders={enabledTenderList}
     />
   );
 };

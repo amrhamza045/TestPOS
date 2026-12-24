@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { View, Text, Modal, Pressable, ScrollView } from 'react-native';
 import { formatMoney } from '../../../shared/utils/money';
 import { interactionStyle } from '../../../shared/utils/theme';
@@ -10,6 +10,9 @@ import { PaymentProvider } from '../../payments/services/PaymentServiceFactory';
 import { CheckoutModalHeader } from './CheckoutModalHeader';
 import { checkoutModalStyles as styles } from './checkoutModalStyles';
 import type { PaymentMethod } from './CheckoutModal';
+import type { TenderMethod } from '../../payments/domain/tenders';
+import { CustomerInsightsCard } from '../../customers/components/CustomerInsightsCard';
+import { CouponField } from './CouponField';
 
 // ---------------------------------------------------------------------------
 // Provider → human-readable label + icon
@@ -44,32 +47,46 @@ interface MethodEntry {
   description: string;
 }
 
-function buildMethodList(paymentMode: PaymentMode, activeProvider: PaymentProvider | undefined, terminalConnected: boolean): MethodEntry[] {
+/**
+ * The methods offered at the first checkout screen. Cash and the card terminal are
+ * each shown only when the store has that tender switched on.
+ */
+function buildMethodList(
+  paymentMode: PaymentMode,
+  activeProvider: PaymentProvider | undefined,
+  terminalConnected: boolean,
+  enabled: readonly TenderMethod[],
+  t: (key: string, options?: Record<string, unknown>) => string
+): MethodEntry[] {
   const methods: MethodEntry[] = [];
 
-  // Cash is always available on every device.
-  methods.push({
-    id: 'cash',
-    label: 'Cash',
-    icon: '💵',
-    description: 'Accept physical cash and calculate change',
-  });
+  // Cash is available on every device, unless the store has switched it off.
+  if (enabled.includes('cash')) {
+    methods.push({
+      id: 'cash',
+      label: t('payment.tenders.cash'),
+      icon: '💵',
+      description: t('payment.methods.cashDescription'),
+    });
+  }
 
   // A card terminal is available whenever a non-cash mode is active:
   // tap-to-pay SDK on mobile, or a store-api PED on any platform.
-  if (paymentMode !== 'cash_only' && activeProvider) {
+  if (enabled.includes('card') && paymentMode !== 'cash_only' && activeProvider) {
     const providerLabel = PROVIDER_LABEL[activeProvider] ?? activeProvider;
     const providerIcon = PROVIDER_ICON[activeProvider] ?? '📱';
     const isNfc = activeProvider === PaymentProvider.STRIPE_NFC || activeProvider === PaymentProvider.TAP_PAYMENTS;
     methods.push({
       id: 'terminal',
-      label: isNfc ? `Tap to Pay (${providerLabel})` : `Card Terminal (${providerLabel})`,
+      label: isNfc
+        ? t('payment.methods.tapToPay', { provider: providerLabel })
+        : t('payment.methods.cardTerminal', { provider: providerLabel }),
       icon: providerIcon,
       description: terminalConnected
         ? isNfc
-          ? 'Customer taps card or device to pay'
-          : 'Customer presents card to the reader'
-        : 'Terminal not connected — tap to connect',
+          ? t('payment.methods.nfcDescription')
+          : t('payment.methods.terminalDescription')
+        : t('payment.methods.terminalOffline'),
     });
   }
 
@@ -96,6 +113,11 @@ interface MethodSelectStepProps {
   onConfirm: () => void;
   onSplit: () => void;
   onCancel: () => void;
+  /** Coupon entry; omit to hide the field. */
+  couponCode?: string;
+  onApplyCoupon?: (code: string) => Promise<void>;
+  /** Tenders the store has switched on. Defaults to all. */
+  enabledTenders?: TenderMethod[];
 }
 
 /** Method-selection step — order summary card plus payment method radio list. */
@@ -119,10 +141,21 @@ export const MethodSelectStep: React.FC<MethodSelectStepProps> = ({
   onConfirm,
   onSplit,
   onCancel,
+  couponCode,
+  onApplyCoupon,
+  enabledTenders = ['cash', 'card', 'store_credit', 'loyalty', 'gift_card'],
 }) => {
   const currency = useCurrency();
   const { t } = useTranslate();
-  const availableMethods = buildMethodList(paymentMode, activeProvider, terminalConnected);
+  const availableMethods = buildMethodList(paymentMode, activeProvider, terminalConnected, enabledTenders, t);
+
+  // If the selected method is switched off or no longer offered, move to the first one that is.
+  useEffect(() => {
+    if (availableMethods.length > 0 && !availableMethods.some(m => m.id === selectedMethod)) {
+      onSelectMethod(availableMethods[0].id);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [availableMethods.map(m => m.id).join(','), selectedMethod]);
 
   return (
     <Modal visible={visible} animationType="slide" transparent statusBarTranslucent>
@@ -151,24 +184,31 @@ export const MethodSelectStep: React.FC<MethodSelectStepProps> = ({
                 <Text style={styles.totalValue}>{formatMoney(orderTotal, currency.code)}</Text>
               </View>
 
+              {onApplyCoupon && <CouponField appliedCode={couponCode} disabled={isProcessing} onApply={onApplyCoupon} />}
+
               {/* Loyalty & Store Credit Info */}
               {customerEmail && (loyaltyPoints > 0 || storeCreditDollars > 0) && (
                 <View style={styles.loyaltyInfo}>
                   {loyaltyPoints > 0 && (
                     <View style={styles.loyaltyRow}>
                       <Text style={styles.loyaltyIcon}>⭐</Text>
-                      <Text style={styles.loyaltyText}>{loyaltyPoints} loyalty points available</Text>
+                      <Text style={styles.loyaltyText}>{t('checkout.loyaltyPointsAvailable', { points: loyaltyPoints })}</Text>
                     </View>
                   )}
                   {storeCreditDollars > 0 && (
                     <View style={styles.loyaltyRow}>
                       <Text style={styles.loyaltyIcon}>💳</Text>
-                      <Text style={styles.loyaltyText}>{formatMoney(storeCreditDollars, currency.code)} store credit available</Text>
+                      <Text style={styles.loyaltyText}>
+                        {t('checkout.storeCreditAvailable', { amount: formatMoney(storeCreditDollars, currency.code) })}
+                      </Text>
                     </View>
                   )}
                 </View>
               )}
             </View>
+
+            {/* Who is buying: visits, spend, usual size, recent purchases */}
+            {customerEmail && <CustomerInsightsCard email={customerEmail} />}
 
             {/* Payment Method Selection */}
             <Text style={styles.sectionTitle}>{t('checkout.paymentMethod')}</Text>
@@ -186,7 +226,7 @@ export const MethodSelectStep: React.FC<MethodSelectStepProps> = ({
                     ]}
                     onPress={() => !isDisabled && onSelectMethod(method.id)}
                     disabled={isDisabled}
-                    accessibilityLabel={`Pay with ${method.label}`}
+                    accessibilityLabel={t('payment.methods.payWith', { method: method.label })}
                     accessibilityRole="radio"
                     accessibilityState={{ selected: isSelected, disabled: isDisabled }}
                     accessibilityHint={method.description}
@@ -225,7 +265,7 @@ export const MethodSelectStep: React.FC<MethodSelectStepProps> = ({
               loading={isProcessing}
               disabled={isProcessing}
             />
-            <Button title="Split Payment" variant="outline" size="lg" fullWidth onPress={onSplit} disabled={isProcessing} />
+            <Button title={t('payment.split.title')} variant="outline" size="lg" fullWidth onPress={onSplit} disabled={isProcessing} />
           </View>
         </View>
       </View>

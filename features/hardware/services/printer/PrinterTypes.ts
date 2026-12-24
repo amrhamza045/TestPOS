@@ -31,6 +31,8 @@ export interface ReceiptItem {
   name: string;
   quantity: number;
   price: number;
+  /** Detail lines under the name, e.g. "Size: M / Color: Red", "SKU: …". */
+  details?: string[];
 }
 
 /**
@@ -66,6 +68,10 @@ export interface ReceiptData {
   fiscalNumber?: string;
   /** Fiscal QR payload (e.g. ES record-mode ValidarQR URL) — printed as a QR image when set. */
   fiscalQr?: string;
+  /** Gift receipt: items without prices, totals or payment. */
+  gift?: boolean;
+  /** Exchange receipt: titled, with returned units shown as credits. */
+  exchange?: boolean;
 }
 
 /**

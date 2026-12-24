@@ -97,6 +97,18 @@ interface ReasonAggRow {
 }
 
 export class StockMovementRepository {
+  /**
+   * Whether a movement for this business event was already recorded. Used to
+   * make stock deduction/restock idempotent when a flow is retried.
+   */
+  async hasMovement(referenceType: StockMovementRefType, referenceId: string, reason: StockMovementReason): Promise<boolean> {
+    const row = await db.getFirstAsync<{ n: number }>(
+      'SELECT COUNT(*) AS n FROM stock_movements WHERE reference_type = ? AND reference_id = ? AND reason = ?',
+      [referenceType, referenceId, reason]
+    );
+    return (row?.n ?? 0) > 0;
+  }
+
   async recordMovement(input: RecordStockMovementInput): Promise<string> {
     const id = generateUUID();
     const createdAt = input.createdAt ?? Date.now();

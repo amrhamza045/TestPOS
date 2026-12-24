@@ -1,7 +1,8 @@
 import { ECommercePlatform, isOnlinePlatform, PLATFORM_DISPLAY_NAMES } from '../../../shared/utils/platforms';
+import { isGiftCardProductId } from '../domain/tenderLine';
 import { toPlatformProductId, toPlatformVariantId } from '../../../shared/utils/platformIds';
 import { applyTaxQuote } from './taxQuote';
-import { BasketItem } from '../../basket/services/basket';
+import { Basket, BasketItem } from '../../basket/services/basket';
 import { LocalOrder, LocalOrderStatus, CheckoutResult, PaymentLine } from '../../orders-sync/services/order/order';
 import { BasketServiceInterface } from '../../basket/services/BasketServiceInterface';
 import { CheckoutServiceInterface } from './CheckoutServiceInterface';
@@ -11,7 +12,7 @@ import { OrderItemRepository } from '../../orders-sync/repositories/OrderItemRep
 import { LoggerInterface } from '../../../shared/services/logger/LoggerInterface';
 import { posConfig } from '../../platform-clients/services/config/POSConfigService';
 import { generateUUID } from '../../../shared/utils/uuid';
-import { multiplyMoney, roundMoney, sumMoney } from '../../../shared/utils/money';
+import { multiplyMoney, roundMoney, sumMoney, toCents } from '../../../shared/utils/money';
 import { auditLogService } from '../../../shared/services/audit/AuditLogService';
 import { OrderServiceFactory } from '../../orders-sync/services/order/OrderServiceFactory';
 import { getPlatformCapabilities, getBasketMode } from '../../../shared/utils/platformCapabilities';
@@ -20,7 +21,10 @@ import { localCustomerService } from '../../customers/services/customer/LocalCus
 import { DiscountServiceFactory } from '../../discounts/services/DiscountServiceFactory';
 import { procurementService } from '../../procurement/services/ProcurementService';
 import { InventoryServiceFactory } from '../../inventory/services/InventoryServiceFactory';
+import { stockMovementRepository } from '../../inventory/services/StockMovementRepository';
+import { instoreApiConfig } from '../../multi-register/services/InstoreApiConfig';
 import { isRetryableTransportError } from '../../../shared/utils/apiErrors';
+import { salespersonService } from '../../apparel/services/SalespersonService';
 import { getFiscalService } from '../../fiscal/services/FiscalServiceFactory';
 import { getFiscalAuthorityAdapter } from '../../fiscal/services/authorities/getFiscalAuthorityAdapter';
 
@@ -102,7 +106,7 @@ export class CheckoutService implements CheckoutServiceInterface {
           platformTaxRates = basket.items.map((_, i) => draftOrder.lineItems[i]?.taxRate);
         } else {
           const quote = await orderService.quoteTax(platformOrder);
-          ({ subtotal, tax, total } = applyTaxQuote(basket.subtotal, basket.discountAmount ?? 0, quote));
+          ({ subtotal, tax, total } = applyTaxQuote(basket.subtotal, basketDiscountTotal(basket), quote));
         }
       } catch (err) {
         if (isRetryableTransportError(err)) {
@@ -126,15 +130,22 @@ export class CheckoutService implements CheckoutServiceInterface {
       }
     }
 
+    const salesperson = await salespersonService.getActiveForSale();
     return this.persistOrderRecord({
       platform,
       platformOrderId,
       items: basket.items,
+      salespersonId: salesperson?.id,
+      salespersonName: salesperson?.name,
       subtotal,
       tax,
       total,
-      discountAmount: basket.discountAmount,
+      discountAmount: basketDiscountTotal(basket),
       discountCode: basket.discountCode,
+      lineDiscountTotal: basket.lineDiscountTotal,
+      promotionDiscountTotal: basket.promotionDiscountTotal,
+      cartDiscountReason: basket.cartDiscount?.reason,
+      cartDiscountApprovedBy: basket.cartDiscount?.approvedBy,
       customerEmail: basket.customerEmail,
       customerName: basket.customerName,
       note: basket.note,
@@ -154,7 +165,12 @@ export class CheckoutService implements CheckoutServiceInterface {
    * so the new order must be built from those items, not whatever happens
    * to be in the live sale basket (RET-01).
    */
-  async createOrderFromItems(items: BasketItem[], cashierId?: string, cashierName?: string): Promise<LocalOrder> {
+  async createOrderFromItems(
+    items: BasketItem[],
+    cashierId?: string,
+    cashierName?: string,
+    salesperson?: { id?: string; name?: string }
+  ): Promise<LocalOrder> {
     if (!items || items.length === 0) {
       throw new Error('Cannot create an order with no items');
     }
@@ -178,6 +194,8 @@ export class CheckoutService implements CheckoutServiceInterface {
       status: 'pending',
       cashierId,
       cashierName,
+      salespersonId: salesperson?.id,
+      salespersonName: salesperson?.name,
     });
   }
 
@@ -191,6 +209,10 @@ export class CheckoutService implements CheckoutServiceInterface {
     total: number;
     discountAmount?: number;
     discountCode?: string;
+    lineDiscountTotal?: number;
+    promotionDiscountTotal?: number;
+    cartDiscountReason?: string;
+    cartDiscountApprovedBy?: string;
     customerEmail?: string;
     customerName?: string;
     note?: string;
@@ -201,6 +223,8 @@ export class CheckoutService implements CheckoutServiceInterface {
     taxRates?: (number | undefined)[];
     cashierId?: string;
     cashierName?: string;
+    salespersonId?: string;
+    salespersonName?: string;
   }): Promise<LocalOrder> {
     const { items, subtotal, tax, total, status, cashierId, cashierName } = params;
     const now = Date.now();
@@ -223,6 +247,8 @@ export class CheckoutService implements CheckoutServiceInterface {
       saleMode: params.saleMode,
       cashierId,
       cashierName,
+      salespersonId: params.salespersonId,
+      salespersonName: params.salespersonName,
       registerId: params.registerId,
       status,
       syncStatus: 'pending',
@@ -239,12 +265,18 @@ export class CheckoutService implements CheckoutServiceInterface {
       total,
       discountAmount: params.discountAmount ?? null,
       discountCode: params.discountCode ?? null,
+      lineDiscountTotal: params.lineDiscountTotal || null,
+      promotionDiscountTotal: params.promotionDiscountTotal || null,
+      cartDiscountReason: params.cartDiscountReason ?? null,
+      cartDiscountApprovedBy: params.cartDiscountApprovedBy ?? null,
       customerEmail: params.customerEmail ?? null,
       customerName: params.customerName ?? null,
       note: params.note ?? null,
       saleMode: params.saleMode ?? null,
       cashierId: cashierId ?? null,
       cashierName: cashierName ?? null,
+      salespersonId: params.salespersonId ?? null,
+      salespersonName: params.salespersonName ?? null,
       registerId: params.registerId ?? null,
       platformOrderId: params.platformOrderId ?? null,
       status,
@@ -270,6 +302,15 @@ export class CheckoutService implements CheckoutServiceInterface {
       taxProfileId: item.taxProfileId ?? null,
       inventoryPolicy: item.inventoryPolicy ?? null,
       catalogVersion: item.catalogVersion ?? null,
+      // A line's own salesperson overrides the sale-level one.
+      salespersonId: item.salespersonId ?? params.salespersonId ?? null,
+      salespersonName: item.salespersonName ?? params.salespersonName ?? null,
+      // Discounts stay on the line, so receipts and refunds can show what was really paid.
+      lineDiscount: item.pricing?.lineDiscountAmount || null,
+      lineDiscountReason: item.lineDiscount?.reason ?? null,
+      lineDiscountApprovedBy: item.lineDiscount?.approvedBy ?? null,
+      promotionDiscount: item.pricing?.promotionAmount || null,
+      promotionLabels: item.pricing?.promotions.map(p => p.name).join(', ') || null,
     }));
 
     await this.orderRepo.createWithItems(orderInput, itemInputs);
@@ -343,15 +384,18 @@ export class CheckoutService implements CheckoutServiceInterface {
   }
 
   /**
-   * Return a 'processing' order to 'draft' after a failed payment attempt so the
-   * cashier can retry or pick another tender method without losing the order.
+   * Return a 'processing' order to its unpaid state after a failed payment attempt,
+   * so the cashier can retry or pick another tender method without losing the order.
+   *
+   * The till's order table has no 'draft' status; an unpaid till order is 'pending'.
+   * (The method keeps its name for existing callers.)
    */
   async revertToDraft(orderId: string): Promise<LocalOrder> {
-    // Only a genuinely 'processing' order may go back to draft — a row
+    // Only a genuinely 'processing' order may go back to unpaid — a row
     // already 'paid' must NEVER become retryable again (CHK-01, F04).
     const row = await this.orderRepo.findById(orderId);
     if (row?.status === 'processing') {
-      await this.orderRepo.updateStatus(orderId, 'draft');
+      await this.orderRepo.updateStatus(orderId, 'pending');
     }
     const order = await this.getLocalOrder(orderId);
     if (!order) {
@@ -491,6 +535,10 @@ export class CheckoutService implements CheckoutServiceInterface {
         localCustomerService.recordOrder(email, total).catch(() => {});
       }
 
+      // Local sale: deduct stock now that the payment is recorded (non-fatal —
+      // the sale is already paid and must not be reported as failed).
+      await this.deductStockForSale(orderId).catch(nonFatal('stock deduction'));
+
       // Check reorder points for sold items (non-blocking)
       this.checkReorderPointsAfterSale(orderId).catch(() => {});
 
@@ -588,6 +636,19 @@ export class CheckoutService implements CheckoutServiceInterface {
       isEcommerceProduct: ir.is_ecommerce_product === 1,
       originalId: ir.original_id ?? undefined,
       properties: ir.properties ? JSON.parse(ir.properties) : undefined,
+      optionSummary: ir.option_summary ?? undefined,
+      lineDiscount:
+        ir.line_discount && ir.line_discount > 0
+          ? { kind: 'amount', value: toCents(ir.line_discount), reason: ir.line_discount_reason ?? '' }
+          : undefined,
+      pricing: {
+        promotions: ir.promotion_labels ? [{ promotionId: '', name: ir.promotion_labels, amount: ir.promotion_discount ?? 0 }] : [],
+        promotionAmount: ir.promotion_discount ?? 0,
+        lineDiscountAmount: ir.line_discount ?? 0,
+        cartDiscountAmount: 0,
+        net: 0,
+        tax: 0,
+      },
     }));
 
     return {
@@ -602,6 +663,8 @@ export class CheckoutService implements CheckoutServiceInterface {
       discountCode: row.discount_code ?? undefined,
       cashierId: row.cashier_id ?? undefined,
       cashierName: row.cashier_name ?? undefined,
+      salespersonId: row.salesperson_id ?? undefined,
+      salespersonName: row.salesperson_name ?? undefined,
       customerEmail: row.customer_email ?? undefined,
       customerName: row.customer_name ?? undefined,
       note: row.note ?? undefined,
@@ -621,6 +684,42 @@ export class CheckoutService implements CheckoutServiceInterface {
       paidAt: row.paid_at ? new Date(row.paid_at) : undefined,
       syncedAt: row.synced_at ? new Date(row.synced_at) : undefined,
     };
+  }
+
+  // ── Stock deduction ────────────────────────────────────────────────────
+
+  /**
+   * Deduct sold quantities from variant stock for a local (offline) sale.
+   * Idempotent: a sale whose 'sale' movements already exist is not deducted again.
+   * Client-mode registers skip this — the store server owns shared stock.
+   * Online-platform orders are stocked by their platform.
+   */
+  private async deductStockForSale(orderId: string): Promise<void> {
+    if (instoreApiConfig.isClient) return;
+    const order = await this.orderRepo.findById(orderId);
+    if (!order || (order.platform && isOnlinePlatform(order.platform as ECommercePlatform))) return;
+    if (await stockMovementRepository.hasMovement('order', orderId, 'sale')) return;
+
+    const items = await this.orderItemRepo.findByOrderId(orderId);
+    const updates = items
+      // Gift cards sold at the till are not stock: they have no inventory row to deduct.
+      .filter(item => item.quantity > 0 && !isGiftCardProductId(item.product_id))
+      .map(item => ({
+        productId: item.product_id,
+        variantId: item.variant_id ?? undefined,
+        quantity: -item.quantity,
+        adjustment: true,
+        reason: 'sale' as const,
+        referenceType: 'order' as const,
+        referenceId: orderId,
+        sku: item.sku ?? undefined,
+      }));
+    if (updates.length === 0) return;
+
+    const result = await InventoryServiceFactory.getInstance().getService().updateInventory(updates);
+    if (result.failed > 0) {
+      this.logger.warn({ message: `Stock deduction failed for ${result.failed} line(s) of order ${orderId}` });
+    }
   }
 
   // ── Reorder Point Integration ──────────────────────────────────────────
@@ -654,4 +753,9 @@ export class CheckoutService implements CheckoutServiceInterface {
       );
     }
   }
+}
+
+/** Every discount on the basket: cart-level, line-level and promotions. Major units. */
+function basketDiscountTotal(basket: Basket): number {
+  return sumMoney([basket.discountAmount ?? 0, basket.lineDiscountTotal ?? 0, basket.promotionDiscountTotal ?? 0]);
 }

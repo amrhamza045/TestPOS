@@ -1,5 +1,12 @@
 import { useState, useEffect, useCallback } from 'react';
-import { returnService, RefundData, RefundResult, RefundRecord } from '../services/refunds/RefundService';
+import {
+  returnService,
+  RefundData,
+  RefundResult,
+  RefundRecord,
+  PolicyOverride,
+  ProcessReturnResult,
+} from '../services/refunds/RefundService';
 import { useLogger } from '../../../shared/hooks/useLogger';
 import { ECommercePlatform } from '../../../shared/utils/platforms';
 import { useManagerApproval } from '../../authentication/hooks/useManagerApproval';
@@ -210,7 +217,8 @@ export function useRefund(platform?: ECommercePlatform) {
       processedBy?: string;
       issueRefund?: boolean;
       platform?: ECommercePlatform;
-    }): Promise<{ success: boolean; returnIds: string[]; totalRefund: number; refundId?: string; error?: string }> => {
+      policyOverride?: PolicyOverride;
+    }): Promise<ProcessReturnResult> => {
       try {
         setIsLoading(true);
         setError(null);

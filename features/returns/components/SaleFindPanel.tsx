@@ -1,0 +1,85 @@
+import React, { useState } from 'react';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
+import { lightColors, spacing, borderRadius } from '../../../shared/utils/theme';
+import { Button } from '../../../shared/components/Button';
+import { useTranslate } from '../../../shared/hooks/useTranslate';
+import { formatMoney } from '../../../shared/utils/money';
+import { getOrderRepository } from '../../orders-sync/repositories/OrderRepository';
+import type { OrderRow } from '../../orders-sync/repositories/OrderRepository';
+import { parseSaleQuery } from '../domain/saleQuery';
+import { findSales, orderNumberOf, sqliteSaleLookupSource } from '../services/SaleLookupService';
+
+interface SaleFindPanelProps {
+  currencyCode: string;
+  onSelect: (orderId: string) => void;
+}
+
+/** Find a sale by receipt barcode / order number, phone or date (YYYY-MM-DD). */
+export const SaleFindPanel: React.FC<SaleFindPanelProps> = ({ currencyCode, onSelect }) => {
+  const { t } = useTranslate();
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<OrderRow[] | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const search = async () => {
+    setBusy(true);
+    try {
+      const found = await findSales(parseSaleQuery(query), sqliteSaleLookupSource(getOrderRepository()));
+      setResults(found);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <View style={styles.container}>
+      <Text style={styles.title}>{t('returns.find.title')}</Text>
+      <View style={styles.searchRow}>
+        <TextInput
+          style={styles.input}
+          value={query}
+          onChangeText={setQuery}
+          placeholder={t('returns.find.placeholder')}
+          accessibilityLabel={t('returns.find.title')}
+          onSubmitEditing={search}
+          returnKeyType="search"
+        />
+        <Button title={t('returns.find.search')} variant="secondary" onPress={search} disabled={busy || query.trim() === ''} />
+      </View>
+      {results !== null && results.length === 0 && <Text style={styles.empty}>{t('returns.find.empty')}</Text>}
+      {results?.map(order => (
+        <TouchableOpacity key={order.id} style={styles.result} onPress={() => onSelect(order.id)} accessibilityRole="button">
+          <Text style={styles.resultTitle}>
+            #{orderNumberOf(order.id)} · {formatMoney(order.total, currencyCode)}
+          </Text>
+          <Text style={styles.resultMeta}>
+            {new Date(order.created_at).toLocaleString()} · {order.status}
+          </Text>
+        </TouchableOpacity>
+      ))}
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: { padding: spacing.md, gap: spacing.xs },
+  title: { fontSize: 14, fontWeight: '700', color: lightColors.textPrimary },
+  searchRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
+  input: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: lightColors.divider,
+    borderRadius: borderRadius.sm,
+    padding: spacing.sm,
+    color: lightColors.textPrimary,
+  },
+  empty: { fontSize: 13, color: lightColors.textSecondary },
+  result: {
+    padding: spacing.sm,
+    borderRadius: borderRadius.sm,
+    borderWidth: 1,
+    borderColor: lightColors.divider,
+  },
+  resultTitle: { fontSize: 14, fontWeight: '600', color: lightColors.textPrimary },
+  resultMeta: { fontSize: 12, color: lightColors.textSecondary },
+});

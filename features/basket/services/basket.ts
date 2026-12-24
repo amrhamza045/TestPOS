@@ -16,6 +16,8 @@
  *   PrestaShop    → combination (variantId = combination id)
  *   Offline       → local product id
  */
+import type { CartDiscount, ManualDiscount } from '../../pricing/domain/pricing';
+
 export interface BasketItem {
   id: string;
   productId: string;
@@ -43,7 +45,29 @@ export interface BasketItem {
   inventoryPolicy?: 'deny' | 'continue';
   /** Catalog version or syncedAt timestamp — used to detect stale snapshots */
   catalogVersion?: string;
+  /** Per-line salesperson; overrides the sale-level one when set. */
+  salespersonId?: string;
+  salespersonName?: string;
   properties?: Record<string, string>;
+  /** Attributes promotions match on */
+  brand?: string;
+  category?: string;
+  season?: string;
+  /** Manual discount on this line (reason required; manager approval above the limit). */
+  lineDiscount?: ManualDiscount;
+  /** Derived by the pricing engine on every basket change. Amounts in major units. */
+  pricing?: LinePricingSnapshot;
+}
+
+export interface LinePricingSnapshot {
+  /** Automatic promotions that took money off this line. */
+  promotions: { promotionId: string; name: string; amount: number }[];
+  promotionAmount: number;
+  lineDiscountAmount: number;
+  cartDiscountAmount: number;
+  /** Amount this line is charged for, before tax. */
+  net: number;
+  tax: number;
 }
 
 /**
@@ -55,8 +79,14 @@ export interface Basket {
   subtotal: number;
   tax: number;
   total: number;
+  /** Total of cart-level discounts (coupon, redemption or manual) — major units. */
   discountAmount?: number;
   discountCode?: string;
+  /** The cart-level discount definition the engine re-applies on every change. */
+  cartDiscount?: CartDiscount;
+  /** Sum of line discounts and promotions — major units. */
+  lineDiscountTotal?: number;
+  promotionDiscountTotal?: number;
   customerId?: string;
   customerEmail?: string;
   customerName?: string;

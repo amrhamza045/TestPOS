@@ -49,9 +49,19 @@ export interface CreateProductVariantInput {
   position?: number;
 }
 
+export interface UpsertVariantOptions {
+  /**
+   * Catalogue writes (create/update/import) must not overwrite stock that sales,
+   * returns and counts have already changed. With preserveStock the stock column
+   * is only set when the row is inserted for the first time.
+   */
+  preserveStock?: boolean;
+}
+
 export class ProductVariantRepository {
-  async upsertMany(variants: CreateProductVariantInput[]): Promise<void> {
+  async upsertMany(variants: CreateProductVariantInput[], options: UpsertVariantOptions = {}): Promise<void> {
     const now = Date.now();
+    const stockUpdate = options.preserveStock ? '' : '          inventory_quantity = excluded.inventory_quantity,\n';
     for (const v of variants) {
       const id = v.id || generateUUID();
       await db.runAsync(
@@ -68,8 +78,7 @@ export class ProductVariantRepository {
           price = excluded.price,
           compare_at_price = excluded.compare_at_price,
           cost_price = excluded.cost_price,
-          inventory_quantity = excluded.inventory_quantity,
-          track_inventory = excluded.track_inventory,
+${stockUpdate}          track_inventory = excluded.track_inventory,
           allow_backorder = excluded.allow_backorder,
           weight = excluded.weight,
           weight_unit = excluded.weight_unit,
@@ -90,7 +99,7 @@ export class ProductVariantRepository {
           v.price,
           v.compareAtPrice ?? null,
           v.costPrice ?? null,
-          v.inventoryQuantity ?? 0,
+          Math.max(0, Math.trunc(v.inventoryQuantity ?? 0)),
           v.trackInventory !== false ? 1 : 0,
           v.allowBackorder ? 1 : 0,
           v.weight ?? null,
@@ -125,9 +134,40 @@ export class ProductVariantRepository {
     return db.getFirstAsync<ProductVariantRow>('SELECT * FROM product_variants WHERE barcode = ?', [barcode]);
   }
 
+  async findAll(): Promise<ProductVariantRow[]> {
+    return db.getAllAsync<ProductVariantRow>('SELECT * FROM product_variants ORDER BY product_id, position ASC');
+  }
+
+  async findByProductIds(productIds: string[]): Promise<ProductVariantRow[]> {
+    if (productIds.length === 0) return [];
+    const placeholders = productIds.map(() => '?').join(', ');
+    return db.getAllAsync<ProductVariantRow>(
+      `SELECT * FROM product_variants WHERE product_id IN (${placeholders}) ORDER BY product_id, position ASC`,
+      productIds
+    );
+  }
+
+  /** Absolute stock write. Clamped at zero — stock never goes negative. */
   async updateInventory(id: string, quantity: number): Promise<void> {
     const now = Date.now();
-    await db.runAsync('UPDATE product_variants SET inventory_quantity = ?, updated_at = ? WHERE id = ?', [quantity, now, id]);
+    await db.runAsync('UPDATE product_variants SET inventory_quantity = ?, updated_at = ? WHERE id = ?', [Math.max(0, quantity), now, id]);
+  }
+
+  /**
+   * Relative stock change in a single statement, so two writers cannot both
+   * read the same starting quantity. Clamped at zero.
+   */
+  async adjustInventory(id: string, delta: number): Promise<void> {
+    const now = Date.now();
+    await db.runAsync('UPDATE product_variants SET inventory_quantity = MAX(0, inventory_quantity + ?), updated_at = ? WHERE id = ?', [
+      Math.trunc(delta),
+      now,
+      id,
+    ]);
+  }
+
+  async deleteAll(): Promise<void> {
+    await db.runAsync('DELETE FROM product_variants');
   }
 
   async deleteByProductId(productId: string): Promise<void> {

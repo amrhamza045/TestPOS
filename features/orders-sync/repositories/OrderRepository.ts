@@ -21,6 +21,8 @@ export interface OrderRow {
   payment_transaction_id: string | null;
   cashier_id: string | null;
   cashier_name: string | null;
+  salesperson_id?: string | null;
+  salesperson_name?: string | null;
   status: string;
   sync_status: string;
   sync_error: string | null;
@@ -54,6 +56,14 @@ export interface CreateOrderInput {
   cashierId: string | null;
   cashierName: string | null;
   registerId?: string | null;
+  /** Salesperson who sold the sale (separate from the cashier). */
+  salespersonId?: string | null;
+  salespersonName?: string | null;
+  /** Discount breakdown (major units); discountAmount is the total of everything. */
+  lineDiscountTotal?: number | null;
+  promotionDiscountTotal?: number | null;
+  cartDiscountReason?: string | null;
+  cartDiscountApprovedBy?: string | null;
   platformOrderId?: string | null;
   status?: string;
   paymentsJson?: string | null;

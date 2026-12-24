@@ -5,9 +5,14 @@ import { LocalOrder, LocalOrderStatus, CheckoutResult, PaymentLine } from '../..
 export interface CheckoutServiceInterface {
   startCheckout(platform?: ECommercePlatform, cashierId?: string, cashierName?: string): Promise<LocalOrder>;
   /** Create an order from an explicit item snapshot — no basket read (exchange orders) */
-  createOrderFromItems(items: BasketItem[], cashierId?: string, cashierName?: string): Promise<LocalOrder>;
+  createOrderFromItems(
+    items: BasketItem[],
+    cashierId?: string,
+    cashierName?: string,
+    salesperson?: { id?: string; name?: string }
+  ): Promise<LocalOrder>;
   markPaymentProcessing(orderId: string): Promise<LocalOrder>;
-  /** Return a 'processing' order to 'draft' so a failed payment can be retried */
+  /** Return a 'processing' order to its unpaid ('pending') state so a failed payment can be retried */
   revertToDraft(orderId: string): Promise<LocalOrder>;
   /**
    * Persist payment-attempt evidence (transaction id and/or tender lines)

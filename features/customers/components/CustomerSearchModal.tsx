@@ -5,6 +5,78 @@ import { PlatformCustomer } from '../services/customer/CustomerServiceInterface'
 import { useCustomerSearch } from '../hooks/useCustomerSearch';
 import { ECommercePlatform } from '../../../shared/utils/platforms';
 import { useTranslate } from '../../../shared/hooks/useTranslate';
+import { localCustomerService } from '../services/customer/LocalCustomerService';
+import { isPlausiblePhone } from '../domain/purchaseInsights';
+
+/** Adds a customer from a phone number and a name, with no email. */
+const PhoneQuickAdd: React.FC<{ onAdded: (customer: PlatformCustomer) => void }> = ({ onAdded }) => {
+  const { t } = useTranslate();
+  const [phone, setPhone] = useState('');
+  const [name, setName] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async () => {
+    if (!isPlausiblePhone(phone)) {
+      setError(t('customerSearch.phone.invalid'));
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const key = await localCustomerService.quickAddByPhone(phone, name);
+      const digits = phone.replace(/\D/g, '');
+      onAdded({
+        id: key,
+        platformId: key,
+        platform: ECommercePlatform.OFFLINE,
+        email: key,
+        firstName: name.trim() || undefined,
+        phone: digits,
+      });
+      setPhone('');
+      setName('');
+    } catch {
+      setError(t('customerSearch.phone.failed'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <View style={{ paddingHorizontal: 16, paddingVertical: 8, gap: 8 }}>
+      <Text style={{ fontSize: 13, fontWeight: '600', color: lightColors.textSecondary }}>{t('customerSearch.phone.title')}</Text>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <TextInput
+          style={[styles.emailInput, { flex: 1 }]}
+          value={phone}
+          onChangeText={setPhone}
+          placeholder={t('customerSearch.phone.placeholder')}
+          placeholderTextColor={lightColors.textSecondary}
+          keyboardType="phone-pad"
+          accessibilityLabel={t('customerSearch.phone.label')}
+        />
+        <TextInput
+          style={[styles.emailInput, { flex: 1 }]}
+          value={name}
+          onChangeText={setName}
+          placeholder={t('customerSearch.phone.namePlaceholder')}
+          placeholderTextColor={lightColors.textSecondary}
+          accessibilityLabel={t('customerSearch.phone.nameLabel')}
+        />
+      </View>
+      {error && <Text style={{ color: lightColors.error, fontSize: 13 }}>{error}</Text>}
+      <TouchableOpacity
+        style={[styles.attachButton, (!phone.trim() || busy) && styles.attachButtonDisabled]}
+        onPress={submit}
+        disabled={!phone.trim() || busy}
+        accessibilityRole="button"
+      >
+        <Text style={styles.attachButtonText}>{t('customerSearch.phone.add')}</Text>
+      </TouchableOpacity>
+    </View>
+  );
+};
 
 interface CustomerSearchModalProps {
   visible: boolean;
@@ -81,6 +153,15 @@ const CustomerSearchModal: React.FC<CustomerSearchModalProps> = ({ visible, plat
               <Text style={styles.closeText}>✕</Text>
             </TouchableOpacity>
           </View>
+
+          {/* Quick add by phone: a customer with no email, attached straight to the sale */}
+          <PhoneQuickAdd
+            onAdded={customer => {
+              onSelect(customer);
+              setQuery('');
+              onClose();
+            }}
+          />
 
           {!isAvailable ? (
             <View style={styles.offlineContainer}>

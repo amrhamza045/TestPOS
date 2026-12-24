@@ -1,3 +1,5 @@
+import { sweepAbandonedRedemptions } from './features/checkout/services/abandonedRedemptionSweep';
+import { getOrderRepository } from './features/orders-sync/repositories/OrderRepository';
 import React, { useEffect, useRef } from 'react';
 import { StatusBar, StyleSheet, I18nManager } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -115,6 +117,25 @@ const AppContent = () => {
         err instanceof Error ? err : new Error(String(err))
       );
     });
+
+    // Reconcile checkouts left open at last shutdown: put back points, store credit or gift card
+    // money they debited, and report any card charge that still needs checking on the terminal
+    sweepAbandonedRedemptions(getOrderRepository(), { registerId: instoreApiConfig.current.registerId || null })
+      .then(result => {
+        if (result.redemptionsReversed > 0 || result.redemptionFailures > 0 || result.cardChargesToReview.length > 0) {
+          loggerRef.current.warn({
+            message:
+              `Startup sweep: ${result.redemptionsReversed} balance debit(s) restored, ` +
+              `${result.redemptionFailures} failed, ${result.cardChargesToReview.length} card charge(s) to check`,
+          });
+        }
+      })
+      .catch(err => {
+        loggerRef.current.error(
+          { message: 'Startup sweep of abandoned checkouts failed' },
+          err instanceof Error ? err : new Error(String(err))
+        );
+      });
 
     // Load auth method config (primary method, allowed methods)
     authConfig.load().catch(err => {

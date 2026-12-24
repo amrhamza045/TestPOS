@@ -16,6 +16,10 @@ jest.mock('../../../../shared/services/logger/LoggerFactory', () => ({
 // jest.fn()s are created inside the factories — jest.mock factories run when
 // the mocked module is first required (during the import phase, before the
 // file's consts initialise), so out-of-scope references resolve to undefined.
+jest.mock('../../repositories/ReturnPolicyRepository', () => ({
+  returnPolicyRepository: { nonReturnableProductIds: jest.fn(async () => new Set<string>()), setNonReturnable: jest.fn() },
+}));
+
 jest.mock('../../repositories/ReturnRepository', () => {
   const repo = {
     create: jest.fn(),
@@ -110,6 +114,8 @@ describe('ReturnService - Integration Tests', () => {
         platform: ECommercePlatform.WOOCOMMERCE,
         platform_order_id: 'plat-order-1',
         status: 'paid',
+        paid_at: Date.now(),
+        created_at: Date.now(),
       });
       mockCreate.mockResolvedValue('return-1');
       mockUpdateStatus.mockResolvedValue(undefined);
@@ -118,7 +124,17 @@ describe('ReturnService - Integration Tests', () => {
 
       const result = await returnService.processReturn({
         orderId: 'order-1',
-        items: [{ orderItemId: 'item-1', productId: 'prod-1', productName: 'Test Item', quantity: 1, refundAmount: 10, reason: 'damaged' }],
+        items: [
+          {
+            orderItemId: 'item-1',
+            productId: 'prod-1',
+            productName: 'Test Item',
+            quantity: 1,
+            restock: true,
+            refundAmount: 10,
+            reason: 'damaged',
+          },
+        ],
         issueRefund: true,
         platform: ECommercePlatform.WOOCOMMERCE,
       });
@@ -151,13 +167,25 @@ describe('ReturnService - Integration Tests', () => {
         id: 'order-1',
         platform: ECommercePlatform.WOOCOMMERCE,
         status: 'paid',
+        paid_at: Date.now(),
+        created_at: Date.now(),
       });
       mockCreate.mockResolvedValue('return-1');
       mockUpdateStatus.mockResolvedValue(undefined);
 
       const result = await returnService.processReturn({
         orderId: 'order-1',
-        items: [{ orderItemId: 'item-1', productId: 'prod-1', productName: 'Test Item', quantity: 1, refundAmount: 10, reason: 'damaged' }],
+        items: [
+          {
+            orderItemId: 'item-1',
+            productId: 'prod-1',
+            productName: 'Test Item',
+            quantity: 1,
+            restock: true,
+            refundAmount: 10,
+            reason: 'damaged',
+          },
+        ],
         issueRefund: false,
       });
 
@@ -174,7 +202,17 @@ describe('ReturnService - Integration Tests', () => {
 
       const result = await returnService.processReturn({
         orderId: 'invalid-order',
-        items: [{ orderItemId: 'item-1', productId: 'prod-1', productName: 'Test Item', quantity: 1, refundAmount: 10, reason: 'damaged' }],
+        items: [
+          {
+            orderItemId: 'item-1',
+            productId: 'prod-1',
+            productName: 'Test Item',
+            quantity: 1,
+            restock: true,
+            refundAmount: 10,
+            reason: 'damaged',
+          },
+        ],
       });
 
       expect(result.success).toBe(false);
@@ -185,7 +223,17 @@ describe('ReturnService - Integration Tests', () => {
   describe('RET-05 — refund lifecycle, retry, and honest reporting', () => {
     const returnInput = {
       orderId: 'order-1',
-      items: [{ orderItemId: 'item-1', productId: 'prod-1', productName: 'Test Item', quantity: 1, refundAmount: 10, reason: 'damaged' }],
+      items: [
+        {
+          orderItemId: 'item-1',
+          productId: 'prod-1',
+          productName: 'Test Item',
+          quantity: 1,
+          restock: true,
+          refundAmount: 10,
+          reason: 'damaged',
+        },
+      ],
       issueRefund: true,
       platform: ECommercePlatform.WOOCOMMERCE,
     };
@@ -216,6 +264,8 @@ describe('ReturnService - Integration Tests', () => {
         platform: ECommercePlatform.WOOCOMMERCE,
         platform_order_id: 'plat-order-1',
         status: 'paid',
+        paid_at: Date.now(),
+        created_at: Date.now(),
         total: 50,
       });
       mockCreate.mockResolvedValue('return-1');
@@ -295,13 +345,25 @@ describe('ReturnService - Integration Tests', () => {
       mockOrderFindById.mockResolvedValue({
         id: 'order-1',
         status: 'paid',
+        paid_at: Date.now(),
+        created_at: Date.now(),
       });
       mockCreate.mockResolvedValue('return-1');
       mockUpdateStatus.mockResolvedValue(undefined);
 
       await returnService.processReturn({
         orderId: 'order-1',
-        items: [{ orderItemId: 'item-1', productId: 'prod-1', productName: 'Test Item', quantity: 1, refundAmount: 10, reason: 'damaged' }],
+        items: [
+          {
+            orderItemId: 'item-1',
+            productId: 'prod-1',
+            productName: 'Test Item',
+            quantity: 1,
+            restock: true,
+            refundAmount: 10,
+            reason: 'damaged',
+          },
+        ],
         processedBy: 'cashier-1',
       });
 

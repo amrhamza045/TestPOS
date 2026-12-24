@@ -11,6 +11,10 @@ export interface OrderItemRow {
   variant_id: string | null;
   sku: string | null;
   name: string;
+  line_discount?: number | null;
+  line_discount_reason?: string | null;
+  promotion_discount?: number | null;
+  promotion_labels?: string | null;
   price: number;
   quantity: number;
   image: string | null;
@@ -45,6 +49,15 @@ export interface CreateOrderItemInput {
   taxProfileId?: string | null;
   inventoryPolicy?: 'deny' | 'continue' | null;
   catalogVersion?: string | null;
+  /** Per-line salesperson; overrides the sale-level one when set. */
+  salespersonId?: string | null;
+  salespersonName?: string | null;
+  /** Discounts on this line (major units). */
+  lineDiscount?: number | null;
+  lineDiscountReason?: string | null;
+  lineDiscountApprovedBy?: string | null;
+  promotionDiscount?: number | null;
+  promotionLabels?: string | null;
 }
 
 export class OrderItemRepository {
@@ -55,8 +68,10 @@ export class OrderItemRepository {
         `INSERT INTO order_items (
           id, order_id, product_id, variant_id, sku, name, price, quantity,
           image, taxable, tax_rate, is_ecommerce_product, original_id, properties,
-          option_summary, tax_code, tax_profile_id, inventory_policy, catalog_version
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          option_summary, tax_code, tax_profile_id, inventory_policy, catalog_version,
+          salesperson_id, salesperson_name,
+          line_discount, line_discount_reason, line_discount_approved_by, promotion_discount, promotion_labels
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           id,
           item.orderId,
@@ -77,6 +92,13 @@ export class OrderItemRepository {
           item.taxProfileId ?? null,
           item.inventoryPolicy ?? null,
           item.catalogVersion ?? null,
+          item.salespersonId ?? null,
+          item.salespersonName ?? null,
+          item.lineDiscount ?? null,
+          item.lineDiscountReason ?? null,
+          item.lineDiscountApprovedBy ?? null,
+          item.promotionDiscount ?? null,
+          item.promotionLabels ?? null,
         ]
       );
     }

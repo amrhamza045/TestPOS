@@ -2,6 +2,7 @@
 
 import { KeyValueRepository } from '../../../../shared/repositories/KeyValueRepository';
 import type { FiscalJurisdiction } from '../../../fiscal/services/FiscalServiceInterface';
+import type { TenderMethod } from '../../../payments/domain/tenders';
 
 export interface POSConfig {
   taxRate: number;
@@ -26,6 +27,10 @@ export interface POSConfig {
   saleNoteChips?: string[];
   /** Delay before the sale screen returns to a clean state after payment, ms (default 3000) */
   saleAutoNewSaleDelayMs?: number;
+  /** Tenders switched on at this store. Absent = all of them. */
+  paymentTendersEnabled?: TenderMethod[];
+  /** Tender preselected at checkout, when it is switched on. */
+  paymentTenderDefault?: TenderMethod;
   /** Order total at or above which manager approval is required (absent = no gate) */
   checkoutHighValueThreshold?: number;
   // ── Fiscal (docs/features/fiscal) ──
@@ -47,6 +52,8 @@ export interface POSConfig {
   fiscalRequireOriginalOnReturn?: boolean;
   /** VAT/NIF/AΦM the records are issued under — printed on receipts, sent to authorities. */
   fiscalBusinessTaxId?: string;
+  /** Days after the sale that a return or exchange is allowed. 0 = no time limit. Absent = 30. */
+  returnWindowDays?: number;
   /** 'transmit' submits each record to the authority; 'record' keeps the chain local (ES record-only). */
   fiscalAuthorityMode?: 'transmit' | 'record';
 }
@@ -68,10 +75,13 @@ export const SETTINGS_KEYS: Record<keyof POSConfig, string> = {
   saleDensity: 'sale.density',
   saleInputMode: 'sale.inputMode',
   saleScanDedupMs: 'sale.scanDedupMs',
+  returnWindowDays: 'returns.windowDays',
   saleModes: 'sale.modes',
   saleNoteChips: 'sale.noteChips',
   saleAutoNewSaleDelayMs: 'sale.autoNewSaleDelayMs',
   checkoutHighValueThreshold: 'checkout.highValueThreshold',
+  paymentTendersEnabled: 'payments.tendersEnabled',
+  paymentTenderDefault: 'payments.tenderDefault',
   fiscalEnabled: 'fiscal.enabled',
   fiscalJurisdiction: 'fiscal.jurisdiction',
   fiscalChainScope: 'fiscal.chainScope',

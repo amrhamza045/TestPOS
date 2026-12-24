@@ -13,6 +13,8 @@ export interface ExchangeProductInput {
   price: number;
   variantId?: string;
   sku?: string;
+  /** Tax profile of the product; resolves the tax rate charged on the new line */
+  taxProfileId?: string;
 }
 
 interface ExchangeAddItemsStepProps {

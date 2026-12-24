@@ -31,7 +31,8 @@
     "failure": "فشل",
     "accessDenied": "ليس لديك صلاحية للوصول إلى هذه الشاشة.",
     "close": "إغلاق",
-    "edit": "تعديل"
+    "edit": "تعديل",
+    "saved": "تم الحفظ"
   },
   "welcome": {
     "title": "مرحباً بك في RetailPOS",
@@ -141,7 +142,69 @@
       "merchantId": "معرف التاجر",
       "required": "يرجى إدخال مفتاح Tap Payments API ومعرف التاجر."
     },
-    "syncInventory": "مزامنة المخزون"
+    "syncInventory": "مزامنة المخزون",
+    "tenders": {
+      "cash": "نقدًا",
+      "card": "بطاقة",
+      "store_credit": "رصيد المتجر",
+      "loyalty": "نقاط الولاء",
+      "gift_card": "بطاقة هدايا",
+      "terminal": "الجهاز"
+    },
+    "methods": {
+      "cashDescription": "قبول الدفع النقدي وحساب الباقي",
+      "tapToPay": "الدفع باللمس ({{provider}})",
+      "cardTerminal": "جهاز البطاقات ({{provider}})",
+      "nfcDescription": "يقرّب العميل البطاقة أو الجهاز للدفع",
+      "terminalDescription": "يقدّم العميل البطاقة إلى القارئ",
+      "terminalOffline": "الجهاز غير متصل — اضغط للاتصال",
+      "payWith": "الدفع بـ {{method}}"
+    },
+    "split": {
+      "title": "تقسيم الدفع",
+      "orderTotal": "إجمالي الطلب",
+      "collected": "المحصّل",
+      "remaining": "المتبقي",
+      "addPayment": "إضافة دفعة",
+      "amountPlaceholder": "المبلغ (بحد أقصى {{amount}})",
+      "amountLabel": "مبلغ الدفعة المقسّمة",
+      "removeLine": "إزالة سطر الدفع",
+      "completeSale": "إتمام البيع",
+      "credit": "رصيد ({{amount}})",
+      "points": "نقاط ({{points}})"
+    },
+    "giftCard": {
+      "title": "بطاقة هدايا",
+      "sell": "بيع بطاقة هدايا",
+      "checkBalance": "التحقق من الرصيد",
+      "amount": "المبلغ ({{currency}})",
+      "sellHint": "تُنشأ البطاقة عند دفع هذا البيع.",
+      "code": "رمز بطاقة الهدايا",
+      "codePlaceholder": "رمز بطاقة الهدايا",
+      "balance": "الرصيد: {{amount}}",
+      "check": "تحقق",
+      "addToSale": "إضافة إلى البيع",
+      "productName": "بطاقة هدايا",
+      "issuedTitle": "تم إصدار بطاقة الهدايا",
+      "issuedBody": "أعطِ هذا الرمز للعميل:\n{{codes}}",
+      "errors": {
+        "invalidAmount": "أدخل مبلغًا أكبر من صفر",
+        "notFound": "بطاقة الهدايا غير موجودة",
+        "noBalance": "لا يوجد رصيد متبقٍ في بطاقة الهدايا هذه",
+        "alreadyReversed": "تم عكس هذا الاسترداد بالفعل",
+        "notRedeemable": "لا يوجد استرداد لبطاقة الهدايا لعكسه",
+        "codeRequired": "أدخل رمز بطاقة الهدايا",
+        "issueFailed": "تعذّر إنشاء بطاقة الهدايا",
+        "generic": "فشل إجراء بطاقة الهدايا"
+      }
+    },
+    "redemption": {
+      "reversalFailed": "تعذّر إعادة بعض النقاط أو رصيد المتجر أو رصيد بطاقة الهدايا. تحقّق من رصيد العميل قبل المتابعة."
+    },
+    "cardVoid": {
+      "confirmCancel": "تعذّر إلغاء معاملة البطاقة ({{ids}}). راجع جهاز الدفع. اضغط الإلغاء مرة أخرى للتأكيد وترك المعاملة للإلغاء اليدوي.",
+      "removeFailed": "تعذّر إلغاء معاملة البطاقة {{id}}، لذلك بقي السطر. ألغِ المعاملة من جهاز الدفع أولاً."
+    }
   },
   "summary": {
     "title": "ملخص الإعداد",
@@ -253,6 +316,18 @@
     "enterAmount": "أدخل المبلغ",
     "enterCashAmount": "أدخل المبلغ النقدي",
     "confirmCash": "تأكيد الدفع النقدي (الباقي {{change}})",
+    "loyaltyPointsAvailable": "{{points}} نقطة ولاء متاحة",
+    "storeCreditAvailable": "رصيد متجر بقيمة {{amount}} متاح",
+    "customer": {
+      "title": "العميل",
+      "phoneCustomer": "عميل برقم الهاتف",
+      "firstVisit": "الزيارة الأولى",
+      "visits": "الزيارات",
+      "totalSpend": "إجمالي الإنفاق",
+      "usualSize": "المقاس المعتاد",
+      "recent": "آخر المشتريات",
+      "itemCount": "{{count}} قطعة"
+    },
     "tender": {
       "cash": "نقدي",
       "card": "بطاقة"
@@ -454,7 +529,18 @@
       "maxSyncRetries": "الحد الأقصى لمحاولات المزامنة",
       "drawerOpenOnCash": "فتح الدرج عند الدفع النقدي",
       "saved": "تم تحديث إعدادات نقطة البيع.",
-      "saveError": "فشل حفظ الإعدادات."
+      "saveError": "فشل حفظ الإعدادات.",
+      "payments": {
+        "title": "طرق الدفع",
+        "description": "اختر طرق الدفع التي يقبلها الكاشير. الطريقة الافتراضية تُختار مسبقًا عند الدفع.",
+        "noneEnabled": "فعّل طريقة دفع واحدة على الأقل.",
+        "enabled": "تفعيل {{tender}}",
+        "default": "الطريقة الافتراضية"
+      },
+      "returns": {
+        "windowDays": "مدة الإرجاع (بالأيام)",
+        "windowDaysHint": "لا يمكن إرجاع المبيعات الأقدم من هذه المدة إلا بتجاوز من المدير."
+      }
     },
     "offline": {
       "title": "إدارة وضع عدم الاتصال",
@@ -621,7 +707,17 @@
     "offlineDescription": "أدخل البريد الإلكتروني للعميل لربطه بهذا الطلب.",
     "emailPlaceholder": "customer@example.com",
     "emailLabel": "البريد الإلكتروني للعميل",
-    "attachEmail": "إرفاق البريد"
+    "attachEmail": "إرفاق البريد",
+    "phone": {
+      "title": "إضافة سريعة برقم الهاتف",
+      "placeholder": "رقم الهاتف",
+      "label": "رقم الهاتف",
+      "namePlaceholder": "الاسم (اختياري)",
+      "nameLabel": "اسم العميل",
+      "add": "إضافة العميل",
+      "invalid": "أدخل رقم هاتف صحيحًا",
+      "failed": "تعذّر حفظ العميل"
+    }
   },
   "notifications": {
     "title": "الإشعارات",
@@ -1279,6 +1375,280 @@
         "completed": "مكتمل",
         "discarded": "ملغى"
       }
+    }
+  },
+  "apparel": {
+    "grid": {
+      "title": "المقاسات والألوان",
+      "colour": "اللون",
+      "size": "المقاس",
+      "stock": "{{count}} في المخزون",
+      "stock_plural": "{{count}} في المخزون",
+      "noStock": "نفد من المخزون",
+      "notStocked": "غير متوفر",
+      "selected": "المختار: {{size}} / {{color}}",
+      "cellLabel": "{{color}}، مقاس {{size}}، {{status}}",
+      "noVariants": "لا توجد مقاسات أو ألوان لهذا المنتج."
+    },
+    "salesperson": {
+      "title": "البائع",
+      "none": "بدون بائع",
+      "selected": "البيع بواسطة: {{name}}",
+      "empty": "لا يوجد بائعون نشطون. أضف بائعًا من الإعدادات.",
+      "choose": "اختيار البائع {{name}}"
+    },
+    "hold": {
+      "button": "تعليق / استئناف",
+      "title": "المبيعات المعلقة",
+      "nameLabel": "اسم هذه العملية",
+      "namePlaceholder": "مثال: السيدة عادل — غرفة القياس",
+      "holdAction": "تعليق البيع",
+      "resume": "استئناف",
+      "cancel": "إلغاء",
+      "close": "إغلاق",
+      "empty": "لا توجد مبيعات معلقة.",
+      "needName": "أعطِ البيع المعلق اسمًا.",
+      "needItems": "أضف أصنافًا قبل تعليق البيع.",
+      "basketNotEmpty": "علّق البيع الحالي أو أفرغه قبل الاستئناف.",
+      "held": "معلّق منذ {{time}}"
+    },
+    "layaway": {
+      "button": "حجز بالتقسيط",
+      "title": "الحجوزات",
+      "close": "إغلاق",
+      "newTitle": "حجز جديد من السلة الحالية",
+      "depositLabel": "مبلغ العربون",
+      "depositPlaceholder": "مبلغ العربون",
+      "dueDaysLabel": "الاستحقاق خلال أيام",
+      "dueDaysPlaceholder": "الاستحقاق خلال أيام (اختياري)",
+      "create": "إنشاء الحجز",
+      "empty": "لا توجد حجوزات مفتوحة.",
+      "balance": "المدفوع {{paid}} · المتبقي {{balance}}",
+      "due": "الاستحقاق {{date}}",
+      "paymentLabel": "مبلغ الدفعة",
+      "paymentPlaceholder": "مبلغ الدفعة",
+      "pay": "تسجيل دفعة",
+      "complete": "إتمام البيع",
+      "cancel": "إلغاء الحجز",
+      "refundDue": "تم إلغاء الحجز. يُرد للعميل {{amount}}.",
+      "errors": {
+        "dueDays": "أدخل عدد أيام أكبر من صفر.",
+        "create": "تعذر إنشاء الحجز.",
+        "payment": "تعذر تسجيل الدفعة.",
+        "complete": "تعذر إتمام الحجز.",
+        "cancel": "تعذر إلغاء الحجز."
+      }
+    },
+    "alteration": {
+      "button": "التعديلات",
+      "title": "التعديلات",
+      "close": "إغلاق",
+      "newTitle": "طلب تعديل جديد",
+      "notePlaceholder": "ما المطلوب، مثال: تقصير 3 سم",
+      "noteLabel": "ملاحظة التعديل",
+      "feePlaceholder": "الرسوم",
+      "feeLabel": "رسوم التعديل",
+      "dueDaysPlaceholder": "الاستحقاق خلال أيام",
+      "dueDaysLabel": "استحقاق التعديل خلال أيام",
+      "create": "إنشاء الطلب",
+      "openTitle": "الطلبات المفتوحة",
+      "empty": "لا توجد طلبات تعديل مفتوحة.",
+      "statusLine": "{{status}} · الرسوم {{fee}}",
+      "status": {
+        "requested": "مطلوب",
+        "in_progress": "قيد التنفيذ",
+        "ready": "جاهز للاستلام",
+        "collected": "تم الاستلام",
+        "cancelled": "ملغى"
+      },
+      "move": {
+        "in_progress": "بدء",
+        "ready": "وضع علامة جاهز",
+        "collected": "وضع علامة تم الاستلام",
+        "cancelled": "إلغاء"
+      },
+      "errors": {
+        "pickItem": "اختر طلبًا وصنفًا أولًا.",
+        "dueDays": "أدخل عدد أيام أكبر من صفر.",
+        "create": "تعذر إنشاء الطلب.",
+        "status": "تعذر تحديث الطلب."
+      }
+    },
+    "swap": {
+      "button": "المقاس / اللون",
+      "title": "تغيير المقاس أو اللون",
+      "close": "إغلاق",
+      "loading": "جارٍ تحميل المقاسات…",
+      "unavailable": "المقاسات غير متوفرة لهذا الصنف.",
+      "errors": {
+        "failed": "تعذر تغيير الصنف."
+      }
+    },
+    "receipt": {
+      "salespersonLabel": "البائع"
+    },
+    "errors": {
+      "lineNotFound": "لم يتم العثور على البند في السلة",
+      "alterationNote": "يجب كتابة ملاحظة توضح التعديل المطلوب",
+      "alterationFee": "لا يمكن أن تكون رسوم التعديل سالبة",
+      "alterationOrder": "يجب ربط التعديل بطلب",
+      "alterationNotFound": "طلب التعديل غير موجود",
+      "holdName": "يجب إدخال اسم للبيع المعلّق",
+      "holdEmpty": "لا يوجد شيء للتعليق — السلة فارغة",
+      "holdQuantity": "يجب أن تكون كمية البنود المعلّقة أكبر من صفر",
+      "heldNotFound": "البيع المعلّق غير موجود",
+      "layawayItems": "يجب أن يحتوي الحجز على صنف واحد على الأقل",
+      "layawayDeposit": "يجب أن يكون العربون أكبر من صفر",
+      "layawayDepositTooHigh": "لا يمكن أن يتجاوز العربون الإجمالي",
+      "dueDate": "يجب أن يكون تاريخ الاستحقاق في المستقبل",
+      "layawayNotFound": "الحجز غير موجود",
+      "paymentZero": "يجب أن تكون الدفعة أكبر من صفر",
+      "paymentTooHigh": "الدفعة أكبر من الرصيد المستحق",
+      "layawayBalance": "ما زال على الحجز رصيد مستحق",
+      "salespersonName": "يجب إدخال اسم البائع",
+      "salespersonDuplicate": "يوجد بائع بهذا الاسم بالفعل",
+      "salespersonNotFound": "البائع غير موجود",
+      "salespersonInactive": "البائع غير نشط",
+      "basketNotEmpty": "السلة الحالية تحتوي على بنود. علّقها أو أفرغها قبل الاستئناف.",
+      "heldEmpty": "البيع المعلّق لا يحتوي على بنود",
+      "nothingToRedeem": "لا يوجد ما يمكن استبداله لهذه السلة"
+    }
+  },
+  "returns": {
+    "restock": {
+      "saleable": "صالح للبيع — يعود إلى المخزون",
+      "damaged": "تالف — لا يُعاد إلى المخزون",
+      "required": "اختر صالح للبيع أو تالف لكل صنف مرتجع"
+    },
+    "policy": {
+      "finalSale": "بيع نهائي",
+      "windowExpired": "انتهت مدة الإرجاع",
+      "overrideTitle": "تجاوز سياسة الإرجاع",
+      "overrideReason": "سبب التجاوز",
+      "overrideReasonPlaceholder": "مثال: عيب عند الاستلام",
+      "overrideConfirm": "تجاوز وإرجاع",
+      "overrideCancel": "إلغاء",
+      "overrideDenied": "يجب أن يوافق مدير لديه صلاحية تجاوز الإرجاع، مع ذكر السبب.",
+      "finalSaleToggle": "بيع نهائي (غير قابل للإرجاع)"
+    },
+    "find": {
+      "title": "البحث عن عملية بيع",
+      "placeholder": "باركود الإيصال أو رقم الطلب أو الهاتف أو التاريخ (YYYY-MM-DD)",
+      "search": "بحث",
+      "empty": "لا توجد عمليات بيع"
+    },
+    "swap": {
+      "button": "استبدال المقاس أو اللون"
+    },
+    "exchange": {
+      "printReceipt": "طباعة إيصال الاستبدال",
+      "noPrinter": "لا توجد طابعة متصلة. وصّل طابعة من الإعدادات لطباعة الإيصال.",
+      "printFailed": "تعذّرت طباعة إيصال الاستبدال."
+    }
+  },
+  "pricing": {
+    "receipt": {
+      "was": "السعر الأصلي {{amount}}",
+      "promotion": "{{name}}: {{amount}}",
+      "discount": "الخصم: {{amount}}",
+      "discountReason": "الخصم ({{reason}}): {{amount}}"
+    },
+    "discount": {
+      "percent": "نسبة مئوية",
+      "amount": "مبلغ ({{symbol}})",
+      "valuePlaceholderPercent": "نسبة الخصم % (مثال: 10)",
+      "valuePlaceholderAmount": "مبلغ الخصم",
+      "valueLabel": "قيمة الخصم",
+      "reasonPlaceholder": "السبب (مطلوب، مثال: تغليف تالف)",
+      "reasonLabel": "سبب الخصم",
+      "apply": "تطبيق",
+      "clear": "إزالة الخصم",
+      "cartTitle": "خصم على البيع",
+      "errors": {
+        "value": "أدخل خصمًا أكبر من صفر (النسبة حتى 100)",
+        "reason": "أدخل سببًا للخصم",
+        "approvalRefused": "يجب أن يوافق المدير على الخصومات التي تتجاوز الحد",
+        "generic": "تعذّر تطبيق الخصم"
+      }
+    },
+    "lineDiscount": {
+      "title": "خصم على الصنف",
+      "open": "خصم على {{name}}",
+      "was": "السعر الأصلي {{amount}}",
+      "wasLabel": "السعر الأصلي {{amount}}",
+      "saved": "وفّرت {{amount}}"
+    },
+    "coupon": {
+      "label": "رمز الكوبون",
+      "placeholder": "أدخل رمز الكوبون",
+      "apply": "تطبيق",
+      "applied": "تم تطبيق الكوبون {{code}}",
+      "errors": {
+        "empty": "أدخل رمز الكوبون",
+        "invalid": "لا يمكن استخدام هذا الكوبون في هذه البيعة",
+        "permission": "ليست لديك صلاحية تطبيق الكوبونات",
+        "afterPayment": "لا يمكن إضافة كوبون بعد تحصيل دفعة",
+        "locked": "لم يعد بالإمكان تعديل هذه البيعة. ابدأ عملية دفع جديدة"
+      }
+    },
+    "promotions": {
+      "button": "العروض",
+      "title": "العروض",
+      "new": "عرض جديد",
+      "empty": "لا توجد عروض بعد",
+      "edit": "تعديل",
+      "save": "حفظ العرض",
+      "on": "مفعّل",
+      "off": "متوقف",
+      "name": "اسم العرض",
+      "kindLabel": "النوع",
+      "scopeLabel": "ينطبق على",
+      "kind": {
+        "season_sale": "تخفيضات الموسم",
+        "second_piece": "القطعة الثانية %",
+        "buy_x_get_y": "اشترِ X واحصل على Y",
+        "bundle": "باقة"
+      },
+      "scope": {
+        "category": "الفئة",
+        "brand": "العلامة",
+        "season": "الموسم"
+      },
+      "bundleItem": "الصنف {{n}}",
+      "bundlePrice": "سعر الباقة (مثال: 39.90)",
+      "percentOff": "نسبة الخصم (مثال: 30)",
+      "buyQty": "اشترِ (X)",
+      "getQty": "احصل مجانًا (Y)",
+      "startsOn": "يبدأ (YYYY-MM-DD)",
+      "endsOn": "ينتهي (YYYY-MM-DD)",
+      "priority": "الأولوية (الأقل يُطبَّق أولًا)",
+      "flag": {
+        "stackable": "يُجمع مع عروض أخرى",
+        "allowManualDiscount": "يسمح بالخصومات اليدوية",
+        "active": "مفعّل"
+      },
+      "errors": {
+        "name": "أدخل اسم العرض",
+        "priority": "يجب أن تكون الأولوية رقمًا صحيحًا",
+        "dates": "يجب أن يكون تاريخ الانتهاء في يوم البداية أو بعده",
+        "date": "استخدم صيغة التاريخ YYYY-MM-DD",
+        "percent": "يجب أن تكون نسبة الخصم أكبر من 0 وحتى 100",
+        "scope": "اختر فئة أو علامة أو موسمًا",
+        "buyGet": "يجب أن يكون الشراء والمجاني أعدادًا صحيحة لا تقل عن 1",
+        "bundleSlots": "يحتاج كل صنف في الباقة إلى فئة أو علامة أو موسم",
+        "bundlePrice": "أدخل سعر باقة أكبر من صفر",
+        "kind": "اختر نوع العرض",
+        "generic": "تعذّر حفظ العرض"
+      }
+    }
+  },
+  "receipt": {
+    "title": "إيصال الطلب",
+    "print": "طباعة الإيصال",
+    "close": "إغلاق",
+    "gift": {
+      "on": "إيصال هدية: مفعّل (الأسعار مخفية)",
+      "off": "إيصال هدية: غير مفعّل"
     }
   },
   "menu": {

@@ -37,7 +37,7 @@ jest.mock('../../basket/contexts/BasketStateProvider', () => ({
 }));
 
 jest.mock('../../basket/contexts/BasketActionsProvider', () => ({
-  useBasketActions: () => ({ clearBasket: jest.fn().mockResolvedValue(undefined) }),
+  useBasketActions: () => ({ clearBasket: jest.fn().mockResolvedValue(undefined), applyCoupon: mockApplyBasketCoupon }),
 }));
 
 jest.mock('../contexts/CheckoutProvider', () => ({
@@ -61,6 +61,7 @@ jest.mock('../../hardware/services/display/CustomerDisplayServiceFactory', () =>
 }));
 
 const mockStartCheckout = jest.fn();
+const mockApplyBasketCoupon = jest.fn();
 const mockCancelDraftOrder = jest.fn();
 
 describe('useCheckout', () => {
@@ -137,5 +138,91 @@ describe('useCheckout', () => {
       await latest!.handleCancelCheckout();
     });
     expect(mockCancelDraftOrder).toHaveBeenCalledTimes(1);
+  });
+
+  describe('applyCoupon at checkout', () => {
+    function renderHarness() {
+      let latest: ReturnType<typeof useCheckout> | null = null;
+      function Harness() {
+        latest = useCheckout({ platform: undefined });
+        return null;
+      }
+      act(() => {
+        createRoot().render(React.createElement(Harness));
+      });
+      return () => latest!;
+    }
+
+    beforeEach(() => {
+      mockApplyBasketCoupon.mockReset().mockResolvedValue(undefined);
+    });
+
+    it('applies the coupon and replaces the open draft so the total is re-priced', async () => {
+      (useCheckoutContext as jest.Mock).mockReturnValue({
+        currentOrder: { id: 'ord-draft', status: 'draft', total: 3.6, subtotal: 3, tax: 0.6, payments: [] },
+        startCheckout: mockStartCheckout,
+        markPaymentProcessing: jest.fn(),
+        revertToDraft: jest.fn(),
+        completePayment: jest.fn(),
+        cancelOrder: jest.fn(),
+        cancelDraftOrder: mockCancelDraftOrder,
+      });
+      const get = renderHarness();
+
+      await act(async () => {
+        await get().applyCoupon('SUMMER10');
+      });
+
+      expect(mockApplyBasketCoupon).toHaveBeenCalledWith('SUMMER10');
+      expect(mockCancelDraftOrder).toHaveBeenCalledTimes(1);
+      expect(mockStartCheckout).toHaveBeenCalledTimes(1);
+    });
+
+    it('refuses a coupon once a tender line has been taken, without touching the basket', async () => {
+      (useCheckoutContext as jest.Mock).mockReturnValue({
+        currentOrder: {
+          id: 'ord-draft',
+          status: 'draft',
+          total: 3.6,
+          subtotal: 3,
+          tax: 0.6,
+          payments: [{ id: 'p1', method: 'cash', amount: 1 }],
+        },
+        startCheckout: mockStartCheckout,
+        markPaymentProcessing: jest.fn(),
+        revertToDraft: jest.fn(),
+        completePayment: jest.fn(),
+        cancelOrder: jest.fn(),
+        cancelDraftOrder: mockCancelDraftOrder,
+      });
+      const get = renderHarness();
+      await act(async () => {
+        await get().handleStartCheckout('cash');
+      });
+
+      await act(async () => {
+        await expect(get().applyCoupon('SUMMER10')).rejects.toThrow('pricing.coupon.errors.afterPayment');
+      });
+      expect(mockApplyBasketCoupon).not.toHaveBeenCalled();
+      expect(mockCancelDraftOrder).not.toHaveBeenCalled();
+    });
+
+    it('refuses a coupon on an order that is already being charged', async () => {
+      (useCheckoutContext as jest.Mock).mockReturnValue({
+        currentOrder: { id: 'ord-live', status: 'processing', total: 3.6, subtotal: 3, tax: 0.6, payments: [] },
+        startCheckout: mockStartCheckout,
+        markPaymentProcessing: jest.fn(),
+        revertToDraft: jest.fn(),
+        completePayment: jest.fn(),
+        cancelOrder: jest.fn(),
+        cancelDraftOrder: mockCancelDraftOrder,
+      });
+      const get = renderHarness();
+
+      await act(async () => {
+        await expect(get().applyCoupon('SUMMER10')).rejects.toThrow('pricing.coupon.errors.locked');
+      });
+      expect(mockApplyBasketCoupon).not.toHaveBeenCalled();
+    });
   });
 });

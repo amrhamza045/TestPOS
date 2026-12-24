@@ -24,6 +24,7 @@ export const ACTION_REGISTRY: readonly ActionDefinition[] = [
   { key: 'discount:apply', description: 'Apply a discount code to the basket', defaultMinRole: 'cashier' },
   { key: 'discount:manual', description: 'Apply a manual/custom discount amount', defaultMinRole: 'manager' },
   { key: 'refund:process', description: 'Process a refund or return', defaultMinRole: 'manager' },
+  { key: 'return:override', description: 'Override the return policy (final sale or return window)', defaultMinRole: 'manager' },
   { key: 'order:void', description: 'Void an unpaid order', defaultMinRole: 'manager' },
   { key: 'order:reopen', description: 'Reopen a completed order for exchange', defaultMinRole: 'manager' },
   { key: 'order:high_value', description: 'Complete a high-value transaction', defaultMinRole: 'manager' },

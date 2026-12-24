@@ -17,7 +17,7 @@
  *  - On cash tender back button: setStep('method'), no API call
  */
 
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useRef } from 'react';
 import { ECommercePlatform } from '../../../shared/utils/platforms';
 import { usePayment } from '../../payments/hooks/usePayment';
 import { cashDrawerServiceFactory } from '../../hardware/services/drawer/CashDrawerServiceFactory';
@@ -29,7 +29,14 @@ import { PaymentLine } from '../../orders-sync/services/order/order';
 import { generateUUID } from '../../../shared/utils/uuid';
 import { loyaltyService } from '../../customers/services/loyalty/LoyaltyService';
 import { storeCreditService } from '../../customers/services/customer/StoreCreditService';
-import { toCents } from '../../../shared/utils/money';
+import { toCents, toDollars } from '../../../shared/utils/money';
+import { giftCardService } from '../../payments/services/GiftCardService';
+import { reverseRedemptionLines } from '../services/redemptionReversal';
+import { CardVoider, isCardChargeLine, voidCardCharges } from '../services/cardChargeVoid';
+import { normalizeGiftCardCode } from '../../payments/domain/tenders';
+import { TenderLineInput, isGiftCardSaleLine, giftCardErrorKey } from '../domain/tenderLine';
+import { useTranslate } from '../../../shared/hooks/useTranslate';
+import { Alert } from 'react-native';
 import { useLogger } from '../../../shared/hooks/useLogger';
 import { useCurrency } from '../../platform-clients/hooks/useCurrency';
 import { useManagerApproval } from '../../authentication/hooks/useManagerApproval';
@@ -45,11 +52,16 @@ interface UseCheckoutOptions {
   onSuccess?: (orderId: string) => void;
 }
 
+/** Loads the active payment service lazily, so the checkout module does not import it eagerly. */
+async function loadPaymentVoider(): Promise<CardVoider> {
+  return (await import('../../payments/services/PaymentService')).default;
+}
+
 export function useCheckout({ platform, onSuccess }: UseCheckoutOptions = {}) {
   const logger = useLogger('useCheckout');
   const currency = useCurrency();
   const { basketItems, total: basketTotal, subtotal: basketSubtotal, tax: basketTax, itemCount, basket } = useBasketState();
-  const { clearBasket } = useBasketActions();
+  const { clearBasket, applyCoupon: applyBasketCoupon } = useBasketActions();
   const {
     currentOrder,
     startCheckout,
@@ -68,9 +80,12 @@ export function useCheckout({ platform, onSuccess }: UseCheckoutOptions = {}) {
   const tax = currentOrder?.tax ?? basketTax;
 
   const { processPayment, isTerminalConnected, getPaymentMode, getCurrentProvider } = usePayment();
+  const { t } = useTranslate();
   const { requestApproval } = useManagerApproval();
 
   const [isProcessing, setIsProcessing] = useState(false);
+  // Order whose failed card void the cashier has confirmed to leave for manual reversal
+  const cardVoidConfirmRef = useRef<string | null>(null);
   const [checkoutVisible, setCheckoutVisible] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** The tender button that opened checkout — 'cash' jumps straight to tendering, 'card' pays immediately */
@@ -115,11 +130,66 @@ export function useCheckout({ platform, onSuccess }: UseCheckoutOptions = {}) {
     [basketItems.length, startCheckout, platform, currentOrder]
   );
 
+  // ── Coupon at checkout ───────────────────────────────────────────────
+  // A coupon changes the total, so an open platform draft (which holds the
+  // amounts it was created with) is replaced by a fresh one. Refused once any
+  // tender has been taken, so money already collected is never re-priced.
+  const applyCoupon = useCallback(
+    async (code: string) => {
+      if (paymentLines.length > 0) {
+        throw new Error('pricing.coupon.errors.afterPayment');
+      }
+      if (currentOrder && currentOrder.status !== 'draft') {
+        throw new Error('pricing.coupon.errors.locked');
+      }
+      await applyBasketCoupon(code);
+      if (currentOrder?.status === 'draft') {
+        await cancelDraftOrder();
+        await startCheckout(platform);
+      }
+    },
+    [paymentLines.length, currentOrder, applyBasketCoupon, cancelDraftOrder, startCheckout, platform]
+  );
+
   // ── Cancel draft — return to basket for editing ──────────────────────
-  // Called when cashier closes CheckoutModal before paying
+  // Called when cashier closes CheckoutModal before paying.
+  // Card charges are voided first. If a void fails, the checkout stays open and the cashier
+  // must cancel again to confirm that the charge is to be left for manual reversal.
   const handleCancelCheckout = useCallback(async () => {
+    if (!currentOrder) {
+      setCheckoutVisible(false);
+      return;
+    }
+
+    const cardLines = paymentLines.filter(isCardChargeLine);
+    if (cardLines.length > 0) {
+      const failedVoids = await voidCardCharges(cardLines, await loadPaymentVoider());
+      const voided = cardLines.filter(l => !failedVoids.includes(l.transactionId as string));
+      if (voided.length > 0) {
+        setPaymentLines(prev => prev.filter(p => !voided.some(v => v.id === p.id)));
+      }
+      if (failedVoids.length > 0) {
+        if (cardVoidConfirmRef.current !== currentOrder.id) {
+          cardVoidConfirmRef.current = currentOrder.id;
+          logger.warn(`Cancel blocked: ${failedVoids.length} card void(s) failed`);
+          setError(t('payment.cardVoid.confirmCancel', { ids: failedVoids.join(', ') }));
+          return;
+        }
+        logger.warn(`Cashier confirmed cancel with ${failedVoids.length} card charge(s) left for manual reversal`);
+      }
+      cardVoidConfirmRef.current = null;
+    }
+
     setCheckoutVisible(false);
-    if (!currentOrder) return;
+
+    // Points, store credit and gift card money taken for this sale go back to the customer.
+    // A failed reversal is kept for the cashier to see, not silently dropped.
+    const failures = await reverseRedemptionLines(paymentLines.filter(l => !isCardChargeLine(l)));
+    if (failures.length > 0) {
+      logger.warn(`Checkout cancelled with ${failures.length} balance reversal(s) failing`);
+      setError(t('payment.redemption.reversalFailed'));
+    }
+    setPaymentLines([]);
 
     try {
       if (currentOrder.status === 'draft') {
@@ -133,11 +203,36 @@ export function useCheckout({ platform, onSuccess }: UseCheckoutOptions = {}) {
     } catch (err) {
       setError((err as Error).message);
     }
-  }, [currentOrder, cancelDraftOrder, cancelOrder]);
+  }, [currentOrder, cancelDraftOrder, cancelOrder, paymentLines, logger, t]);
+
+  // ── Gift cards sold in this sale ─────────────────────────────────────
+  // A gift-card line on the basket becomes real cards only once the sale is paid,
+  // so an abandoned sale never creates a card. The codes are shown to the cashier once.
+  const issueGiftCards = useCallback(
+    async (items: typeof basketItems) => {
+      const codes: string[] = [];
+      try {
+        for (const item of items) {
+          if (!isGiftCardSaleLine(item)) continue;
+          for (let i = 0; i < item.quantity; i++) {
+            codes.push(await giftCardService.issue(toCents(item.price), basket?.customerEmail ?? null));
+          }
+        }
+      } catch (err) {
+        logger.error({ message: 'Gift card issue failed after payment' }, err instanceof Error ? err : new Error(String(err)));
+        Alert.alert(t('payment.giftCard.errors.issueFailed'), t(giftCardErrorKey((err as { code?: string }).code)));
+        return;
+      }
+      if (codes.length > 0) {
+        Alert.alert(t('payment.giftCard.issuedTitle'), t('payment.giftCard.issuedBody', { codes: codes.join('\n') }));
+      }
+    },
+    [basket?.customerEmail, logger, t]
+  );
 
   // ── Split tender helpers ─────────────────────────────────────────────
   const addPaymentLine = useCallback(
-    async (line: Omit<PaymentLine, 'id' | 'processedAt'>) => {
+    async (line: TenderLineInput) => {
       if (!currentOrder) return;
 
       // For card/terminal in split mode, process payment first
@@ -196,7 +291,10 @@ export function useCheckout({ platform, onSuccess }: UseCheckoutOptions = {}) {
         }
         setIsProcessing(true);
         try {
-          const result = await loyaltyService.redeemPoints(basket.customerEmail, currentOrder.id, Math.floor(line.amount * 100)); // Convert dollars to points
+          // Dollars → points at the store's redeem rate, rounded down so the points never overspend.
+          const points = await loyaltyService.pointsForCents(toCents(line.amount));
+          if (points <= 0) throw new Error('Insufficient loyalty points balance');
+          const result = await loyaltyService.redeemPoints(basket.customerEmail, currentOrder.id, points);
           const full: PaymentLine = {
             method: 'loyalty',
             amount: result.discountDollars,
@@ -204,7 +302,10 @@ export function useCheckout({ platform, onSuccess }: UseCheckoutOptions = {}) {
             processedAt: Date.now(),
             note: `Loyalty redemption: ${result.transactionId}`,
           };
-          setPaymentLines(prev => [...prev, full]);
+          const next = [...paymentLines, full];
+          setPaymentLines(next);
+          // The balance is already debited: persist the line now so a crash cannot lose it.
+          await recordPaymentAttempt(currentOrder.id, { paymentLines: next }).catch(() => {});
         } catch (err) {
           setError((err as Error).message);
         } finally {
@@ -226,9 +327,37 @@ export function useCheckout({ platform, onSuccess }: UseCheckoutOptions = {}) {
             processedAt: Date.now(),
             note: `Store credit redemption: ${result.entryId}`,
           };
-          setPaymentLines(prev => [...prev, full]);
+          const next = [...paymentLines, full];
+          setPaymentLines(next);
+          // The balance is already debited: persist the line now so a crash cannot lose it.
+          await recordPaymentAttempt(currentOrder.id, { paymentLines: next }).catch(() => {});
         } catch (err) {
           setError((err as Error).message);
+        } finally {
+          setIsProcessing(false);
+        }
+      } else if (line.method === 'gift_card') {
+        // Redeem a gift card for up to the amount asked. The code is used once and never stored on the order.
+        if (!line.giftCardCode) {
+          setError(t('payment.giftCard.errors.codeRequired'));
+          return;
+        }
+        setIsProcessing(true);
+        try {
+          const result = await giftCardService.redeem(normalizeGiftCardCode(line.giftCardCode), toCents(line.amount), currentOrder.id);
+          const full: PaymentLine = {
+            method: 'gift_card',
+            amount: toDollars(result.appliedCents),
+            id: generateUUID(),
+            processedAt: Date.now(),
+            note: `Gift card redemption: ${result.entryId}`,
+          };
+          const next = [...paymentLines, full];
+          setPaymentLines(next);
+          // The balance is already debited: persist the line now so a crash cannot lose it.
+          await recordPaymentAttempt(currentOrder.id, { paymentLines: next }).catch(() => {});
+        } catch (err) {
+          setError(t(giftCardErrorKey((err as { code?: string }).code)));
         } finally {
           setIsProcessing(false);
         }
@@ -238,7 +367,7 @@ export function useCheckout({ platform, onSuccess }: UseCheckoutOptions = {}) {
         setPaymentLines(prev => [...prev, full]);
       }
     },
-    [currentOrder, processPayment, itemCount, basket?.customerEmail, currency.code, paymentLines, recordPaymentAttempt]
+    [currentOrder, processPayment, itemCount, basket?.customerEmail, currency.code, paymentLines, recordPaymentAttempt, t]
   );
 
   const confirmSplitCashPayment = useCallback(
@@ -262,51 +391,22 @@ export function useCheckout({ platform, onSuccess }: UseCheckoutOptions = {}) {
       const line = paymentLines.find(p => p.id === lineId);
       if (!line) return;
 
-      // Spec 2.1.9: Reverse terminal charges when removing a card payment line
-      if ((line.method === 'card' || line.method === 'card_terminal') && line.transactionId) {
-        // Attempt to void the transaction if the payment service supports it
-        try {
-          const paymentServiceInstance = (await import('../../payments/services/PaymentService')).default;
-          if (paymentServiceInstance.voidTransaction) {
-            const result = await paymentServiceInstance.voidTransaction(line.transactionId);
-            if (!result.success) {
-              logger.warn(`Failed to void transaction ${line.transactionId}: ${result.errorMessage}`);
-              setError(`Card payment removed but void failed. Manual reversal may be required for transaction ${line.transactionId}`);
-            }
-          } else {
-            logger.warn(
-              `Card payment line removed (txn: ${line.transactionId}). voidTransaction not supported - manual reversal may be required.`
-            );
-            setError(`Card payment removed. Manual reversal may be required for transaction ${line.transactionId}`);
-          }
-        } catch (err) {
-          logger.warn('Failed to void transaction:', err);
-          setError(`Card payment removed but void failed. Manual reversal may be required for transaction ${line.transactionId}`);
+      // Spec 2.1.9: a card charge is voided before its line is removed. If the void fails the
+      // charge still exists, so the line stays and the cashier is told to reverse it on the terminal.
+      if (isCardChargeLine(line)) {
+        const failed = await voidCardCharges([line], await loadPaymentVoider());
+        if (failed.length > 0) {
+          logger.warn(`Failed to void transaction ${line.transactionId}`);
+          setError(t('payment.cardVoid.removeFailed', { id: line.transactionId }));
+          return;
         }
       }
 
-      // Reverse loyalty redemption
-      if (line.method === 'loyalty' && line.note) {
-        const txIdMatch = line.note.match(/Loyalty redemption: (.+)/);
-        if (txIdMatch && basket?.customerEmail) {
-          try {
-            await loyaltyService.reverseRedemption(txIdMatch[1]);
-          } catch (err) {
-            logger.warn('Failed to reverse loyalty redemption:', err);
-          }
-        }
-      }
-
-      // Reverse store credit redemption
-      if (line.method === 'store_credit' && line.note) {
-        const entryIdMatch = line.note.match(/Store credit redemption: (.+)/);
-        if (entryIdMatch && basket?.customerEmail) {
-          try {
-            await storeCreditService.reverseRedemption(entryIdMatch[1]);
-          } catch (err) {
-            logger.warn('Failed to reverse store credit redemption:', err);
-          }
-        }
+      // Put back any points, store credit or gift card money this line took
+      const reversalFailures = await reverseRedemptionLines([line]);
+      if (reversalFailures.length > 0) {
+        logger.warn('Failed to reverse a removed payment line');
+        setError(t('payment.redemption.reversalFailed'));
       }
 
       const next = paymentLines.filter(p => p.id !== lineId);
@@ -315,7 +415,7 @@ export function useCheckout({ platform, onSuccess }: UseCheckoutOptions = {}) {
         recordPaymentAttempt(currentOrder.id, { paymentLines: next }).catch(() => {});
       }
     },
-    [paymentLines, basket?.customerEmail, logger, currentOrder, recordPaymentAttempt]
+    [paymentLines, logger, currentOrder, recordPaymentAttempt, t]
   );
 
   const remainingDue = useMemo(() => {
@@ -332,6 +432,7 @@ export function useCheckout({ platform, onSuccess }: UseCheckoutOptions = {}) {
       const primaryLine = paymentLines.find(p => p.amount > 0);
       const result = await completePayment(currentOrder.id, primaryLine?.method ?? 'other', primaryLine?.transactionId, paymentLines);
       if (result.success) {
+        await issueGiftCards(basketItems);
         if (result.openDrawer) {
           cashDrawerServiceFactory
             .getService()
@@ -353,7 +454,7 @@ export function useCheckout({ platform, onSuccess }: UseCheckoutOptions = {}) {
             if (order) {
               printerFactory
                 .printReceipt({
-                  orderId: order.id.slice(-8),
+                  orderId: order.id,
                   fiscalNumber: result.fiscalNumber,
                   fiscalQr: result.fiscalQr,
                   items: order.items.map(i => ({ name: i.name, quantity: i.quantity, price: i.price })),
@@ -403,6 +504,8 @@ export function useCheckout({ platform, onSuccess }: UseCheckoutOptions = {}) {
     }
   }, [
     currentOrder,
+    basketItems,
+    issueGiftCards,
     remainingDue,
     paymentLines,
     markPaymentProcessing,
@@ -491,6 +594,7 @@ export function useCheckout({ platform, onSuccess }: UseCheckoutOptions = {}) {
         const result = await completePayment(currentOrder.id, paymentMethod, transactionId);
 
         if (result.success) {
+          await issueGiftCards(basketItems);
           if (result.openDrawer) {
             cashDrawerServiceFactory
               .getService()
@@ -513,7 +617,7 @@ export function useCheckout({ platform, onSuccess }: UseCheckoutOptions = {}) {
               if (order) {
                 printerFactory
                   .printReceipt({
-                    orderId: order.id.slice(-8),
+                    orderId: order.id,
                     fiscalNumber: result.fiscalNumber,
                     fiscalQr: result.fiscalQr,
                     items: order.items.map(i => ({ name: i.name, quantity: i.quantity, price: i.price })),
@@ -570,6 +674,8 @@ export function useCheckout({ platform, onSuccess }: UseCheckoutOptions = {}) {
     },
     [
       currentOrder,
+      basketItems,
+      issueGiftCards,
       markPaymentProcessing,
       processPayment,
       completePayment,
@@ -610,6 +716,10 @@ export function useCheckout({ platform, onSuccess }: UseCheckoutOptions = {}) {
     // Actions
     handleStartCheckout,
     handleCancelCheckout,
+    /** Apply a coupon at checkout; throws the refusal so the form can show it. */
+    applyCoupon,
+    /** The coupon code currently applied to the basket, if any. */
+    couponCode: basket?.discountCode,
     handlePayment,
     clearError: () => setError(null),
     // Split tender

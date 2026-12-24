@@ -1,7 +1,7 @@
 import type { ImageSourcePropType } from 'react-native';
 import { ECommercePlatform } from '../../../../shared/utils/platforms';
 import { getAvailableQuantity, isProductSellable } from '../../utils/sellability';
-import { getDefaultVariant, UnifiedProduct, UnifiedProductOption, UnifiedProductVariant } from './types';
+import { getDefaultVariant, UnifiedProduct, UnifiedProductImage, UnifiedProductOption, UnifiedProductVariant } from './types';
 
 /**
  * Display-ready product used by the sale grid, scan and search paths.
@@ -44,12 +44,18 @@ export interface DisplayProduct {
   variants?: UnifiedProductVariant[];
   /** Product options (e.g. Size, Color) — present when product has variants */
   options?: UnifiedProductOption[];
+  /** Product images — kept for multi-variant products so colour swatches can show. */
+  images?: UnifiedProductImage[];
   /** Offline: tax profile ID */
   taxProfileId?: string;
   /** Online: platform tax code/class */
   taxCode?: string;
   /** Whether the default variant is taxable */
   taxable?: boolean;
+  /** Promotion and search attributes */
+  brand?: string;
+  category?: string;
+  season?: string;
 }
 
 export const toDisplayProduct = (product: UnifiedProduct): DisplayProduct => {
@@ -74,8 +80,12 @@ export const toDisplayProduct = (product: UnifiedProduct): DisplayProduct => {
     platform: product.platform,
     variants: product.variants.length > 1 ? product.variants : undefined,
     options: product.options.length > 0 ? product.options : undefined,
+    images: product.variants.length > 1 ? product.images : undefined,
     taxProfileId: product.taxProfileId,
     taxCode: product.taxCode ?? defaultVariant?.taxCode,
     taxable: defaultVariant?.taxable,
+    brand: product.vendor || undefined,
+    category: product.productType || undefined,
+    season: product.season,
   };
 };

@@ -1,4 +1,7 @@
 import React, { useState, useCallback } from 'react';
+import { receiptDetailLines } from '../../apparel/domain/receiptLines';
+import { receiptDiscountLines } from '../../pricing/domain/receiptPricing';
+import { useTranslate } from '../../../shared/hooks/useTranslate';
 import { View, Text, Alert, RefreshControl, Platform } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
@@ -12,6 +15,8 @@ import { formatMoney } from '../../../shared/utils/money';
 import ShiftModal from '../components/ShiftModal';
 import ReportModal from '../components/ReportModal';
 import ReceiptModal from '../components/ReceiptModal';
+import { AlterationModal } from '../../apparel/components/AlterationModal';
+import { PromotionEditorModal } from '../../pricing/components/PromotionEditorModal';
 import { OrderHistoryHeader } from '../components/OrderHistoryHeader';
 import { SyncQueueBanner } from '../components/SyncQueueBanner';
 import { OrderHistoryListItem } from '../components/OrderHistoryListItem';
@@ -39,6 +44,7 @@ const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = () => {
   const { currentShift, openShift, closeShift, generateReport, getReportLines } = useDailyReport();
   const logger = useLogger('OrderHistoryScreen');
   const currency = useCurrency();
+  const { t } = useTranslate();
 
   const {
     orders,
@@ -69,6 +75,8 @@ const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = () => {
   // Receipt preview state
   const [selectedOrder, setSelectedOrder] = useState<LocalOrder | null>(null);
   const [showReceiptModal, setShowReceiptModal] = useState(false);
+  const [showAlterationModal, setShowAlterationModal] = useState(false);
+  const [showPromotionModal, setShowPromotionModal] = useState(false);
   const { requestApproval } = useManagerApproval();
 
   const handlePrintReceipt = useCallback((order: LocalOrder) => {
@@ -85,58 +93,68 @@ const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = () => {
     [navigation, requestApproval]
   );
 
-  const handlePrintReceiptConfirm = useCallback(async () => {
-    if (!selectedOrder) return;
-    const printerService = PrinterServiceFactory.getInstance();
-    if (!printerService.isConnectedToPrinter()) {
-      if (Platform.OS === 'web' && typeof window !== 'undefined') {
-        window.print();
+  const handlePrintReceiptConfirm = useCallback(
+    async (gift: boolean = false) => {
+      if (!selectedOrder) return;
+      const printerService = PrinterServiceFactory.getInstance();
+      if (!printerService.isConnectedToPrinter()) {
+        if (Platform.OS === 'web' && typeof window !== 'undefined') {
+          window.print();
+          return;
+        }
+        Alert.alert('No Printer', 'No printer connected. Please connect a printer in Settings → Printer.');
         return;
       }
-      Alert.alert('No Printer', 'No printer connected. Please connect a printer in Settings → Printer.');
-      return;
-    }
-    try {
-      // Derive the fiscal receipt QR from the immutable record on every
-      // reprint — it is not stored on the order (F11).
-      let fiscalQr: string | undefined;
-      if (selectedOrder.fiscalNumber && posConfig.values.fiscalEnabled) {
-        const record = await getFiscalService()
-          .getRecord(selectedOrder.id)
-          .catch(() => null);
-        if (record) {
-          const adapter = getFiscalAuthorityAdapter(posConfig.values.fiscalJurisdiction ?? 'generic');
-          fiscalQr = adapter.receiptOutcome?.(record)?.receiptQrUrl;
+      try {
+        // Derive the fiscal receipt QR from the immutable record on every
+        // reprint — it is not stored on the order (F11).
+        let fiscalQr: string | undefined;
+        if (selectedOrder.fiscalNumber && posConfig.values.fiscalEnabled) {
+          const record = await getFiscalService()
+            .getRecord(selectedOrder.id)
+            .catch(() => null);
+          if (record) {
+            const adapter = getFiscalAuthorityAdapter(posConfig.values.fiscalJurisdiction ?? 'generic');
+            fiscalQr = adapter.receiptOutcome?.(record)?.receiptQrUrl;
+          }
         }
+        const receiptData = {
+          // Full id: the receipt barcode encodes it so returns can scan it back in
+          orderId: selectedOrder.id,
+          fiscalNumber: selectedOrder.fiscalNumber,
+          fiscalQr,
+          gift,
+          items: selectedOrder.items.map(item => ({
+            name: item.name,
+            quantity: item.quantity,
+            price: item.price,
+            details: [...receiptDetailLines(item), ...receiptDiscountLines(item, currency.symbol, t)],
+          })),
+          subtotal: selectedOrder.subtotal,
+          tax: selectedOrder.tax,
+          total: selectedOrder.total,
+          paymentMethod: selectedOrder.paymentMethod ?? 'Unknown',
+          paymentLines: selectedOrder.payments?.map(p => ({
+            method: p.method,
+            amount: p.amount,
+            cardBrand: p.cardBrand,
+            last4: p.last4,
+            transactionId: p.transactionId,
+          })),
+          date: selectedOrder.createdAt,
+          cashierName: selectedOrder.cashierName ?? 'Unknown',
+          customerName: selectedOrder.customerName,
+          currencySymbol: currency.symbol,
+        };
+        const success = await printerService.printReceipt(receiptData);
+        if (!success) Alert.alert('Print Failed', 'Could not print the receipt.');
+      } catch (err) {
+        logger.error({ message: 'Failed to print receipt' }, err instanceof Error ? err : new Error(String(err)));
+        Alert.alert('Print Error', err instanceof Error ? err.message : 'Failed to print receipt.');
       }
-      const receiptData = {
-        orderId: selectedOrder.id.slice(-8),
-        fiscalNumber: selectedOrder.fiscalNumber,
-        fiscalQr,
-        items: selectedOrder.items.map(item => ({ name: item.name, quantity: item.quantity, price: item.price })),
-        subtotal: selectedOrder.subtotal,
-        tax: selectedOrder.tax,
-        total: selectedOrder.total,
-        paymentMethod: selectedOrder.paymentMethod ?? 'Unknown',
-        paymentLines: selectedOrder.payments?.map(p => ({
-          method: p.method,
-          amount: p.amount,
-          cardBrand: p.cardBrand,
-          last4: p.last4,
-          transactionId: p.transactionId,
-        })),
-        date: selectedOrder.createdAt,
-        cashierName: selectedOrder.cashierName ?? 'Unknown',
-        customerName: selectedOrder.customerName,
-        currencySymbol: currency.symbol,
-      };
-      const success = await printerService.printReceipt(receiptData);
-      if (!success) Alert.alert('Print Failed', 'Could not print the receipt.');
-    } catch (err) {
-      logger.error({ message: 'Failed to print receipt' }, err instanceof Error ? err : new Error(String(err)));
-      Alert.alert('Print Error', err instanceof Error ? err.message : 'Failed to print receipt.');
-    }
-  }, [selectedOrder, currency.symbol, logger]);
+    },
+    [selectedOrder, currency.symbol, logger, t]
+  );
 
   // ============ Shift Actions ============
 
@@ -267,7 +285,17 @@ const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = () => {
         onOpenShift={handleOpenShift}
         onCloseShift={handleCloseShift}
         onViewReport={handleGenerateReport}
+        onAlterations={() => setShowAlterationModal(true)}
+        onPromotions={async () => {
+          // Editing promotions changes prices for every sale, so a manager signs off first.
+          const approved = await requestApproval('discount:manual');
+          if (approved) setShowPromotionModal(true);
+        }}
       />
+
+      <PromotionEditorModal visible={showPromotionModal} onClose={() => setShowPromotionModal(false)} />
+
+      <AlterationModal visible={showAlterationModal} onClose={() => setShowAlterationModal(false)} orders={orders} />
 
       <SyncQueueBanner pending={syncQueueStatus.pending} failed={syncQueueStatus.failed} />
 
@@ -296,7 +324,7 @@ const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = () => {
       <ReceiptModal
         visible={showReceiptModal}
         order={selectedOrder}
-        onPrint={handlePrintReceiptConfirm}
+        onPrint={gift => void handlePrintReceiptConfirm(gift)}
         onClose={() => setShowReceiptModal(false)}
       />
     </View>

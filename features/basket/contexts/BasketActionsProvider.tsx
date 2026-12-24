@@ -1,5 +1,8 @@
 import React, { ReactNode, createContext, useContext, useMemo, useCallback } from 'react';
 import { ImageSourcePropType } from 'react-native';
+import type { BasketItem } from '../services/basket';
+import type { SwapTarget } from '../../apparel/domain/lineSwap';
+import type { ManualDiscount } from '../../pricing/domain/pricing';
 import { ECommercePlatform } from '../../../shared/utils/platforms';
 import { useBasketState } from './BasketStateProvider';
 import { useAuthContext } from '../../authentication/contexts/AuthProvider';
@@ -29,6 +32,11 @@ export interface BasketProduct {
   taxCode?: string;
   platformId?: string;
   platform?: ECommercePlatform;
+  brand?: string;
+  category?: string;
+  season?: string;
+  /** Extra line markers, e.g. { giftCard: 'issue' } for a gift card sale. */
+  properties?: Record<string, string>;
 }
 
 export interface BasketActionsContextType {
@@ -39,6 +47,15 @@ export interface BasketActionsContextType {
   incrementQuantity: (itemId: string) => Promise<void>;
   decrementQuantity: (itemId: string) => Promise<void>;
   clearBasket: () => Promise<void>;
+  /** Resume a held sale into an empty basket. Sets the basket error and rethrows when refused. */
+  restoreBasketItems: (lines: Omit<BasketItem, 'id'>[]) => Promise<void>;
+  /** Change a line's size/colour in place (merges into an existing line for the same variant). */
+  swapLineVariant: (itemId: string, target: SwapTarget) => Promise<void>;
+  /** Manual discount on one line. Above the cashier limit, pass the approving manager's id. Throws on refusal. */
+  applyLineDiscount: (itemId: string, discount: ManualDiscount, approverId?: string) => Promise<void>;
+  clearLineDiscount: (itemId: string) => Promise<void>;
+  /** Manual discount on the whole sale. Throws on refusal. */
+  applyCartDiscount: (discount: ManualDiscount, approverId?: string) => Promise<void>;
 
   // Customer and discount
   setCustomer: (email?: string, name?: string) => Promise<void>;
@@ -47,6 +64,10 @@ export interface BasketActionsContextType {
   /** Merge properties onto one basket line (line note, sale-mode marker, …) */
   setLineProperties: (itemId: string, properties: Record<string, string>) => Promise<void>;
   applyDiscount: (code: string) => Promise<void>;
+  /** Like applyDiscount, but throws the refusal (invalid, expired, not allowed) so a form can show it. */
+  applyCoupon: (code: string) => Promise<void>;
+  /** Returns false (and sets the basket error) when the redemption could not be applied. */
+  applyRedemptionDiscount: (source: 'loyalty' | 'store_credit', amountDollars: number) => Promise<boolean>;
   removeDiscount: () => Promise<void>;
 
   // Refresh
@@ -127,6 +148,10 @@ export const BasketActionsProvider = ({ children }: Readonly<{ children: ReactNo
           taxRate: resolvedTaxRate,
           taxable: product.taxable ?? true,
           inventoryPolicy: 'deny',
+          brand: product.brand,
+          category: product.category,
+          season: product.season,
+          properties: product.properties,
         });
         if (state._mountedRef.current) {
           state._setBasket(newBasket);
@@ -197,6 +222,67 @@ export const BasketActionsProvider = ({ children }: Readonly<{ children: ReactNo
       }
     },
     [state.basketItems, updateQuantity]
+  );
+
+  const restoreBasketItems = useCallback(
+    async (lines: Omit<BasketItem, 'id'>[]) => {
+      if (!state._containerRef.current) return;
+      try {
+        await state._containerRef.current.basketService.restoreItems(lines);
+        await refreshBasket();
+      } catch (err) {
+        if (state._mountedRef.current) {
+          state._setError((err as Error).message);
+        }
+        throw err;
+      }
+    },
+    [state, refreshBasket]
+  );
+
+  const swapLineVariant = useCallback(
+    async (itemId: string, target: SwapTarget) => {
+      if (!state._containerRef.current) return;
+      try {
+        await state._containerRef.current.basketService.swapItemVariant(itemId, target);
+        await refreshBasket();
+      } catch (err) {
+        if (state._mountedRef.current) {
+          state._setError((err as Error).message);
+        }
+        throw err;
+      }
+    },
+    [state, refreshBasket]
+  );
+
+  // Discount refusals are thrown (not only shown) so the discount modal can explain them
+  // and ask for a manager when the discount is above the cashier limit.
+  const applyLineDiscount = useCallback(
+    async (itemId: string, discount: ManualDiscount, approverId?: string) => {
+      if (!state._containerRef.current) return;
+      await state._containerRef.current.basketService.applyLineDiscount(itemId, discount, approverId);
+      await refreshBasket();
+    },
+    [state, refreshBasket]
+  );
+
+  const clearLineDiscount = useCallback(
+    async (itemId: string) => {
+      if (!state._containerRef.current) return;
+      await state._containerRef.current.basketService.clearLineDiscount(itemId);
+      await refreshBasket();
+    },
+    [state, refreshBasket]
+  );
+
+  const applyCartDiscount = useCallback(
+    async (discount: ManualDiscount, approverId?: string) => {
+      if (!state._containerRef.current) return;
+      await state._containerRef.current.basketService.applyCartDiscount(discount, approverId);
+      await refreshBasket();
+    },
+    [state, refreshBasket]
   );
 
   const clearBasket = useCallback(async () => {
@@ -287,6 +373,30 @@ export const BasketActionsProvider = ({ children }: Readonly<{ children: ReactNo
     [state]
   );
 
+  const applyRedemptionDiscount = useCallback(
+    async (source: 'loyalty' | 'store_credit', amountDollars: number): Promise<boolean> => {
+      if (!state._containerRef.current) return false;
+      if (!user?.id || !(await permissionService.can(user.id, 'discount:apply'))) {
+        state._setError('Permission denied: discount:apply');
+        return false;
+      }
+      try {
+        const newBasket = await state._containerRef.current.basketService.applyRedemptionDiscount(source, amountDollars);
+        if (state._mountedRef.current) {
+          state._setBasket(newBasket);
+          state._setError(null);
+        }
+        return true;
+      } catch (err) {
+        if (state._mountedRef.current) {
+          state._setError((err as Error).message);
+        }
+        return false;
+      }
+    },
+    [state, user]
+  );
+
   const applyDiscount = useCallback(
     async (code: string) => {
       if (!state._containerRef.current) return;
@@ -308,6 +418,21 @@ export const BasketActionsProvider = ({ children }: Readonly<{ children: ReactNo
         if (state._mountedRef.current) {
           state._setError((err as Error).message);
         }
+      }
+    },
+    [state, user]
+  );
+
+  const applyCoupon = useCallback(
+    async (code: string) => {
+      if (!state._containerRef.current) return;
+      if (!user?.id || !(await permissionService.can(user.id, 'discount:apply'))) {
+        throw new Error('Permission denied: discount:apply');
+      }
+      const newBasket = await state._containerRef.current.basketService.applyDiscount(code);
+      if (state._mountedRef.current) {
+        state._setBasket(newBasket);
+        state._setError(null);
       }
     },
     [state, user]
@@ -338,11 +463,18 @@ export const BasketActionsProvider = ({ children }: Readonly<{ children: ReactNo
       incrementQuantity,
       decrementQuantity,
       clearBasket,
+      restoreBasketItems,
+      swapLineVariant,
+      applyLineDiscount,
+      clearLineDiscount,
+      applyCartDiscount,
       setCustomer,
       setNote,
       setSaleMode,
       setLineProperties,
       applyDiscount,
+      applyCoupon,
+      applyRedemptionDiscount,
       removeDiscount,
       refreshBasket,
     }),
@@ -353,11 +485,18 @@ export const BasketActionsProvider = ({ children }: Readonly<{ children: ReactNo
       incrementQuantity,
       decrementQuantity,
       clearBasket,
+      restoreBasketItems,
+      swapLineVariant,
+      applyLineDiscount,
+      clearLineDiscount,
+      applyCartDiscount,
       setCustomer,
       setNote,
       setSaleMode,
       setLineProperties,
       applyDiscount,
+      applyCoupon,
+      applyRedemptionDiscount,
       removeDiscount,
       refreshBasket,
     ]

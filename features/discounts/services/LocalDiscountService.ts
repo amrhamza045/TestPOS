@@ -22,6 +22,12 @@ export class LocalDiscountService extends BaseDiscountService {
 
   async validateDiscount(code: string, subtotal: number): Promise<DiscountValidationResult> {
     try {
+      // Redemption codes are not coupons: loyalty and store credit are applied through
+      // their own redemption flow, which debits the balance and sets the amount together.
+      if (/^(LOYALTY|CREDIT)_/i.test(code)) {
+        return this.createInvalidResult(code, 'Use the loyalty or store credit buttons to redeem');
+      }
+
       // Inline manual register discounts (MANUAL_PCT_<n> or MANUAL_AMT_<cents>)
       if (code.startsWith('MANUAL_PCT_')) {
         const pct = parseFloat(code.slice('MANUAL_PCT_'.length));

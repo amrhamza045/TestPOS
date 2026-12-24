@@ -8,6 +8,8 @@ import { LoggerFactory } from '../../../../shared/services/logger/LoggerFactory'
 import { auditLogService } from '../../../../shared/services/audit/AuditLogService';
 import { getReturnRepository } from '../../repositories/ReturnRepository';
 import { roundMoney, sumMoney, toCents, toDollars } from '../../../../shared/utils/money';
+import { exchangeLineGrossCents } from '../../domain/exchangeTotals';
+import type { PolicyOverride, ReturnErrorCode } from '../refunds/RefundService';
 
 export interface ReturnLineInput {
   orderItemId: string;
@@ -18,6 +20,8 @@ export interface ReturnLineInput {
   price: number;
   /** Amount actually paid for this returned quantity — discount/tax allocated. Never exceeds the paid line share (RET-03). */
   refundAmount: number;
+  /** true = saleable (back to stock), false = damaged. Required: there is no default. */
+  restock?: boolean;
 }
 
 export interface ExchangeSession {
@@ -34,6 +38,9 @@ export interface ExchangeSession {
 
 export interface ExchangeConfirmResult {
   success: boolean;
+  errorCode?: ReturnErrorCode | 'restock_required';
+  /** Returned lines the return policy blocked, so the UI can offer an override */
+  blockedOrderItemIds?: string[];
   newOrderId?: string;
   returnIds?: string[];
   /** Store credit still owed to the customer when the return exceeds the new order (netDue < 0) */
@@ -49,6 +56,13 @@ export interface ExchangeConfirmResult {
  */
 export interface ExchangeAuthorization {
   approvedByUserId?: string;
+  /** Manager override of the return policy (final sale / return window) for the returned lines */
+  policyOverride?: PolicyOverride;
+}
+
+/** What the new items cost the customer, tax included, in major units. */
+function itemsGrossTotal(items: BasketItem[]): number {
+  return toDollars(items.reduce((sum, item) => sum + exchangeLineGrossCents(item), 0));
 }
 
 function calcTotals(session: Omit<ExchangeSession, 'netDue' | 'remainingDue'>): Pick<ExchangeSession, 'netDue' | 'remainingDue'> {
@@ -90,16 +104,25 @@ export class ExchangeService {
 
   addItem(session: ExchangeSession, item: BasketItem): ExchangeSession {
     const newItems = [...session.newItems, item];
-    const newItemsTotal = roundMoney(sumMoney(newItems.map(i => i.price * i.quantity)));
+    const newItemsTotal = roundMoney(itemsGrossTotal(newItems));
     const updated = { ...session, newItems, newItemsTotal };
     return { ...updated, ...calcTotals(updated) };
   }
 
   removeItem(session: ExchangeSession, itemId: string): ExchangeSession {
     const newItems = session.newItems.filter(i => i.id !== itemId);
-    const newItemsTotal = roundMoney(sumMoney(newItems.map(i => i.price * i.quantity)));
+    const newItemsTotal = roundMoney(itemsGrossTotal(newItems));
     const updated = { ...session, newItems, newItemsTotal };
     return { ...updated, ...calcTotals(updated) };
+  }
+
+  /** Records saleable (true) or damaged (false) for one returned line. The only way restock is set. */
+  setReturnRestock(session: ExchangeSession, index: number, restock: boolean): ExchangeSession {
+    if (index < 0 || index >= session.returnItems.length) {
+      throw new Error('setReturnRestock: no returned line at that index');
+    }
+    const returnItems = session.returnItems.map((line, i) => (i === index ? { ...line, restock } : line));
+    return { ...session, returnItems };
   }
 
   addPayment(session: ExchangeSession, payment: Omit<PaymentLine, 'id' | 'processedAt'>): ExchangeSession {
@@ -140,6 +163,11 @@ export class ExchangeService {
       return { success: false, error: 'Exchange not fully settled' };
     }
 
+    // Every returned line must say whether it goes back to stock. There is no default.
+    if (session.returnItems.some(i => typeof i.restock !== 'boolean')) {
+      return { success: false, errorCode: 'restock_required', error: 'Choose saleable or damaged for each returned item' };
+    }
+
     if (!(await this.authorize(cashierId, authorization))) {
       return { success: false, error: 'Exchange requires a user with exchange permission or manager approval' };
     }
@@ -178,15 +206,21 @@ export class ExchangeService {
           productName: i.productName,
           quantity: i.quantity,
           refundAmount: i.refundAmount,
-          restock: true,
+          restock: i.restock === true,
           issueRefund: false,
         })),
         processedBy: cashierId,
         issueRefund: false,
+        policyOverride: authorization?.policyOverride,
       });
 
       if (!returnResult.success) {
-        return { success: false, error: returnResult.error ?? 'Failed to process return leg' };
+        return {
+          success: false,
+          errorCode: returnResult.errorCode,
+          blockedOrderItemIds: returnResult.blockedOrderItemIds,
+          error: returnResult.error ?? 'Failed to process return leg',
+        };
       }
       createdReturnIds.push(...returnResult.returnIds);
 

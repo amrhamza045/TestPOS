@@ -104,7 +104,7 @@ const SaleScreenContent: React.FC<SaleScreenProps> = ({ username = 'User', onLoc
         return;
       }
       await printer.printReceipt({
-        orderId: last.id.slice(-8),
+        orderId: last.id,
         items: last.items.map(i => ({ name: i.name, quantity: i.quantity, price: i.price })),
         subtotal: last.subtotal,
         tax: last.tax,
@@ -286,6 +286,8 @@ const SaleScreenContent: React.FC<SaleScreenProps> = ({ username = 'User', onLoc
         orderSubtotal={checkout.subtotal}
         orderTax={checkout.tax}
         itemCount={checkout.itemCount}
+        couponCode={checkout.couponCode}
+        onApplyCoupon={checkout.applyCoupon}
         onSelectPayment={selection => void checkout.handlePayment(selection)}
         onCancel={() => void checkout.handleCancelCheckout()}
         isProcessing={checkout.isProcessing || checkout.isDraftPending}

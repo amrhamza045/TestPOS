@@ -18,7 +18,7 @@ interface CheckoutContextValue {
   isSyncing: boolean;
   startCheckout: (platform?: ECommercePlatform) => Promise<LocalOrder | null>;
   markPaymentProcessing: (orderId: string) => Promise<void>;
-  /** Return a 'processing' order to 'draft' so a failed payment can be retried */
+  /** Return a 'processing' order to its unpaid ('pending') state so a failed payment can be retried */
   revertToDraft: (orderId: string) => Promise<void>;
   /** Persist payment-attempt evidence (transaction id / tender lines) while processing (CHK-01) */
   recordPaymentAttempt: (orderId: string, patch: { transactionId?: string | null; paymentLines?: PaymentLine[] }) => Promise<void>;

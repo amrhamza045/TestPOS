@@ -1,12 +1,15 @@
 import type { ReturnRow } from '../../repositories/ReturnRepository';
 import type { OrderItemRow } from '../../../orders-sync/repositories/OrderItemRepository';
 import { sumMoney, toCents, toDollars } from '../../../../shared/utils/money';
+import { paidCentsByLine } from '../../domain/paidAmount';
 
 export interface ReturnLineRequest {
   orderItemId?: string | null;
   productId: string;
   quantity: number;
   refundAmount: number;
+  /** true = saleable (back to stock), false = damaged (not restocked). Required — no default. */
+  restock?: boolean;
 }
 
 export interface ReturnValidationContext {
@@ -16,7 +19,7 @@ export interface ReturnValidationContext {
   orderSubtotal?: number | null;
   /** Order-level discount in major units — allocated pro-rata across line gross values */
   orderDiscount?: number | null;
-  orderItems: Pick<OrderItemRow, 'id' | 'product_id' | 'quantity' | 'price' | 'tax_rate'>[];
+  orderItems: Pick<OrderItemRow, 'id' | 'product_id' | 'quantity' | 'price' | 'tax_rate' | 'line_discount' | 'promotion_discount'>[];
   existingReturns: Pick<ReturnRow, 'order_item_id' | 'product_id' | 'quantity' | 'refund_amount' | 'status'>[];
 }
 
@@ -30,35 +33,22 @@ const MAX_RETURN_LINES = 200;
  */
 export const COUNTED_RETURN_STATUSES = new Set(['pending', 'completed', 'approved']);
 
-type RefundableLine = Pick<OrderItemRow, 'price' | 'quantity' | 'tax_rate'>;
-type RefundableOrder = { subtotal?: number | null; discount_amount?: number | null };
-
 /**
- * Amount actually paid for a full order line, in cents: line gross minus its
- * pro-rata share of the order-level discount plus tax on the discounted net.
- * The customer's refund can never exceed what they actually paid for the line
- * (RET-03) — capping at the raw unit price over-refunds discounted orders and
- * omits tax on taxed lines.
+ * Refundable amount (major units) for `quantity` units of an order line: the share of what
+ * was actually paid for that line, after its own discounts and the cart discount share, plus
+ * tax. Used by the return/exchange UI to pre-fill refund amounts. `allLines` is the whole
+ * order, because a cart-level discount is spread across every line.
  */
-function linePaidCents(line: RefundableLine, order: RefundableOrder): number {
-  const grossCents = toCents(line.price) * line.quantity;
-  const orderSubtotalCents = toCents(order.subtotal ?? 0);
-  const discountCents = toCents(order.discount_amount ?? 0);
-  const discountShare = orderSubtotalCents > 0 ? Math.round(discountCents * (grossCents / orderSubtotalCents)) : 0;
-  const netCents = grossCents - discountShare;
-  const taxCents = line.tax_rate != null ? Math.round(netCents * line.tax_rate) : 0;
-  return netCents + taxCents;
-}
-
-/**
- * Refundable amount (major units) for `quantity` units of an order line —
- * prorated share of what was actually paid for that line, including its
- * allocated discount and tax. Used by the return/exchange UI to pre-fill
- * correct refund amounts instead of the raw unit price.
- */
-export function computeLineRefundable(line: RefundableLine, order: RefundableOrder, quantity: number): number {
+export function computeLineRefundable(
+  line: Pick<OrderItemRow, 'id' | 'price' | 'quantity' | 'tax_rate' | 'line_discount' | 'promotion_discount'>,
+  allLines: Pick<OrderItemRow, 'id' | 'price' | 'quantity' | 'tax_rate' | 'line_discount' | 'promotion_discount'>[],
+  order: { discount_amount?: number | null },
+  quantity: number
+): number {
   if (line.quantity <= 0 || quantity <= 0) return 0;
-  return toDollars(Math.round((linePaidCents(line, order) * Math.min(quantity, line.quantity)) / line.quantity));
+  const paid = paidCentsByLine(allLines.some(l => l.id === line.id) ? allLines : [...allLines, line], order);
+  const linePaid = paid.get(line.id) ?? 0;
+  return toDollars(Math.round((linePaid * Math.min(quantity, line.quantity)) / line.quantity));
 }
 
 /**
@@ -83,11 +73,13 @@ export function validateReturnRequest(items: ReturnLineRequest[], ctx: ReturnVal
     if (!item || typeof item.productId !== 'string' || !item.productId) return 'Invalid return item';
     if (!Number.isInteger(item.quantity) || item.quantity <= 0) return 'Return quantity must be a positive whole number';
     if (!Number.isFinite(item.refundAmount) || item.refundAmount < 0) return 'Refund amount must be zero or greater';
+    if (typeof item.restock !== 'boolean') return 'Choose saleable or damaged for each returned item';
   }
 
   // Per-line quantity + refund limits (only when the original lines are available locally)
   if (ctx.orderItems.length > 0) {
     const counted = ctx.existingReturns.filter(r => COUNTED_RETURN_STATUSES.has(r.status));
+    const paidByLine = paidCentsByLine(ctx.orderItems, { discount_amount: ctx.orderDiscount });
     const requested = new Map<string, { qty: number; refundCents: number }>();
 
     for (const item of items) {
@@ -110,10 +102,7 @@ export function validateReturnRequest(items: ReturnLineRequest[], ctx: ReturnVal
       // Per-line refund cap: paid amount for the returned share of this line
       // (net of the line's discount allocation, plus its tax), minus whatever
       // earlier returns already refunded against it.
-      const paidForQtyCents = Math.round(
-        (linePaidCents(line, { subtotal: ctx.orderSubtotal, discount_amount: ctx.orderDiscount }) * (req.qty + alreadyReturned)) /
-          line.quantity
-      );
+      const paidForQtyCents = Math.round(((paidByLine.get(line.id) ?? 0) * (req.qty + alreadyReturned)) / line.quantity);
       const alreadyRefundedCents = prior.reduce((sum, r) => sum + toCents(r.refund_amount), 0);
       if (alreadyRefundedCents + req.refundCents > paidForQtyCents) {
         return 'Refund exceeds the amount paid for this item';

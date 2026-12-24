@@ -7,7 +7,7 @@ const logger = LoggerFactory.getInstance().createLogger('dbSchema');
  * Current database schema version.
  * Bump this number and add a migration block whenever the schema changes.
  */
-export const LATEST_DB_VERSION = 18;
+export const LATEST_DB_VERSION = 23;
 
 /**
  * Initialise (or migrate) the database schema.
@@ -39,6 +39,11 @@ async function addColumnIfMissing(db: SQLiteDatabase, table: string, colName: st
   if (!col) {
     await db.runAsync(ddl);
   }
+}
+
+async function tableExists(db: SQLiteDatabase, table: string): Promise<boolean> {
+  const row = await db.getFirstAsync<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = '${table}'`);
+  return !!row;
 }
 
 async function migrateDatabase(db: SQLiteDatabase, fromVersion: number, toVersion: number): Promise<void> {
@@ -1093,8 +1098,376 @@ async function migrateDatabase(db: SQLiteDatabase, fromVersion: number, toVersio
       logger.info('v18 applied.');
     }
 
+    // ── v19 – Single source of truth for variant stock ───────────────────
+    // Offline catalogue variants and the KV inventory ledger both held stock.
+    // product_variants becomes the only stock store. The table is rebuilt
+    // without its FK to `products`, because offline catalogue products live
+    // in the KV blob and never had a `products` row.
+    if (fromVersion < 19) {
+      logger.info('Applying v19: moving variant stock into product_variants…');
+      await db.runAsync(`
+        CREATE TABLE product_variants_v19 (
+          id                  TEXT PRIMARY KEY NOT NULL,
+          product_id          TEXT NOT NULL,
+          title               TEXT NOT NULL,
+          sku                 TEXT,
+          barcode             TEXT,
+          price               REAL NOT NULL,
+          compare_at_price    REAL,
+          cost_price          REAL,
+          inventory_quantity  INTEGER NOT NULL DEFAULT 0,
+          track_inventory     INTEGER NOT NULL DEFAULT 1,
+          allow_backorder     INTEGER NOT NULL DEFAULT 0,
+          weight              REAL,
+          weight_unit         TEXT NOT NULL DEFAULT 'g',
+          requires_shipping   INTEGER NOT NULL DEFAULT 1,
+          taxable             INTEGER NOT NULL DEFAULT 1,
+          tax_code            TEXT,
+          option_values       TEXT NOT NULL DEFAULT '[]',
+          image_id            TEXT,
+          is_available        INTEGER NOT NULL DEFAULT 1,
+          position            INTEGER NOT NULL DEFAULT 0,
+          created_at          INTEGER NOT NULL,
+          updated_at          INTEGER NOT NULL
+        );
+      `);
+      const hasVariants = await db.getFirstAsync<{ name: string }>(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'product_variants'"
+      );
+      if (hasVariants) {
+        await db.runAsync(`INSERT INTO product_variants_v19 SELECT * FROM product_variants;`);
+        await db.runAsync(`DROP TABLE product_variants;`);
+      }
+      await db.runAsync(`ALTER TABLE product_variants_v19 RENAME TO product_variants;`);
+      await db.runAsync(`CREATE INDEX IF NOT EXISTS idx_product_variants_product ON product_variants(product_id);`);
+      await db.runAsync(`CREATE INDEX IF NOT EXISTS idx_product_variants_sku     ON product_variants(sku);`);
+      await db.runAsync(`CREATE INDEX IF NOT EXISTS idx_product_variants_barcode ON product_variants(barcode);`);
+
+      const report = await migrateOfflineStockToVariants(db);
+      logger.info(
+        `v19 applied: ${report.variantsWritten} variant row(s) written, ${report.ledgerApplied} ledger quantity(ies) applied, ${report.orphanLedgerEntries} orphan ledger entr(ies).`
+      );
+    }
+
+    // ── v20 – Apparel selling: salesperson, holds, layaways, alterations ──
+    if (fromVersion < 20) {
+      logger.info('Applying v20: apparel selling tables…');
+      // Sales tables exist on every real install; skip the ALTERs only for partial test fixtures.
+      if (await tableExists(db, 'orders')) {
+        await addColumnIfMissing(db, 'orders', 'salesperson_id', `ALTER TABLE orders ADD COLUMN salesperson_id TEXT`);
+        await addColumnIfMissing(db, 'orders', 'salesperson_name', `ALTER TABLE orders ADD COLUMN salesperson_name TEXT`);
+      }
+      if (await tableExists(db, 'order_items')) {
+        await addColumnIfMissing(db, 'order_items', 'salesperson_id', `ALTER TABLE order_items ADD COLUMN salesperson_id TEXT`);
+        await addColumnIfMissing(db, 'order_items', 'salesperson_name', `ALTER TABLE order_items ADD COLUMN salesperson_name TEXT`);
+      }
+
+      // Held (parked) sales, e.g. a fitting-room basket that is named and resumed later.
+      await db.runAsync(`
+        CREATE TABLE IF NOT EXISTS held_sales (
+          id              TEXT PRIMARY KEY NOT NULL,
+          name            TEXT NOT NULL,
+          items_json      TEXT NOT NULL,
+          customer_email  TEXT,
+          customer_name   TEXT,
+          salesperson_id  TEXT,
+          note            TEXT,
+          status          TEXT NOT NULL DEFAULT 'held' CHECK(status IN ('held', 'resumed', 'cancelled')),
+          held_by         TEXT,
+          created_at      INTEGER NOT NULL,
+          updated_at      INTEGER NOT NULL
+        );
+      `);
+      await db.runAsync(`CREATE INDEX IF NOT EXISTS idx_held_sales_status ON held_sales(status, created_at);`);
+
+      // Layaway / reservation: items held against a deposit, settled later into a sale.
+      await db.runAsync(`
+        CREATE TABLE IF NOT EXISTS layaways (
+          id                TEXT PRIMARY KEY NOT NULL,
+          items_json        TEXT NOT NULL,
+          total             REAL NOT NULL,
+          customer_email    TEXT,
+          customer_name    TEXT,
+          salesperson_id    TEXT,
+          due_date          INTEGER,
+          status            TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open', 'completed', 'cancelled')),
+          completed_order_id TEXT,
+          created_at        INTEGER NOT NULL,
+          updated_at        INTEGER NOT NULL
+        );
+      `);
+      await db.runAsync(`CREATE INDEX IF NOT EXISTS idx_layaways_status ON layaways(status, due_date);`);
+      await db.runAsync(`
+        CREATE TABLE IF NOT EXISTS layaway_payments (
+          id          TEXT PRIMARY KEY NOT NULL,
+          layaway_id  TEXT NOT NULL,
+          amount      REAL NOT NULL,
+          method      TEXT NOT NULL,
+          created_at  INTEGER NOT NULL,
+          FOREIGN KEY (layaway_id) REFERENCES layaways(id) ON DELETE CASCADE
+        );
+      `);
+      await db.runAsync(`CREATE INDEX IF NOT EXISTS idx_layaway_payments_layaway ON layaway_payments(layaway_id);`);
+
+      // Alteration requests against a sold line (hemming, taking in, …).
+      await db.runAsync(`
+        CREATE TABLE IF NOT EXISTS alteration_requests (
+          id              TEXT PRIMARY KEY NOT NULL,
+          order_id        TEXT NOT NULL,
+          order_item_id   TEXT,
+          product_name    TEXT NOT NULL,
+          note            TEXT NOT NULL,
+          fee             REAL NOT NULL DEFAULT 0,
+          due_date        INTEGER,
+          status          TEXT NOT NULL DEFAULT 'requested'
+                          CHECK(status IN ('requested', 'in_progress', 'ready', 'collected', 'cancelled')),
+          created_at      INTEGER NOT NULL,
+          updated_at      INTEGER NOT NULL
+        );
+      `);
+      await db.runAsync(`CREATE INDEX IF NOT EXISTS idx_alterations_order ON alteration_requests(order_id);`);
+      await db.runAsync(`CREATE INDEX IF NOT EXISTS idx_alterations_status ON alteration_requests(status, due_date);`);
+    }
+
+    // ── v21 – Pricing: line/cart discounts with reasons, promotions, sale-price snapshots ──
+    if (fromVersion < 21) {
+      logger.info('Applying v21: pricing and promotions…');
+      if (await tableExists(db, 'baskets')) {
+        await addColumnIfMissing(db, 'baskets', 'cart_discount_json', `ALTER TABLE baskets ADD COLUMN cart_discount_json TEXT`);
+      }
+      if (await tableExists(db, 'orders')) {
+        await addColumnIfMissing(db, 'orders', 'line_discount_total', `ALTER TABLE orders ADD COLUMN line_discount_total REAL`);
+        await addColumnIfMissing(db, 'orders', 'promotion_discount_total', `ALTER TABLE orders ADD COLUMN promotion_discount_total REAL`);
+        await addColumnIfMissing(db, 'orders', 'cart_discount_reason', `ALTER TABLE orders ADD COLUMN cart_discount_reason TEXT`);
+        await addColumnIfMissing(db, 'orders', 'cart_discount_approved_by', `ALTER TABLE orders ADD COLUMN cart_discount_approved_by TEXT`);
+      }
+      if (await tableExists(db, 'order_items')) {
+        await addColumnIfMissing(db, 'order_items', 'line_discount', `ALTER TABLE order_items ADD COLUMN line_discount REAL`);
+        await addColumnIfMissing(db, 'order_items', 'line_discount_reason', `ALTER TABLE order_items ADD COLUMN line_discount_reason TEXT`);
+        await addColumnIfMissing(
+          db,
+          'order_items',
+          'line_discount_approved_by',
+          `ALTER TABLE order_items ADD COLUMN line_discount_approved_by TEXT`
+        );
+        await addColumnIfMissing(db, 'order_items', 'promotion_discount', `ALTER TABLE order_items ADD COLUMN promotion_discount REAL`);
+        await addColumnIfMissing(db, 'order_items', 'promotion_labels', `ALTER TABLE order_items ADD COLUMN promotion_labels TEXT`);
+      }
+
+      // Automatic promotions. Scope, bundle slots and parameters are JSON or plain columns;
+      // money is stored in cents to match the pricing engine.
+      await db.runAsync(`
+        CREATE TABLE IF NOT EXISTS promotions (
+          id                    TEXT PRIMARY KEY NOT NULL,
+          name                  TEXT NOT NULL,
+          kind                  TEXT NOT NULL
+                                  CHECK(kind IN ('season_sale', 'second_piece', 'buy_x_get_y', 'bundle')),
+          scope_json            TEXT NOT NULL DEFAULT '{}',
+          percent_off           REAL,
+          buy_qty               INTEGER,
+          get_qty               INTEGER,
+          bundle_scopes_json    TEXT,
+          bundle_price_cents    INTEGER,
+          stackable             INTEGER NOT NULL DEFAULT 1 CHECK(stackable IN (0, 1)),
+          allow_manual_discount INTEGER NOT NULL DEFAULT 1 CHECK(allow_manual_discount IN (0, 1)),
+          priority              INTEGER NOT NULL DEFAULT 100,
+          starts_at             INTEGER,
+          ends_at               INTEGER,
+          active                INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0, 1)),
+          created_at            INTEGER NOT NULL,
+          updated_at            INTEGER NOT NULL
+        );
+      `);
+      await db.runAsync(`CREATE INDEX IF NOT EXISTS idx_promotions_active ON promotions(active, priority);`);
+    }
+
+    // ── v22 – Gift cards: balance per card, and a ledger of every movement ──
+    if (fromVersion < 22) {
+      logger.info('Applying v22: gift cards…');
+      // A card's balance can never go negative: the CHECK is the last line of defence
+      // behind the service's lock.
+      await db.runAsync(`
+        CREATE TABLE IF NOT EXISTS gift_cards (
+          code           TEXT PRIMARY KEY NOT NULL,
+          initial_cents  INTEGER NOT NULL CHECK(initial_cents > 0),
+          balance_cents  INTEGER NOT NULL CHECK(balance_cents >= 0),
+          status         TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active', 'void')),
+          issued_to_email TEXT,
+          created_at     INTEGER NOT NULL,
+          updated_at     INTEGER NOT NULL
+        );
+      `);
+      await db.runAsync(`
+        CREATE TABLE IF NOT EXISTS gift_card_ledger (
+          id           TEXT PRIMARY KEY NOT NULL,
+          code         TEXT NOT NULL REFERENCES gift_cards(code),
+          kind         TEXT NOT NULL CHECK(kind IN ('issue', 'redeem', 'reverse')),
+          delta_cents  INTEGER NOT NULL,
+          order_id     TEXT,
+          reverses_id  TEXT,
+          created_at   INTEGER NOT NULL
+        );
+      `);
+      await db.runAsync(`CREATE INDEX IF NOT EXISTS idx_gift_card_ledger_code ON gift_card_ledger(code);`);
+    }
+
+    if (fromVersion < 23) {
+      logger.info('Applying v23: return policies (final sale).');
+      // One row per product that can never be returned. Absent = returnable.
+      await db.runAsync(`
+        CREATE TABLE IF NOT EXISTS return_policies (
+          product_id     TEXT PRIMARY KEY NOT NULL,
+          non_returnable INTEGER NOT NULL DEFAULT 0 CHECK(non_returnable IN (0, 1)),
+          updated_at     INTEGER NOT NULL
+        );
+      `);
+    }
+
     // Stamp the version
     await db.runAsync(`PRAGMA user_version = ${toVersion}`);
     logger.info(`Database migration complete. Version is now ${toVersion}.`);
   });
+}
+
+// ---------------------------------------------------------------------------
+// v19 data migration: offline catalogue + inventory ledger → product_variants
+// ---------------------------------------------------------------------------
+
+/** Shape of a variant inside the legacy `offline_local_products` blob. */
+interface LegacyCatalogueVariant {
+  id?: string;
+  title?: string;
+  sku?: string | null;
+  barcode?: string | null;
+  price?: number | string;
+  compareAtPrice?: number | null;
+  costPrice?: number | null;
+  inventoryQuantity?: number | string;
+  trackInventory?: boolean;
+  taxable?: boolean;
+  imageId?: string | null;
+  isAvailable?: boolean;
+}
+
+interface LegacyCatalogueProduct {
+  id: string;
+  variants?: LegacyCatalogueVariant[];
+}
+
+const OFFLINE_PRODUCTS_KEY = 'offline_local_products';
+const OFFLINE_INVENTORY_KEY = 'offline_local_inventory';
+const INVENTORY_KEY_SEPARATOR = '::';
+
+export interface StockMigrationReport {
+  variantsWritten: number;
+  ledgerApplied: number;
+  orphanLedgerEntries: number;
+}
+
+/**
+ * Moves stock that lived outside SQLite into `product_variants`:
+ *  1. Every variant in the offline catalogue blob becomes a row (metadata + its
+ *     catalogue stock as a starting value).
+ *  2. The KV inventory ledger (`offline_local_inventory`) is applied on top.
+ *     The ledger wins because it is the value sales and returns have been
+ *     changing; a catalogue value is only a fallback.
+ *  3. The `inventoryQuantity` field is stripped from the catalogue blob and the
+ *     ledger key is removed, so stock has exactly one home afterwards.
+ * Idempotent: a second run finds no KV keys and does nothing.
+ */
+export async function migrateOfflineStockToVariants(db: SQLiteDatabase): Promise<StockMigrationReport> {
+  const now = Date.now();
+  const report: StockMigrationReport = { variantsWritten: 0, ledgerApplied: 0, orphanLedgerEntries: 0 };
+
+  // Hand-built or very old databases may lack the KV table; there is nothing to move then.
+  const hasKv = await db.getFirstAsync<{ name: string }>(
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'key_value_store'"
+  );
+  if (!hasKv) return report;
+
+  const productsRow = await db.getFirstAsync<{ value: string }>('SELECT value FROM key_value_store WHERE key = ?', [OFFLINE_PRODUCTS_KEY]);
+  const ledgerRow = await db.getFirstAsync<{ value: string }>('SELECT value FROM key_value_store WHERE key = ?', [OFFLINE_INVENTORY_KEY]);
+
+  if (productsRow) {
+    const products = JSON.parse(productsRow.value) as LegacyCatalogueProduct[];
+    for (const product of products) {
+      for (const [position, v] of (product.variants ?? []).entries()) {
+        if (!v?.id) continue;
+        await db.runAsync(
+          `INSERT INTO product_variants (
+             id, product_id, title, sku, barcode, price, compare_at_price, cost_price,
+             inventory_quantity, track_inventory, allow_backorder, weight, weight_unit,
+             requires_shipping, taxable, tax_code, option_values, image_id,
+             is_available, position, created_at, updated_at
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, 'g', 1, ?, NULL, '[]', ?, ?, ?, ?, ?)
+           ON CONFLICT(id) DO UPDATE SET
+             product_id = excluded.product_id, title = excluded.title, sku = excluded.sku,
+             barcode = excluded.barcode, price = excluded.price, compare_at_price = excluded.compare_at_price,
+             cost_price = excluded.cost_price, track_inventory = excluded.track_inventory,
+             is_available = excluded.is_available, position = excluded.position, updated_at = excluded.updated_at`,
+          [
+            v.id,
+            product.id,
+            v.title ?? 'Default',
+            v.sku || null,
+            v.barcode || null,
+            Number(v.price) || 0,
+            v.compareAtPrice ?? null,
+            v.costPrice ?? null,
+            Math.max(0, Math.trunc(Number(v.inventoryQuantity) || 0)),
+            v.trackInventory === false ? 0 : 1,
+            v.taxable === false ? 0 : 1,
+            v.imageId ?? null,
+            v.isAvailable === false ? 0 : 1,
+            position,
+            now,
+            now,
+          ]
+        );
+        report.variantsWritten++;
+      }
+    }
+
+    // Strip stock from the catalogue blob — variant rows are the only stock store.
+    const stripped = products.map(p => ({
+      ...p,
+      variants: (p.variants ?? []).map(({ inventoryQuantity: _ignored, ...rest }) => rest),
+    }));
+    await db.runAsync('UPDATE key_value_store SET value = ?, updated_at = ? WHERE key = ?', [
+      JSON.stringify(stripped),
+      now,
+      OFFLINE_PRODUCTS_KEY,
+    ]);
+  }
+
+  if (ledgerRow) {
+    const ledger = JSON.parse(ledgerRow.value) as Record<string, { quantity?: number }>;
+    for (const [key, entry] of Object.entries(ledger)) {
+      const sep = key.indexOf(INVENTORY_KEY_SEPARATOR);
+      const productId = sep === -1 ? key : key.slice(0, sep);
+      let variantId: string | null = sep === -1 ? null : key.slice(sep + INVENTORY_KEY_SEPARATOR.length);
+      if (!variantId) {
+        // Product-level (legacy) entry: applies to the product's first variant.
+        const first = await db.getFirstAsync<{ id: string }>(
+          'SELECT id FROM product_variants WHERE product_id = ? ORDER BY position ASC LIMIT 1',
+          [productId]
+        );
+        variantId = first?.id ?? null;
+      }
+      const quantity = Number.isFinite(entry?.quantity) ? Math.max(0, Math.trunc(entry.quantity as number)) : 0;
+      const result = variantId
+        ? await db.runAsync('UPDATE product_variants SET inventory_quantity = ?, updated_at = ? WHERE id = ? AND product_id = ?', [
+            quantity,
+            now,
+            variantId,
+            productId,
+          ])
+        : { changes: 0 };
+      if (result.changes > 0) report.ledgerApplied++;
+      else report.orphanLedgerEntries++;
+    }
+    await db.runAsync('DELETE FROM key_value_store WHERE key = ?', [OFFLINE_INVENTORY_KEY]);
+  }
+
+  return report;
 }

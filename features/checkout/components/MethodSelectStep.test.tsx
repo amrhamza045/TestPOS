@@ -38,7 +38,7 @@ describe('MethodSelectStep', () => {
     expect(hasText(tree, '£8.97')).toBe(true);
     expect(hasText(tree, '£1.79')).toBe(true);
     expect(hasText(tree, '£10.76')).toBe(true);
-    expect(hasText(tree, 'Cash')).toBe(true);
+    expect(hasText(tree, 'payment.tenders.cash')).toBe(true);
   });
 
   it('fires onConfirm from the primary button', async () => {
@@ -48,10 +48,10 @@ describe('MethodSelectStep', () => {
     expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 
-  it('fires onSplit from the Split Payment button', async () => {
+  it('fires onSplit from the payment.split.title button', async () => {
     const onSplit = jest.fn();
     const tree = await renderUi(<MethodSelectStep {...baseProps} onSplit={onSplit} />);
-    await pressByText(tree, 'Split Payment');
+    await pressByText(tree, 'payment.split.title');
     expect(onSplit).toHaveBeenCalledTimes(1);
   });
 
@@ -66,13 +66,31 @@ describe('MethodSelectStep', () => {
         onSelectMethod={onSelectMethod}
       />
     );
-    expect(hasText(tree, 'Card Terminal (Stripe Terminal)')).toBe(true);
-    await pressByText(tree, 'Card Terminal (Stripe Terminal)');
+    expect(hasText(tree, 'payment.methods.cardTerminal')).toBe(true);
+    await pressByText(tree, 'payment.methods.cardTerminal');
     expect(onSelectMethod).toHaveBeenCalledWith('terminal');
   });
 
   it('renders the error banner when error is set', async () => {
     const tree = await renderUi(<MethodSelectStep {...baseProps} error="Payment declined" />);
     expect(hasText(tree, 'Payment declined')).toBe(true);
+  });
+  it('hides cash when the store has switched cash off', async () => {
+    const tree = await renderUi(<MethodSelectStep {...baseProps} enabledTenders={['card', 'gift_card']} />);
+    expect(hasText(tree, 'payment.tenders.cash')).toBe(false);
+  });
+
+  it('hides the terminal option when card is switched off, even in tap_to_pay mode', async () => {
+    const tree = await renderUi(
+      <MethodSelectStep
+        {...baseProps}
+        paymentMode="tap_to_pay"
+        activeProvider={PaymentProvider.STRIPE}
+        terminalConnected
+        enabledTenders={['cash']}
+      />
+    );
+    expect(hasText(tree, 'payment.methods.cardTerminal')).toBe(false);
+    expect(hasText(tree, 'payment.tenders.cash')).toBe(true);
   });
 });

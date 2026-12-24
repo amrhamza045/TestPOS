@@ -31,7 +31,8 @@
     "failure": "Failure",
     "accessDenied": "You do not have permission to access this screen.",
     "close": "Close",
-    "edit": "Edit"
+    "edit": "Edit",
+    "saved": "Saved"
   },
   "welcome": {
     "title": "Welcome to RetailPOS",
@@ -141,7 +142,69 @@
       "merchantId": "Merchant ID",
       "required": "Please enter both Tap Payments API Key and Merchant ID."
     },
-    "syncInventory": "Sync Inventory"
+    "syncInventory": "Sync Inventory",
+    "tenders": {
+      "cash": "Cash",
+      "card": "Card",
+      "store_credit": "Store credit",
+      "loyalty": "Loyalty points",
+      "gift_card": "Gift card",
+      "terminal": "Terminal"
+    },
+    "methods": {
+      "cashDescription": "Accept physical cash and calculate change",
+      "tapToPay": "Tap to Pay ({{provider}})",
+      "cardTerminal": "Card Terminal ({{provider}})",
+      "nfcDescription": "Customer taps card or device to pay",
+      "terminalDescription": "Customer presents card to the reader",
+      "terminalOffline": "Terminal not connected — tap to connect",
+      "payWith": "Pay with {{method}}"
+    },
+    "split": {
+      "title": "Split Payment",
+      "orderTotal": "Order Total",
+      "collected": "Collected",
+      "remaining": "Remaining",
+      "addPayment": "Add Payment",
+      "amountPlaceholder": "Amount (max {{amount}})",
+      "amountLabel": "Split payment amount",
+      "removeLine": "Remove payment line",
+      "completeSale": "Complete Sale",
+      "credit": "Credit ({{amount}})",
+      "points": "Points ({{points}})"
+    },
+    "giftCard": {
+      "title": "Gift card",
+      "sell": "Sell gift card",
+      "checkBalance": "Check balance",
+      "amount": "Amount ({{currency}})",
+      "sellHint": "The card is created when this sale is paid.",
+      "code": "Gift card code",
+      "codePlaceholder": "Gift card code",
+      "balance": "Balance: {{amount}}",
+      "check": "Check",
+      "addToSale": "Add to sale",
+      "productName": "Gift card",
+      "issuedTitle": "Gift card issued",
+      "issuedBody": "Give this code to the customer:\n{{codes}}",
+      "errors": {
+        "invalidAmount": "Enter an amount above zero",
+        "notFound": "Gift card not found",
+        "noBalance": "This gift card has no balance left",
+        "alreadyReversed": "This redemption has already been reversed",
+        "notRedeemable": "No gift card redemption to reverse",
+        "codeRequired": "Enter the gift card code",
+        "issueFailed": "Gift card could not be created",
+        "generic": "Gift card action failed"
+      }
+    },
+    "redemption": {
+      "reversalFailed": "Some points, store credit or gift card balance could not be put back. Check the customer's balance before continuing."
+    },
+    "cardVoid": {
+      "confirmCancel": "A card charge could not be voided ({{ids}}). Check the terminal. Cancel again to confirm and leave it for manual reversal.",
+      "removeFailed": "The card charge {{id}} could not be voided, so the line was kept. Reverse it on the terminal first."
+    }
   },
   "summary": {
     "title": "Onboarding Summary",
@@ -253,6 +316,18 @@
     "enterAmount": "Enter amount",
     "enterCashAmount": "Enter Cash Amount",
     "confirmCash": "Confirm Cash ({{change}} change)",
+    "loyaltyPointsAvailable": "{{points}} loyalty points available",
+    "storeCreditAvailable": "{{amount}} store credit available",
+    "customer": {
+      "title": "Customer",
+      "phoneCustomer": "Phone customer",
+      "firstVisit": "First visit",
+      "visits": "Visits",
+      "totalSpend": "Total spend",
+      "usualSize": "Usual size",
+      "recent": "Recent purchases",
+      "itemCount": "{{count}} items"
+    },
     "tender": {
       "cash": "Cash",
       "card": "Card"
@@ -454,7 +529,18 @@
       "maxSyncRetries": "Max Sync Retries",
       "drawerOpenOnCash": "Open drawer on cash payment",
       "saved": "POS configuration updated.",
-      "saveError": "Failed to save configuration."
+      "saveError": "Failed to save configuration.",
+      "payments": {
+        "title": "Payment methods",
+        "description": "Choose which payment methods cashiers can take. The default is preselected at checkout.",
+        "noneEnabled": "Turn on at least one payment method.",
+        "enabled": "{{tender}} enabled",
+        "default": "Default method"
+      },
+      "returns": {
+        "windowDays": "Return window (days)",
+        "windowDaysHint": "Sales older than this are not returnable without a manager override."
+      }
     },
     "offline": {
       "title": "Offline Mode Management",
@@ -621,7 +707,17 @@
     "offlineDescription": "Enter the customer's email address to attach it to this order.",
     "emailPlaceholder": "customer@example.com",
     "emailLabel": "Customer email address",
-    "attachEmail": "Attach Email"
+    "attachEmail": "Attach Email",
+    "phone": {
+      "title": "Quick add by phone",
+      "placeholder": "Phone number",
+      "label": "Phone number",
+      "namePlaceholder": "Name (optional)",
+      "nameLabel": "Customer name",
+      "add": "Add customer",
+      "invalid": "Enter a valid phone number",
+      "failed": "Customer could not be saved"
+    }
   },
   "notifications": {
     "title": "Notifications",
@@ -1279,6 +1375,280 @@
         "completed": "Completed",
         "discarded": "Discarded"
       }
+    }
+  },
+  "returns": {
+    "restock": {
+      "saleable": "Saleable — back to stock",
+      "damaged": "Damaged — not restocked",
+      "required": "Choose saleable or damaged for each returned item"
+    },
+    "policy": {
+      "finalSale": "Final sale",
+      "windowExpired": "Return window expired",
+      "overrideTitle": "Return policy override",
+      "overrideReason": "Reason for override",
+      "overrideReasonPlaceholder": "e.g. faulty on arrival",
+      "overrideConfirm": "Override and return",
+      "overrideCancel": "Cancel",
+      "overrideDenied": "A manager with return override permission must approve this, with a reason.",
+      "finalSaleToggle": "Final sale (non-returnable)"
+    },
+    "find": {
+      "title": "Find a sale",
+      "placeholder": "Receipt barcode, order number, phone or date (YYYY-MM-DD)",
+      "search": "Search",
+      "empty": "No sales found"
+    },
+    "swap": {
+      "button": "Swap size or colour"
+    },
+    "exchange": {
+      "printReceipt": "Print exchange receipt",
+      "noPrinter": "No printer connected. Connect a printer in Settings to print the receipt.",
+      "printFailed": "Could not print the exchange receipt."
+    }
+  },
+  "apparel": {
+    "grid": {
+      "title": "Sizes and colours",
+      "colour": "Colour",
+      "size": "Size",
+      "stock": "{{count}} in stock",
+      "stock_plural": "{{count}} in stock",
+      "noStock": "Out of stock",
+      "notStocked": "Not stocked",
+      "selected": "Selected: {{size}} / {{color}}",
+      "cellLabel": "{{color}}, size {{size}}, {{status}}",
+      "noVariants": "This product has no size or colour variants."
+    },
+    "salesperson": {
+      "title": "Salesperson",
+      "none": "No salesperson",
+      "selected": "Selling: {{name}}",
+      "empty": "No active salespeople. Add one in Settings.",
+      "choose": "Choose salesperson {{name}}"
+    },
+    "hold": {
+      "button": "Hold / Resume",
+      "title": "Held sales",
+      "nameLabel": "Name this sale",
+      "namePlaceholder": "e.g. Mrs Adel — fitting room",
+      "holdAction": "Hold sale",
+      "resume": "Resume",
+      "cancel": "Cancel",
+      "close": "Close",
+      "empty": "No held sales.",
+      "needName": "Give the held sale a name.",
+      "needItems": "Add items before holding the sale.",
+      "basketNotEmpty": "Hold or clear the current sale before resuming.",
+      "held": "Held {{time}}"
+    },
+    "layaway": {
+      "button": "Layaway",
+      "title": "Layaways",
+      "close": "Close",
+      "newTitle": "New layaway from this basket",
+      "depositLabel": "Deposit amount",
+      "depositPlaceholder": "Deposit amount",
+      "dueDaysLabel": "Due in days",
+      "dueDaysPlaceholder": "Due in days (optional)",
+      "create": "Create layaway",
+      "empty": "No open layaways.",
+      "balance": "Paid {{paid}} · Balance {{balance}}",
+      "due": "Due {{date}}",
+      "paymentLabel": "Payment amount",
+      "paymentPlaceholder": "Payment amount",
+      "pay": "Take payment",
+      "complete": "Complete sale",
+      "cancel": "Cancel layaway",
+      "refundDue": "Layaway cancelled. Refund {{amount}} to the customer.",
+      "errors": {
+        "dueDays": "Enter a number of days greater than zero.",
+        "create": "Could not create the layaway.",
+        "payment": "Could not take the payment.",
+        "complete": "Could not complete the layaway.",
+        "cancel": "Could not cancel the layaway."
+      }
+    },
+    "alteration": {
+      "button": "Alterations",
+      "title": "Alterations",
+      "close": "Close",
+      "newTitle": "New alteration request",
+      "notePlaceholder": "What needs doing, e.g. hem 3 cm",
+      "noteLabel": "Alteration note",
+      "feePlaceholder": "Fee",
+      "feeLabel": "Alteration fee",
+      "dueDaysPlaceholder": "Due in days",
+      "dueDaysLabel": "Alteration due in days",
+      "create": "Create request",
+      "openTitle": "Open requests",
+      "empty": "No open alteration requests.",
+      "statusLine": "{{status}} · Fee {{fee}}",
+      "status": {
+        "requested": "Requested",
+        "in_progress": "In progress",
+        "ready": "Ready for collection",
+        "collected": "Collected",
+        "cancelled": "Cancelled"
+      },
+      "move": {
+        "in_progress": "Start",
+        "ready": "Mark ready",
+        "collected": "Mark collected",
+        "cancelled": "Cancel"
+      },
+      "errors": {
+        "pickItem": "Choose an order and an item first.",
+        "dueDays": "Enter a number of days greater than zero.",
+        "create": "Could not create the request.",
+        "status": "Could not update the request."
+      }
+    },
+    "swap": {
+      "button": "Size / colour",
+      "title": "Change size or colour",
+      "close": "Close",
+      "loading": "Loading sizes…",
+      "unavailable": "Sizes are not available for this item.",
+      "errors": {
+        "failed": "Could not change the line."
+      }
+    },
+    "receipt": {
+      "salespersonLabel": "Salesperson"
+    },
+    "errors": {
+      "lineNotFound": "Cart line not found",
+      "alterationNote": "An alteration needs a note describing the work",
+      "alterationFee": "The alteration fee cannot be negative",
+      "alterationOrder": "An alteration must be linked to an order",
+      "alterationNotFound": "Alteration not found",
+      "holdName": "A held sale needs a name",
+      "holdEmpty": "Nothing to hold — the basket is empty",
+      "holdQuantity": "Held lines must have a positive quantity",
+      "heldNotFound": "Held sale not found",
+      "layawayItems": "A layaway needs at least one item",
+      "layawayDeposit": "A deposit greater than zero is required",
+      "layawayDepositTooHigh": "The deposit cannot be more than the total",
+      "dueDate": "The due date must be in the future",
+      "layawayNotFound": "Layaway not found",
+      "paymentZero": "Payment must be greater than zero",
+      "paymentTooHigh": "Payment is more than the balance due",
+      "layawayBalance": "Layaway still has a balance due",
+      "salespersonName": "A salesperson needs a name",
+      "salespersonDuplicate": "A salesperson with this name already exists",
+      "salespersonNotFound": "Salesperson not found",
+      "salespersonInactive": "Salesperson is not active",
+      "basketNotEmpty": "The current sale has items. Hold or clear it before resuming.",
+      "heldEmpty": "The held sale has no items",
+      "nothingToRedeem": "Nothing to redeem for this basket"
+    }
+  },
+  "pricing": {
+    "receipt": {
+      "was": "Was {{amount}}",
+      "promotion": "{{name}}: {{amount}}",
+      "discount": "Discount: {{amount}}",
+      "discountReason": "Discount ({{reason}}): {{amount}}"
+    },
+    "discount": {
+      "percent": "Percent",
+      "amount": "Amount ({{symbol}})",
+      "valuePlaceholderPercent": "Discount % (e.g. 10)",
+      "valuePlaceholderAmount": "Amount off",
+      "valueLabel": "Discount value",
+      "reasonPlaceholder": "Reason (required, e.g. damaged packaging)",
+      "reasonLabel": "Discount reason",
+      "apply": "Apply",
+      "clear": "Remove discount",
+      "cartTitle": "Sale discount",
+      "errors": {
+        "value": "Enter a discount above zero (percent up to 100)",
+        "reason": "Enter a reason for the discount",
+        "approvalRefused": "A manager must approve discounts above the limit",
+        "generic": "The discount could not be applied"
+      }
+    },
+    "lineDiscount": {
+      "title": "Item discount",
+      "open": "Discount for {{name}}",
+      "was": "Was {{amount}}",
+      "wasLabel": "Original price {{amount}}",
+      "saved": "Saved {{amount}}"
+    },
+    "coupon": {
+      "label": "Coupon code",
+      "placeholder": "Enter coupon code",
+      "apply": "Apply",
+      "applied": "Coupon {{code}} applied",
+      "errors": {
+        "empty": "Enter a coupon code",
+        "invalid": "This coupon cannot be used on this sale",
+        "permission": "You do not have permission to apply coupons",
+        "afterPayment": "A coupon cannot be added after a payment has been taken",
+        "locked": "This sale can no longer change. Start a new checkout"
+      }
+    },
+    "promotions": {
+      "button": "Promotions",
+      "title": "Promotions",
+      "new": "New promotion",
+      "empty": "No promotions yet",
+      "edit": "Edit",
+      "save": "Save promotion",
+      "on": "On",
+      "off": "Off",
+      "name": "Promotion name",
+      "kindLabel": "Type",
+      "scopeLabel": "Applies to",
+      "kind": {
+        "season_sale": "Season sale",
+        "second_piece": "Second piece %",
+        "buy_x_get_y": "Buy X get Y",
+        "bundle": "Bundle"
+      },
+      "scope": {
+        "category": "Category",
+        "brand": "Brand",
+        "season": "Season"
+      },
+      "bundleItem": "Item {{n}}",
+      "bundlePrice": "Bundle price (e.g. 39.90)",
+      "percentOff": "Percent off (e.g. 30)",
+      "buyQty": "Buy (X)",
+      "getQty": "Get free (Y)",
+      "startsOn": "Starts (YYYY-MM-DD)",
+      "endsOn": "Ends (YYYY-MM-DD)",
+      "priority": "Priority (lower runs first)",
+      "flag": {
+        "stackable": "Stacks with other promotions",
+        "allowManualDiscount": "Allows manual discounts",
+        "active": "Active"
+      },
+      "errors": {
+        "name": "Enter a promotion name",
+        "priority": "Priority must be a whole number",
+        "dates": "The end date must be on or after the start date",
+        "date": "Use the date format YYYY-MM-DD",
+        "percent": "Percent off must be above 0 and at most 100",
+        "scope": "Choose a category, brand or season",
+        "buyGet": "Buy and get must be whole numbers of at least 1",
+        "bundleSlots": "Each bundle item needs a category, brand or season",
+        "bundlePrice": "Enter a bundle price above zero",
+        "kind": "Choose a promotion type",
+        "generic": "The promotion could not be saved"
+      }
+    }
+  },
+  "receipt": {
+    "title": "Order Receipt",
+    "print": "Print Receipt",
+    "close": "Close",
+    "gift": {
+      "on": "Gift Receipt: ON (Prices Hidden)",
+      "off": "Gift Receipt: OFF"
     }
   },
   "menu": {

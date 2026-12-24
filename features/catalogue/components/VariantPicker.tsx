@@ -1,11 +1,15 @@
 import React, { useState, useMemo } from 'react';
-import { View, Text, Pressable, StyleSheet, Modal, FlatList } from 'react-native';
+import { View, Text, Pressable, StyleSheet, Modal, FlatList, ScrollView } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { lightColors, spacing, typography, borderRadius, elevation, interactionStyle } from '../../../shared/utils/theme';
 import { formatMoney } from '../../../shared/utils/money';
 import { UnifiedProductVariant, UnifiedProductOption } from '../services/product/types';
 import { isVariantSellable } from '../utils/sellability';
 import { useTranslate } from '../../../shared/hooks/useTranslate';
+import { SizeColorGrid } from '../../apparel/components/SizeColorGrid';
+import { hasSizeAndColour } from '../../apparel/domain/variantMatrix';
+import { toMatrixSource } from '../../apparel/domain/fromCatalogueVariants';
+import type { ProductImage } from '../services/product/ProductServiceInterface';
 
 interface VariantPickerProps {
   variants: UnifiedProductVariant[];
@@ -15,9 +19,20 @@ interface VariantPickerProps {
   onClose: () => void;
   visible: boolean;
   productTitle: string;
+  /** Product images, used for colour swatches in the size×colour grid. */
+  images?: ProductImage[];
 }
 
-const VariantPicker: React.FC<VariantPickerProps> = ({ variants, options, currencyCode, onSelect, onClose, visible, productTitle }) => {
+const VariantPicker: React.FC<VariantPickerProps> = ({
+  variants,
+  options,
+  currencyCode,
+  onSelect,
+  onClose,
+  visible,
+  productTitle,
+  images,
+}) => {
   const { t } = useTranslate();
   // Track selected option value per option name
   const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>({});
@@ -85,6 +100,43 @@ const VariantPicker: React.FC<VariantPickerProps> = ({ variants, options, curren
       </Pressable>
     );
   };
+
+  // Apparel: products with both a size and a colour axis are picked in a size×colour grid.
+  if (hasSizeAndColour(options)) {
+    const source = toMatrixSource(variants, options, images);
+    return (
+      <Modal visible={visible} animationType="slide" transparent onRequestClose={handleClose}>
+        <View style={styles.overlay}>
+          <View style={styles.container}>
+            <View style={styles.header}>
+              <View style={styles.headerTitleRow}>
+                <Text style={styles.title} numberOfLines={1}>
+                  {productTitle}
+                </Text>
+                <Pressable
+                  onPress={handleClose}
+                  style={state => [styles.closeButton, interactionStyle(state)]}
+                  accessibilityLabel={t('variantPicker.closeLabel')}
+                  accessibilityRole="button"
+                >
+                  <MaterialIcons name="close" size={22} color={lightColors.textSecondary} />
+                </Pressable>
+              </View>
+            </View>
+            <ScrollView contentContainerStyle={styles.gridPadding}>
+              <SizeColorGrid
+                product={source}
+                onSelect={chosen => {
+                  const match = variants.find(v => v.id === chosen.id);
+                  if (match) handleVariantSelect(match);
+                }}
+              />
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+    );
+  }
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={handleClose}>
@@ -159,6 +211,7 @@ const VariantPicker: React.FC<VariantPickerProps> = ({ variants, options, curren
 };
 
 const styles = StyleSheet.create({
+  gridPadding: { padding: spacing.md },
   overlay: {
     flex: 1,
     backgroundColor: lightColors.overlay,

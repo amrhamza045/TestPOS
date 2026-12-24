@@ -6,6 +6,7 @@ import { formatMoney } from '../../../shared/utils/money';
 import { Button } from '../../../shared/components/Button';
 import Input from '../../../shared/components/Input';
 import type { ReturnableItem } from './ExchangeReturnItemsStep';
+import { useTranslate } from '../../../shared/hooks/useTranslate';
 
 export interface ReturnItemInput {
   orderItemId?: string;
@@ -15,6 +16,7 @@ export interface ReturnItemInput {
   quantity: number;
   refundAmount: number;
   reason?: string;
+  /** true = saleable (back to stock), false = damaged. Undefined until the cashier chooses. */
   restock?: boolean;
 }
 
@@ -30,6 +32,7 @@ interface ReturnItemsFormProps {
   onAddItem: (item: ReturnableItem) => void;
   onRemoveItem: (index: number) => void;
   onUpdateItemQuantity: (index: number, quantity: number) => void;
+  onUpdateItemRestock: (index: number, restock: boolean) => void;
   onIssueRefundChange: (value: boolean) => void;
   onReasonChange: (value: string) => void;
 }
@@ -47,99 +50,147 @@ export const ReturnItemsForm: React.FC<ReturnItemsFormProps> = ({
   onAddItem,
   onRemoveItem,
   onUpdateItemQuantity,
+  onUpdateItemRestock,
   onIssueRefundChange,
   onReasonChange,
-}) => (
-  <>
-    <Input label="Order ID" placeholder="Enter order ID" value={orderId} onChangeText={onOrderIdChange} required />
+}) => {
+  const { t: translate } = useTranslate();
+  return (
+    <>
+      <Input label="Order ID" placeholder="Enter order ID" value={orderId} onChangeText={onOrderIdChange} required />
 
-    {isLoadingReturnable ? (
-      <ActivityIndicator style={styles.returnableLoader} />
-    ) : returnableItems.length > 0 ? (
-      <>
-        <Text style={styles.sectionSubtitle}>Available Items to Return</Text>
-        {returnableItems.map(item => (
-          <View key={item.orderItemId} style={styles.returnableItem}>
-            <View style={styles.returnableItemInfo}>
-              <Text style={styles.returnableItemName}>{item.name}</Text>
-              <Text style={styles.returnableItemMeta}>
-                {item.returnableQuantity} available · {formatMoney(item.price, currencyCode)} each
-              </Text>
+      {isLoadingReturnable ? (
+        <ActivityIndicator style={styles.returnableLoader} />
+      ) : returnableItems.length > 0 ? (
+        <>
+          <Text style={styles.sectionSubtitle}>Available Items to Return</Text>
+          {returnableItems.map(item => (
+            <View key={item.orderItemId} style={styles.returnableItem}>
+              <View style={styles.returnableItemInfo}>
+                <Text style={styles.returnableItemName}>{item.name}</Text>
+                <Text style={styles.returnableItemMeta}>
+                  {item.returnableQuantity} available · {formatMoney(item.price, currencyCode)} each
+                </Text>
+              </View>
+              <Button
+                title="Add"
+                variant="outline"
+                size="sm"
+                onPress={() => onAddItem(item)}
+                disabled={returnItems.some(ri => ri.orderItemId === item.orderItemId)}
+              />
             </View>
-            <Button
-              title="Add"
-              variant="outline"
-              size="sm"
-              onPress={() => onAddItem(item)}
-              disabled={returnItems.some(ri => ri.orderItemId === item.orderItemId)}
-            />
-          </View>
-        ))}
-      </>
-    ) : orderId ? (
-      <Text style={styles.emptyReturnableText}>No returnable items found for this order</Text>
-    ) : null}
+          ))}
+        </>
+      ) : orderId ? (
+        <Text style={styles.emptyReturnableText}>No returnable items found for this order</Text>
+      ) : null}
 
-    {returnItems.length > 0 && (
-      <>
-        <Text style={styles.sectionSubtitle}>Items to Return</Text>
-        {returnItems.map((item, index) => (
-          <View key={index} style={styles.returnItem}>
-            <View style={styles.returnItemHeader}>
-              <Text style={styles.returnItemName}>{item.productName}</Text>
-              <TouchableOpacity onPress={() => onRemoveItem(index)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                <MaterialIcons name="close" size={20} color={lightColors.error} />
-              </TouchableOpacity>
-            </View>
-            <View style={styles.returnItemControls}>
-              <View style={styles.quantityControl}>
-                <TouchableOpacity
-                  onPress={() => onUpdateItemQuantity(index, item.quantity - 1)}
-                  disabled={item.quantity <= 1}
-                  style={styles.quantityButton}
-                >
-                  <MaterialIcons name="remove" size={20} color={item.quantity <= 1 ? lightColors.textSecondary : lightColors.primary} />
-                </TouchableOpacity>
-                <Text style={styles.quantityText}>{item.quantity}</Text>
-                <TouchableOpacity onPress={() => onUpdateItemQuantity(index, item.quantity + 1)} style={styles.quantityButton}>
-                  <MaterialIcons name="add" size={20} color={lightColors.primary} />
+      {returnItems.length > 0 && (
+        <>
+          <Text style={styles.sectionSubtitle}>Items to Return</Text>
+          {returnItems.map((item, index) => (
+            <View key={index} style={styles.returnItem}>
+              <View style={styles.returnItemHeader}>
+                <Text style={styles.returnItemName}>{item.productName}</Text>
+                <TouchableOpacity onPress={() => onRemoveItem(index)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                  <MaterialIcons name="close" size={20} color={lightColors.error} />
                 </TouchableOpacity>
               </View>
-              <Text style={styles.returnItemAmount}>{formatMoney(item.refundAmount, currencyCode)}</Text>
+              <View style={styles.returnItemControls}>
+                <View style={styles.quantityControl}>
+                  <TouchableOpacity
+                    onPress={() => onUpdateItemQuantity(index, item.quantity - 1)}
+                    disabled={item.quantity <= 1}
+                    style={styles.quantityButton}
+                  >
+                    <MaterialIcons name="remove" size={20} color={item.quantity <= 1 ? lightColors.textSecondary : lightColors.primary} />
+                  </TouchableOpacity>
+                  <Text style={styles.quantityText}>{item.quantity}</Text>
+                  <TouchableOpacity onPress={() => onUpdateItemQuantity(index, item.quantity + 1)} style={styles.quantityButton}>
+                    <MaterialIcons name="add" size={20} color={lightColors.primary} />
+                  </TouchableOpacity>
+                </View>
+                <Text style={styles.returnItemAmount}>{formatMoney(item.refundAmount, currencyCode)}</Text>
+              </View>
+              <View style={styles.restockRow} accessibilityRole="radiogroup">
+                {([true, false] as const).map(option => {
+                  const selected = item.restock === option;
+                  return (
+                    <TouchableOpacity
+                      key={String(option)}
+                      onPress={() => onUpdateItemRestock(index, option)}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: selected }}
+                      style={[styles.restockOption, selected && styles.restockOptionActive]}
+                    >
+                      <Text style={[styles.restockText, selected && styles.restockTextActive]}>
+                        {translate(option ? 'returns.restock.saleable' : 'returns.restock.damaged')}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
             </View>
+          ))}
+
+          <View style={styles.returnOptionsContainer}>
+            <TouchableOpacity
+              style={styles.checkboxRow}
+              onPress={() => onIssueRefundChange(!issueRefund)}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: issueRefund }}
+            >
+              <MaterialIcons
+                name={issueRefund ? 'check-box' : 'check-box-outline-blank'}
+                size={24}
+                color={issueRefund ? lightColors.primary : lightColors.textSecondary}
+              />
+              <Text style={styles.checkboxLabel}>Issue monetary refund</Text>
+            </TouchableOpacity>
           </View>
-        ))}
 
-        <View style={styles.returnOptionsContainer}>
-          <TouchableOpacity
-            style={styles.checkboxRow}
-            onPress={() => onIssueRefundChange(!issueRefund)}
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: issueRefund }}
-          >
-            <MaterialIcons
-              name={issueRefund ? 'check-box' : 'check-box-outline-blank'}
-              size={24}
-              color={issueRefund ? lightColors.primary : lightColors.textSecondary}
-            />
-            <Text style={styles.checkboxLabel}>Issue monetary refund</Text>
-          </TouchableOpacity>
-        </View>
-
-        <Input
-          label="Reason"
-          placeholder="Reason for return (optional)"
-          value={reason}
-          onChangeText={onReasonChange}
-          multiline
-          numberOfLines={3}
-        />
-      </>
-    )}
-  </>
-);
+          <Input
+            label="Reason"
+            placeholder="Reason for return (optional)"
+            value={reason}
+            onChangeText={onReasonChange}
+            multiline
+            numberOfLines={3}
+          />
+        </>
+      )}
+    </>
+  );
+};
 
 const styles = StyleSheet.create({
+  restockRow: {
+    flexDirection: 'row',
+    gap: spacing.xs,
+    marginTop: spacing.xs,
+  },
+  restockOption: {
+    flex: 1,
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.sm,
+    borderRadius: borderRadius.sm,
+    borderWidth: 1,
+    borderColor: lightColors.border,
+    alignItems: 'center',
+  },
+  restockOptionActive: {
+    borderColor: lightColors.primary,
+    backgroundColor: lightColors.primary + '15',
+  },
+  restockText: {
+    fontSize: typography.fontSize.sm,
+    color: lightColors.textSecondary,
+  },
+  restockTextActive: {
+    color: lightColors.primary,
+    fontWeight: '600',
+  },
   sectionSubtitle: {
     fontSize: typography.fontSize.md,
     fontWeight: '600',

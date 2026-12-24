@@ -36,6 +36,7 @@ const baseProps = {
   onAddItem: jest.fn(),
   onRemoveItem: jest.fn(),
   onUpdateItemQuantity: jest.fn(),
+  onUpdateItemRestock: jest.fn(),
   onIssueRefundChange: jest.fn(),
   onReasonChange: jest.fn(),
 };
@@ -65,7 +66,13 @@ describe('ReturnItemsForm', () => {
     const onUpdateItemQuantity = jest.fn();
     const onRemoveItem = jest.fn();
     const tree = await renderUi(
-      <ReturnItemsForm {...baseProps} returnItems={[returnItem]} onUpdateItemQuantity={onUpdateItemQuantity} onRemoveItem={onRemoveItem} />
+      <ReturnItemsForm
+        {...baseProps}
+        returnItems={[returnItem]}
+        onUpdateItemQuantity={onUpdateItemQuantity}
+        onRemoveItem={onRemoveItem}
+        onUpdateItemRestock={jest.fn()}
+      />
     );
     expect(hasText(tree, 'Items to Return')).toBe(true);
     expect(hasText(tree, 'Issue monetary refund')).toBe(true);

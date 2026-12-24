@@ -160,6 +160,16 @@ export class LoyaltyService {
   // ── Redeem ────────────────────────────────────────────────────────────
 
   /**
+   * Whole points needed to take off `cents`, at the store's redeem rate.
+   * Rounds down, so the points never buy more discount than was asked for.
+   */
+  async pointsForCents(cents: number): Promise<number> {
+    const config = await this.getConfig();
+    const rate = config.redeemRate > 0 ? config.redeemRate : 1;
+    return Math.max(0, Math.floor(cents / rate));
+  }
+
+  /**
    * Redeem points. Returns the discount amount in dollars.
    * Throws if insufficient balance.
    */
