@@ -106,6 +106,11 @@ export const BasketLineItem: React.FC<BasketLineItemProps> = ({
           <Text style={styles.itemTotal} maxFontSizeMultiplier={1.5}>
             {formatMoney(saleTotal, currencyCode)}
           </Text>
+          {(item.pricing?.promotions.length ?? 0) > 0 && (
+            <Text style={styles.itemQty} numberOfLines={1}>
+              {item.pricing!.promotions.map(p => p.name).join(' · ')}
+            </Text>
+          )}
           {reduced && (
             <Text style={styles.itemQty}>
               {t('pricing.lineDiscount.saved', { amount: formatMoney(listTotal - saleTotal, currencyCode) })}

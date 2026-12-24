@@ -1434,6 +1434,19 @@
       "was": "Was {{amount}}",
       "wasLabel": "Original price {{amount}}",
       "saved": "Saved {{amount}}"
+    },
+    "coupon": {
+      "label": "Coupon code",
+      "placeholder": "Enter coupon code",
+      "apply": "Apply",
+      "applied": "Coupon {{code}} applied",
+      "errors": {
+        "empty": "Enter a coupon code",
+        "invalid": "This coupon cannot be used on this sale",
+        "permission": "You do not have permission to apply coupons",
+        "afterPayment": "A coupon cannot be added after a payment has been taken",
+        "locked": "This sale can no longer change. Start a new checkout"
+      }
     }
   }
 }

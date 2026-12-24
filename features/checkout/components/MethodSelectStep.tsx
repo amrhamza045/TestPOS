@@ -10,6 +10,7 @@ import { PaymentProvider } from '../../payments/services/PaymentServiceFactory';
 import { CheckoutModalHeader } from './CheckoutModalHeader';
 import { checkoutModalStyles as styles } from './checkoutModalStyles';
 import type { PaymentMethod } from './CheckoutModal';
+import { CouponField } from './CouponField';
 
 // ---------------------------------------------------------------------------
 // Provider → human-readable label + icon
@@ -96,6 +97,9 @@ interface MethodSelectStepProps {
   onConfirm: () => void;
   onSplit: () => void;
   onCancel: () => void;
+  /** Coupon entry; omit to hide the field. */
+  couponCode?: string;
+  onApplyCoupon?: (code: string) => Promise<void>;
 }
 
 /** Method-selection step — order summary card plus payment method radio list. */
@@ -119,6 +123,8 @@ export const MethodSelectStep: React.FC<MethodSelectStepProps> = ({
   onConfirm,
   onSplit,
   onCancel,
+  couponCode,
+  onApplyCoupon,
 }) => {
   const currency = useCurrency();
   const { t } = useTranslate();
@@ -150,6 +156,8 @@ export const MethodSelectStep: React.FC<MethodSelectStepProps> = ({
                 <Text style={styles.totalLabel}>{t('checkout.total')}</Text>
                 <Text style={styles.totalValue}>{formatMoney(orderTotal, currency.code)}</Text>
               </View>
+
+              {onApplyCoupon && <CouponField appliedCode={couponCode} disabled={isProcessing} onApply={onApplyCoupon} />}
 
               {/* Loyalty & Store Credit Info */}
               {customerEmail && (loyaltyPoints > 0 || storeCreditDollars > 0) && (

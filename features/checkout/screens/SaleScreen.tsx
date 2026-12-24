@@ -286,6 +286,8 @@ const SaleScreenContent: React.FC<SaleScreenProps> = ({ username = 'User', onLoc
         orderSubtotal={checkout.subtotal}
         orderTax={checkout.tax}
         itemCount={checkout.itemCount}
+        couponCode={checkout.couponCode}
+        onApplyCoupon={checkout.applyCoupon}
         onSelectPayment={selection => void checkout.handlePayment(selection)}
         onCancel={() => void checkout.handleCancelCheckout()}
         isProcessing={checkout.isProcessing || checkout.isDraftPending}

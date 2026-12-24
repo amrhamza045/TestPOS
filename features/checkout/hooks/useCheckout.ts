@@ -49,7 +49,7 @@ export function useCheckout({ platform, onSuccess }: UseCheckoutOptions = {}) {
   const logger = useLogger('useCheckout');
   const currency = useCurrency();
   const { basketItems, total: basketTotal, subtotal: basketSubtotal, tax: basketTax, itemCount, basket } = useBasketState();
-  const { clearBasket } = useBasketActions();
+  const { clearBasket, applyCoupon: applyBasketCoupon } = useBasketActions();
   const {
     currentOrder,
     startCheckout,
@@ -113,6 +113,27 @@ export function useCheckout({ platform, onSuccess }: UseCheckoutOptions = {}) {
       }
     },
     [basketItems.length, startCheckout, platform, currentOrder]
+  );
+
+  // ── Coupon at checkout ───────────────────────────────────────────────
+  // A coupon changes the total, so an open platform draft (which holds the
+  // amounts it was created with) is replaced by a fresh one. Refused once any
+  // tender has been taken, so money already collected is never re-priced.
+  const applyCoupon = useCallback(
+    async (code: string) => {
+      if (paymentLines.length > 0) {
+        throw new Error('pricing.coupon.errors.afterPayment');
+      }
+      if (currentOrder && currentOrder.status !== 'draft') {
+        throw new Error('pricing.coupon.errors.locked');
+      }
+      await applyBasketCoupon(code);
+      if (currentOrder?.status === 'draft') {
+        await cancelDraftOrder();
+        await startCheckout(platform);
+      }
+    },
+    [paymentLines.length, currentOrder, applyBasketCoupon, cancelDraftOrder, startCheckout, platform]
   );
 
   // ── Cancel draft — return to basket for editing ──────────────────────
@@ -610,6 +631,10 @@ export function useCheckout({ platform, onSuccess }: UseCheckoutOptions = {}) {
     // Actions
     handleStartCheckout,
     handleCancelCheckout,
+    /** Apply a coupon at checkout; throws the refusal so the form can show it. */
+    applyCoupon,
+    /** The coupon code currently applied to the basket, if any. */
+    couponCode: basket?.discountCode,
     handlePayment,
     clearError: () => setError(null),
     // Split tender

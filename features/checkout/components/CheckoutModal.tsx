@@ -47,6 +47,9 @@ interface CheckoutModalProps {
   loyaltyPoints?: number;
   /** Available store credit in dollars */
   storeCreditDollars?: number;
+  /** Coupon applied to the sale, and the handler that applies another one. */
+  couponCode?: string;
+  onApplyCoupon?: (code: string) => Promise<void>;
   /**
    * Fast-path tender picked on the tender bar (spec §4.7):
    * 'cash' opens straight into the cash-tender keypad; 'card' pre-selects the
@@ -85,6 +88,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = props => {
     storeCreditDollars = 0,
     initialTender = null,
     error = null,
+    couponCode,
+    onApplyCoupon,
   } = props;
 
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethod>('cash');
@@ -285,6 +290,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = props => {
       onConfirm={handleMethodConfirm}
       onSplit={() => setStep('split_tender')}
       onCancel={handleCancel}
+      couponCode={couponCode}
+      onApplyCoupon={onApplyCoupon}
     />
   );
 };

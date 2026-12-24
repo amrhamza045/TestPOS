@@ -62,6 +62,8 @@ export interface BasketActionsContextType {
   /** Merge properties onto one basket line (line note, sale-mode marker, …) */
   setLineProperties: (itemId: string, properties: Record<string, string>) => Promise<void>;
   applyDiscount: (code: string) => Promise<void>;
+  /** Like applyDiscount, but throws the refusal (invalid, expired, not allowed) so a form can show it. */
+  applyCoupon: (code: string) => Promise<void>;
   /** Returns false (and sets the basket error) when the redemption could not be applied. */
   applyRedemptionDiscount: (source: 'loyalty' | 'store_credit', amountDollars: number) => Promise<boolean>;
   removeDiscount: () => Promise<void>;
@@ -418,6 +420,21 @@ export const BasketActionsProvider = ({ children }: Readonly<{ children: ReactNo
     [state, user]
   );
 
+  const applyCoupon = useCallback(
+    async (code: string) => {
+      if (!state._containerRef.current) return;
+      if (!user?.id || !(await permissionService.can(user.id, 'discount:apply'))) {
+        throw new Error('Permission denied: discount:apply');
+      }
+      const newBasket = await state._containerRef.current.basketService.applyDiscount(code);
+      if (state._mountedRef.current) {
+        state._setBasket(newBasket);
+        state._setError(null);
+      }
+    },
+    [state, user]
+  );
+
   const removeDiscount = useCallback(async () => {
     if (!state._containerRef.current) return;
 
@@ -453,6 +470,7 @@ export const BasketActionsProvider = ({ children }: Readonly<{ children: ReactNo
       setSaleMode,
       setLineProperties,
       applyDiscount,
+      applyCoupon,
       applyRedemptionDiscount,
       removeDiscount,
       refreshBasket,
@@ -474,6 +492,7 @@ export const BasketActionsProvider = ({ children }: Readonly<{ children: ReactNo
       setSaleMode,
       setLineProperties,
       applyDiscount,
+      applyCoupon,
       applyRedemptionDiscount,
       removeDiscount,
       refreshBasket,
