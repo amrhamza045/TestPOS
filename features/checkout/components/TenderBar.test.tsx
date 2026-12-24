@@ -10,14 +10,14 @@ describe('TenderBar', () => {
   it('renders Cash and Card tender buttons and invokes onTender', async () => {
     const onTender = jest.fn();
     const tree = await renderUi(<TenderBar total={19.99} cardAvailable onTender={onTender} />);
-    expect(hasText(tree, 'Cash')).toBe(true);
+    expect(hasText(tree, 'checkout.tender.cash')).toBe(true);
     expect(hasText(tree, '£19.99')).toBe(true);
-    expect(hasText(tree, 'Card')).toBe(true);
+    expect(hasText(tree, 'checkout.tender.card')).toBe(true);
 
-    await pressByText(tree, 'Cash');
+    await pressByText(tree, 'checkout.tender.cash');
     expect(onTender).toHaveBeenCalledWith('cash');
 
-    await pressByText(tree, 'Card');
+    await pressByText(tree, 'checkout.tender.card');
     expect(onTender).toHaveBeenCalledWith('card');
   });
 });

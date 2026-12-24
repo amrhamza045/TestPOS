@@ -202,19 +202,28 @@
     "paymentSuccess": "تمت عملية الدفع بنجاح!",
     "paymentFailed": "فشلت عملية الدفع",
     "failedToCreateOrder": "فشل إنشاء الطلب",
-    "subtotal": "المجموع الفرعي:",
-    "tax": "الضريبة ({{rate}}%):",
-    "total": "الإجمالي:",
+    "subtotal": "المجموع الفرعي",
+    "tax": "الضريبة",
+    "total": "الإجمالي",
     "taxAtCheckout": "تُحسب عند الدفع",
     "totalBeforeTax": "الإجمالي قبل الضريبة",
     "sku": "رمز SKU: {{sku}}",
-    "pendingSync": "{{count}} طلب(ات) بانتظار المزامنة",
+    "pendingSync": "{{count}} بانتظار المزامنة",
     "syncComplete": "تمت مزامنة {{count}} طلب(ات) بنجاح",
     "syncFailed": "فشلت مزامنة {{count}} طلب(ات)",
     "noOrdersToSync": "لا توجد طلبات معلقة للمزامنة",
     "syncCompleteTitle": "اكتملت المزامنة",
     "syncFailedTitle": "فشلت المزامنة",
-    "noOrdersTitle": "لا توجد طلبات"
+    "noOrdersTitle": "لا توجد طلبات",
+    "loading": "جاري تحميل السلة...",
+    "emptyHint": "امسح باركود أو اضغط على منتج لإضافته",
+    "customer": "العميل",
+    "note": "ملاحظة",
+    "discount": "خصم",
+    "discountPctPlaceholder": "نسبة الخصم % (مثال 10)",
+    "discountAmtPlaceholder": "المبلغ ({{symbol}})",
+    "apply": "تطبيق",
+    "syncing": "جاري المزامنة..."
   },
   "checkout": {
     "completeOrder": "إتمام الطلب",
@@ -243,7 +252,20 @@
     "exact": "المبلغ بالضبط",
     "enterAmount": "أدخل المبلغ",
     "enterCashAmount": "أدخل المبلغ النقدي",
-    "confirmCash": "تأكيد الدفع النقدي (الباقي {{change}})"
+    "confirmCash": "تأكيد الدفع النقدي (الباقي {{change}})",
+    "tender": {
+      "cash": "نقدي",
+      "card": "بطاقة"
+    },
+    "saleState": {
+      "empty": "فارغ",
+      "building": "قيد الإعداد",
+      "paying": "جاري الدفع",
+      "paid": "مدفوع",
+      "needs-attention": "يتطلب إجراء",
+      "syncing": "مزامنة",
+      "drawer": "الدرج"
+    }
   },
   "errorBoundary": {
     "title": "حدث خطأ ما",
@@ -1258,5 +1280,43 @@
         "discarded": "ملغى"
       }
     }
+  },
+  "menu": {
+    "title": "القائمة",
+    "close": "إغلاق القائمة",
+    "open": "فتح القائمة",
+    "reprintReceipt": "إعادة طباعة آخر إيصال",
+    "shiftReport": "تقرير الوردية",
+    "syncOrders": "مزامنة الطلبات",
+    "inventory": "المخزون",
+    "lockRegister": "قفل الكاشير",
+    "logOut": "تسجيل الخروج"
+  },
+  "nav": {
+    "OrderHistory": "سجل الطلبات",
+    "Settings": "الإعدادات",
+    "Users": "إدارة المستخدمين",
+    "Refund": "استرداد",
+    "Printer": "الطابعة",
+    "PaymentTerminal": "جهاز الدفع",
+    "SyncQueue": "قائمة المزامنة",
+    "Reports": "التقارير",
+    "Theme": "المظهر",
+    "Exchange": "استبدال",
+    "PermissionSets": "مجموعات الصلاحيات",
+    "Customers": "العملاء",
+    "CustomerProfile": "ملف العميل",
+    "Vendors": "الموردون",
+    "PurchaseOrders": "أوامر الشراء",
+    "InventoryCount": "جرد المخزون",
+    "Procurement": "المشتريات",
+    "TransferOrders": "أوامر التحويل",
+    "VendorReturns": "مرتجعات الموردين",
+    "ReorderPointConfig": "نقاط إعادة الطلب",
+    "BarcodeLabelPrint": "طباعة الملصقات",
+    "StockMovements": "حركات المخزون"
+  },
+  "catalogue": {
+    "searchPlaceholder": "ابحث أو امسح باركود…"
   }
 }

@@ -19,6 +19,7 @@ import { lightColors, hitTarget } from '../../../shared/utils/theme';
 import { BasketBlockers } from './BasketBlockers';
 import { ECommercePlatform, isOnlinePlatform } from '../../../shared/utils/platforms';
 import { useCurrency } from '../../platform-clients/hooks/useCurrency';
+import { useTranslate } from '../../../shared/hooks/useTranslate';
 import CustomerSearchModal from '../../customers/components/CustomerSearchModal';
 import { PlatformCustomer } from '../../customers/services/customer/CustomerServiceInterface';
 import { BasketItem, useBasketState } from '../contexts/BasketStateProvider';
@@ -48,6 +49,7 @@ const FLASH_MS = 1200;
 
 export const BasketPanel: React.FC<BasketPanelProps> = ({ platform, onCheckout, onTender, inputMode = 'touch' }) => {
   const currency = useCurrency();
+  const { t } = useTranslate();
   const { isLoading, basket, basketItems } = useBasketState();
   const { incrementQuantity, decrementQuantity, removeFromBasket, setCustomer, setNote, setLineProperties, applyDiscount } =
     useBasketActions();
@@ -223,13 +225,13 @@ export const BasketPanel: React.FC<BasketPanelProps> = ({ platform, onCheckout, 
       {isLoading ? (
         <View style={styles.centered}>
           <ActivityIndicator size="large" color={lightColors.primary} />
-          <Text style={styles.loadingText}>Loading basket...</Text>
+          <Text style={styles.loadingText}>{t('basket.loading')}</Text>
         </View>
       ) : basketItems.length === 0 ? (
         <View style={styles.centered}>
           <MaterialIcons name="shopping-cart" size={48} color={lightColors.textSecondary} />
-          <Text style={styles.emptyText}>Your cart is empty</Text>
-          <Text style={styles.emptyHint}>Scan or tap a product to add it</Text>
+          <Text style={styles.emptyText}>{t('basket.empty')}</Text>
+          <Text style={styles.emptyHint}>{t('basket.emptyHint')}</Text>
         </View>
       ) : (
         <FlatList
@@ -294,7 +296,9 @@ export const BasketPanel: React.FC<BasketPanelProps> = ({ platform, onCheckout, 
           </Pressable>
           <TextInput
             style={[styles.orderNoteInput, { flex: 1, marginBottom: 0 }]}
-            placeholder={discountMode === 'pct' ? 'Discount % (e.g. 10)' : `Amount (${currency.symbol})`}
+            placeholder={
+              discountMode === 'pct' ? t('basket.discountPctPlaceholder') : t('basket.discountAmtPlaceholder', { symbol: currency.symbol })
+            }
             placeholderTextColor={lightColors.textHint}
             value={discountInput}
             onChangeText={setDiscountInput}
@@ -312,7 +316,7 @@ export const BasketPanel: React.FC<BasketPanelProps> = ({ platform, onCheckout, 
             style={[styles.metaButton, styles.metaButtonActive]}
             accessibilityRole="button"
           >
-            <Text style={{ color: lightColors.primary, fontWeight: '600' }}>Apply</Text>
+            <Text style={{ color: lightColors.primary, fontWeight: '600' }}>{t('basket.apply')}</Text>
           </Pressable>
         </View>
       )}

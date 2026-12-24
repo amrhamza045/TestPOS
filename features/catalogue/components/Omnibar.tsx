@@ -2,6 +2,7 @@ import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } f
 import { View, TextInput, Pressable, StyleSheet, ActivityIndicator, type TextInputInstance } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { lightColors, spacing, borderRadius, typography, interactionStyle } from '../../../shared/utils/theme';
+import { useTranslate } from '../../../shared/hooks/useTranslate';
 
 export interface OmnibarHandle {
   focus: () => void;
@@ -43,6 +44,7 @@ export const Omnibar = forwardRef<OmnibarHandle, OmnibarProps>(function Omnibar(
   ref
 ) {
   const inputRef = useRef<TextInputInstance>(null);
+  const { t } = useTranslate();
   const [expanded, setExpanded] = useState(!collapsed);
 
   useImperativeHandle(ref, () => ({
@@ -111,7 +113,7 @@ export const Omnibar = forwardRef<OmnibarHandle, OmnibarProps>(function Omnibar(
       <TextInput
         ref={inputRef}
         style={styles.input}
-        placeholder="Search or scan…"
+        placeholder={t('catalogue.searchPlaceholder')}
         placeholderTextColor={lightColors.textHint}
         value={value}
         onChangeText={onChangeText}

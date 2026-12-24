@@ -88,7 +88,7 @@ describe('BasketPanel', () => {
     expect(hasText(tree, 'Iced Latte')).toBe(true);
     expect(hasText(tree, '£8.97')).toBe(true);
 
-    await pressByText(tree, 'Cash');
+    await pressByText(tree, 'checkout.tender.cash');
     expect(onTender).toHaveBeenCalledWith('cash');
   });
 });

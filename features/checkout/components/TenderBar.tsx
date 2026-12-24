@@ -4,6 +4,7 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { lightColors, spacing, borderRadius, typography, interactionStyle } from '../../../shared/utils/theme';
 import { formatMoney } from '../../../shared/utils/money';
 import { useCurrency } from '../../platform-clients/hooks/useCurrency';
+import { useTranslate } from '../../../shared/hooks/useTranslate';
 import type { TenderShortcut } from '../hooks/useCheckout';
 
 interface TenderBarProps {
@@ -23,6 +24,7 @@ interface TenderBarProps {
  */
 const TenderBarInner: React.FC<TenderBarProps> = ({ total, disabled = false, cardAvailable = false, onTender, targetSize = 56 }) => {
   const currency = useCurrency();
+  const { t } = useTranslate();
   return (
     <View style={styles.bar}>
       <Pressable
@@ -40,7 +42,7 @@ const TenderBarInner: React.FC<TenderBarProps> = ({ total, disabled = false, car
       >
         <MaterialIcons name="payments" size={22} color={lightColors.textOnPrimary} />
         <Text style={styles.buttonLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
-          Cash
+          {t('checkout.tender.cash')}
         </Text>
         <Text style={styles.buttonAmount} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
           {formatMoney(total, currency.code)}
@@ -63,7 +65,7 @@ const TenderBarInner: React.FC<TenderBarProps> = ({ total, disabled = false, car
       >
         <MaterialIcons name="credit-card" size={22} color={lightColors.textOnPrimary} />
         <Text style={styles.buttonLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
-          Card
+          {t('checkout.tender.card')}
         </Text>
       </Pressable>
 

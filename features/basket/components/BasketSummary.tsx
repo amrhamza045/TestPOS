@@ -36,14 +36,14 @@ export const BasketSummary: React.FC<BasketSummaryProps> = ({
     <View style={styles.summary}>
       {unsyncedOrdersCount > 0 && (
         <Pressable style={state => [styles.syncBanner, !isSyncing && interactionStyle(state)]} onPress={onSync} disabled={isSyncing}>
-          <StatusBadge status="pending" label={isSyncing ? 'Syncing...' : `${unsyncedOrdersCount} pending sync`} />
+          <StatusBadge status="pending" label={isSyncing ? t('basket.syncing') : t('basket.pendingSync', { count: unsyncedOrdersCount })} />
           {isSyncing && <ActivityIndicator size="small" color={lightColors.textOnPrimary} />}
         </Pressable>
       )}
 
       <View style={styles.summaryRow}>
         <Text style={styles.summaryLabel} maxFontSizeMultiplier={1.5}>
-          Subtotal
+          {t('basket.subtotal')}
         </Text>
         <Text style={styles.summaryValue} maxFontSizeMultiplier={1.5}>
           {formatMoney(subtotal, currencyCode)}
@@ -51,7 +51,7 @@ export const BasketSummary: React.FC<BasketSummaryProps> = ({
       </View>
       <View style={styles.summaryRow}>
         <Text style={styles.summaryLabel} maxFontSizeMultiplier={1.5}>
-          Tax
+          {t('basket.tax')}
         </Text>
         <Text style={styles.summaryValue} maxFontSizeMultiplier={1.5}>
           {taxAtCheckout ? t('basket.taxAtCheckout') : formatMoney(tax, currencyCode)}
@@ -59,7 +59,7 @@ export const BasketSummary: React.FC<BasketSummaryProps> = ({
       </View>
       <View style={[styles.summaryRow, styles.totalRow]}>
         <Text style={styles.totalLabel} maxFontSizeMultiplier={1.5}>
-          {taxAtCheckout ? t('basket.totalBeforeTax') : 'Total'}
+          {taxAtCheckout ? t('basket.totalBeforeTax') : t('basket.total')}
         </Text>
         <Text style={styles.totalValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={1.5}>
           {formatMoney(total, currencyCode)}

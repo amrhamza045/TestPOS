@@ -4,6 +4,7 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { lightColors, spacing, borderRadius, typography, interactionStyle } from '../../../shared/utils/theme';
 import { getSaleStateInfo, type UserFacingSaleState } from '../utils/orderStateMapper';
+import { useTranslate } from '../../../shared/hooks/useTranslate';
 import { Omnibar, OmnibarHandle } from '../../catalogue/components/Omnibar';
 
 interface TopBarProps {
@@ -65,7 +66,9 @@ export const TopBar: React.FC<TopBarProps> = ({
   collapseOmnibar = false,
 }) => {
   const insets = useSafeAreaInsets();
+  const { t } = useTranslate();
   const stateInfo = getSaleStateInfo(saleState);
+  const stateLabel = t(`checkout.saleState.${saleState}`, { defaultValue: stateInfo.label });
 
   return (
     <View
@@ -125,7 +128,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           accessibilityRole="button"
         >
           <MaterialIcons name={isSyncing ? 'sync' : 'cloud-off'} size={14} color={lightColors.warning} />
-          <Text style={styles.syncBadgeText}>{isSyncing ? 'Syncing' : `${unsyncedCount}`}</Text>
+          <Text style={styles.syncBadgeText}>{isSyncing ? t('checkout.saleState.syncing') : `${unsyncedCount}`}</Text>
         </Pressable>
       )}
 
@@ -133,14 +136,14 @@ export const TopBar: React.FC<TopBarProps> = ({
       {isDrawerOpen === true && (
         <View style={[styles.badge, styles.drawerBadge]} accessibilityLabel="Cash drawer open">
           <MaterialIcons name="warning" size={14} color={lightColors.warning} />
-          <Text style={styles.syncBadgeText}>Drawer</Text>
+          <Text style={styles.syncBadgeText}>{t('checkout.saleState.drawer')}</Text>
         </View>
       )}
 
       {/* Sale-state chip */}
-      <View style={[styles.badge, { backgroundColor: stateInfo.bgColor }]} accessibilityLabel={`Sale state: ${stateInfo.label}`}>
+      <View style={[styles.badge, { backgroundColor: stateInfo.bgColor }]} accessibilityLabel={`Sale state: ${stateLabel}`}>
         <View style={[styles.stateDot, { backgroundColor: stateInfo.color }]} />
-        <Text style={[styles.stateText, { color: stateInfo.color }]}>{stateInfo.label}</Text>
+        <Text style={[styles.stateText, { color: stateInfo.color }]}>{stateLabel}</Text>
       </View>
 
       {/* Fulfilment-mode chip — only when more than one mode is enabled */}

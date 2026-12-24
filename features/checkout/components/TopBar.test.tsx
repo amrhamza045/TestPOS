@@ -25,7 +25,7 @@ describe('TopBar', () => {
     expect(hasText(tree, 'Till 1')).toBe(true);
     expect(hasText(tree, 'Alice')).toBe(true);
     expect(hasText(tree, '2')).toBe(true);
-    expect(hasText(tree, 'Drawer')).toBe(true);
+    expect(hasText(tree, 'checkout.saleState.drawer')).toBe(true);
     expect(hasText(tree, 'counter')).toBe(true);
 
     await pressByText(tree, 'counter');

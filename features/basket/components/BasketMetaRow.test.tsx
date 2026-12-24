@@ -14,7 +14,7 @@ describe('BasketMetaRow', () => {
   it('shows the add-customer button when no customer is attached', async () => {
     const onAddCustomer = jest.fn();
     const tree = await renderUi(<BasketMetaRow {...baseProps} onAddCustomer={onAddCustomer} />);
-    await pressByText(tree, 'Customer');
+    await pressByText(tree, 'basket.customer');
     expect(onAddCustomer).toHaveBeenCalledTimes(1);
   });
 
@@ -24,7 +24,7 @@ describe('BasketMetaRow', () => {
       <BasketMetaRow {...baseProps} customerEmail="sam@example.com" customerName="Sam" onRemoveCustomer={onRemoveCustomer} />
     );
     expect(hasText(tree, 'Sam')).toBe(true);
-    expect(hasText(tree, 'Customer')).toBe(false);
+    expect(hasText(tree, 'basket.customer')).toBe(false);
     const removeBtn = tree.root.findAll(n => n.props?.accessibilityLabel === 'Remove customer')[0];
     await removeBtn.props.onPress();
     expect(onRemoveCustomer).toHaveBeenCalledTimes(1);
@@ -33,7 +33,7 @@ describe('BasketMetaRow', () => {
   it('toggles the order note editor', async () => {
     const onToggleOrderNote = jest.fn();
     const tree = await renderUi(<BasketMetaRow {...baseProps} onToggleOrderNote={onToggleOrderNote} />);
-    await pressByText(tree, 'Note');
+    await pressByText(tree, 'basket.note');
     expect(onToggleOrderNote).toHaveBeenCalledTimes(1);
   });
 });

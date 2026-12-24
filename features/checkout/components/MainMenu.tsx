@@ -9,6 +9,7 @@ import { composeMoreMenu } from '../../../app/navigation/MoreMenuComposer';
 import { getPlatformCapabilities } from '../../../shared/utils/platformCapabilities';
 import { useEcommerceSettings } from '../../platform-clients/hooks/useEcommerceSettings';
 import { canAccessTab } from '../../../shared/utils/roleAccess';
+import { useTranslate } from '../../../shared/hooks/useTranslate';
 import type { UserRole } from '../../authentication/repositories/UserRepository';
 import type { ECommercePlatform } from '../../../shared/utils/platforms';
 import type { MainTabParamList, MoreStackParamList } from '../../../app/navigation/types';
@@ -47,6 +48,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   onSyncPress,
 }) => {
   const insets = useSafeAreaInsets();
+  const { t } = useTranslate();
   const navigation = useNavigation<BottomTabNavigationProp<MainTabParamList>>();
   const { ecommerceSettings } = useEcommerceSettings();
 
@@ -109,11 +111,11 @@ export const MainMenu: React.FC<MainMenuProps> = ({
           ]}
         >
           <View style={styles.header}>
-            <Text style={styles.title}>Menu</Text>
+            <Text style={styles.title}>{t('menu.title')}</Text>
             <Pressable
               style={interactionStyle}
               onPress={onClose}
-              accessibilityLabel="Close menu"
+              accessibilityLabel={t('menu.close')}
               accessibilityRole="button"
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             >
@@ -123,9 +125,9 @@ export const MainMenu: React.FC<MainMenuProps> = ({
 
           <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
             {/* Quick actions — real handlers only, never dead items */}
-            {quickAction('reprint', 'print', 'Reprint last receipt', onReprintReceipt)}
-            {quickAction('shift', 'assessment', 'Shift report', onShiftReport)}
-            {quickAction('sync', 'sync', 'Sync orders', onSyncPress, unsyncedCount)}
+            {quickAction('reprint', 'print', t('menu.reprintReceipt'), onReprintReceipt)}
+            {quickAction('shift', 'assessment', t('menu.shiftReport'), onShiftReport)}
+            {quickAction('sync', 'sync', t('menu.syncOrders'), onSyncPress, unsyncedCount)}
 
             {canAccessTab(userRole, 'Inventory') && (
               <Pressable
@@ -134,7 +136,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                 accessibilityRole="button"
               >
                 <MaterialIcons name="inventory" size={22} color={lightColors.primary} />
-                <Text style={styles.itemLabel}>Inventory</Text>
+                <Text style={styles.itemLabel}>{t('menu.inventory')}</Text>
               </Pressable>
             )}
 
@@ -156,7 +158,9 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                     color={disabled ? lightColors.textSecondary : lightColors.primary}
                   />
                   <View style={styles.itemLabelContainer}>
-                    <Text style={[styles.itemLabel, disabled && { color: lightColors.textSecondary }]}>{item.label}</Text>
+                    <Text style={[styles.itemLabel, disabled && { color: lightColors.textSecondary }]}>
+                      {t(`nav.${item.route}`, { defaultValue: item.label })}
+                    </Text>
                     {disabled && item.reason ? (
                       <Text style={styles.itemReason} numberOfLines={1}>
                         {item.reason}
@@ -180,7 +184,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
               accessibilityRole="button"
             >
               <MaterialIcons name="lock" size={22} color={lightColors.textPrimary} />
-              <Text style={styles.itemLabel}>Lock register</Text>
+              <Text style={styles.itemLabel}>{t('menu.lockRegister')}</Text>
             </Pressable>
             <Pressable
               style={state => [styles.item, interactionStyle(state)]}
@@ -191,7 +195,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
               accessibilityRole="button"
             >
               <MaterialIcons name="logout" size={22} color={lightColors.error} />
-              <Text style={[styles.itemLabel, { color: lightColors.error }]}>Log out</Text>
+              <Text style={[styles.itemLabel, { color: lightColors.error }]}>{t('menu.logOut')}</Text>
             </Pressable>
           </View>
         </View>

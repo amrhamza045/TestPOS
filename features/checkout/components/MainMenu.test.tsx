@@ -24,13 +24,13 @@ describe('MainMenu', () => {
         onSyncPress={jest.fn()}
       />
     );
-    expect(hasText(tree, 'Reprint last receipt')).toBe(true);
-    expect(hasText(tree, 'Inventory')).toBe(true);
+    expect(hasText(tree, 'menu.reprintReceipt')).toBe(true);
+    expect(hasText(tree, 'menu.inventory')).toBe(true);
 
-    await pressByText(tree, 'Lock register');
+    await pressByText(tree, 'menu.lockRegister');
     expect(onLock).toHaveBeenCalledTimes(1);
 
-    await pressByText(tree, 'Log out');
+    await pressByText(tree, 'menu.logOut');
     expect(onLogout).toHaveBeenCalledTimes(1);
   });
 });

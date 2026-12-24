@@ -11,6 +11,7 @@ import { getPlatformCapabilities } from '../../shared/utils/platformCapabilities
 import { useEcommerceSettings } from '../../features/platform-clients/hooks/useEcommerceSettings';
 import { setupProgressService } from '../../features/onboarding/services/SetupProgressService';
 import { useTheme } from '../../shared/contexts/ThemeProvider';
+import { useTranslate } from '../../shared/hooks/useTranslate';
 import { PermissionGate } from '../../features/authentication/components/PermissionGate';
 import type { ECommercePlatform } from '../../shared/utils/platforms';
 
@@ -184,6 +185,7 @@ interface MoreNavigatorProps {
  */
 export const MoreNavigator: React.FC<MoreNavigatorProps> = ({ userRole, onLogout }) => {
   const { colors } = useTheme();
+  const { t } = useTranslate();
   return (
     <Stack.Navigator
       id="MoreStack"
@@ -197,14 +199,14 @@ export const MoreNavigator: React.FC<MoreNavigatorProps> = ({ userRole, onLogout
       <Stack.Screen name="MoreMenu" options={{ headerShown: false }}>
         {props => <MoreMenuScreen {...props} userRole={userRole} onLogout={onLogout} />}
       </Stack.Screen>
-      <Stack.Screen name="OrderHistory" options={{ title: 'Order History' }}>
+      <Stack.Screen name="OrderHistory" options={{ title: t('nav.OrderHistory') }}>
         {props => (
           <Suspense fallback={<LazyFallback />}>
             <OrderHistoryScreen {...props} />
           </Suspense>
         )}
       </Stack.Screen>
-      <Stack.Screen name="Settings" options={{ title: 'Settings' }}>
+      <Stack.Screen name="Settings" options={{ title: t('nav.Settings') }}>
         {() => (
           <Suspense fallback={<LazyFallback />}>
             <PermissionGate action="settings:view">
@@ -213,7 +215,7 @@ export const MoreNavigator: React.FC<MoreNavigatorProps> = ({ userRole, onLogout
           </Suspense>
         )}
       </Stack.Screen>
-      <Stack.Screen name="Users" options={{ title: 'User Management' }}>
+      <Stack.Screen name="Users" options={{ title: t('nav.Users') }}>
         {() => (
           <Suspense fallback={<LazyFallback />}>
             <PermissionGate action="user:edit">
@@ -222,28 +224,28 @@ export const MoreNavigator: React.FC<MoreNavigatorProps> = ({ userRole, onLogout
           </Suspense>
         )}
       </Stack.Screen>
-      <Stack.Screen name="Refund" options={{ title: 'Refund' }}>
+      <Stack.Screen name="Refund" options={{ title: t('nav.Refund') }}>
         {() => (
           <Suspense fallback={<LazyFallback />}>
             <RefundScreen />
           </Suspense>
         )}
       </Stack.Screen>
-      <Stack.Screen name="Printer" options={{ title: 'Printer' }}>
+      <Stack.Screen name="Printer" options={{ title: t('nav.Printer') }}>
         {() => (
           <Suspense fallback={<LazyFallback />}>
             <PrinterScreen />
           </Suspense>
         )}
       </Stack.Screen>
-      <Stack.Screen name="PaymentTerminal" options={{ title: 'Payment Terminal' }}>
+      <Stack.Screen name="PaymentTerminal" options={{ title: t('nav.PaymentTerminal') }}>
         {props => (
           <Suspense fallback={<LazyFallback />}>
             <PaymentTerminalScreen {...props} />
           </Suspense>
         )}
       </Stack.Screen>
-      <Stack.Screen name="SyncQueue" options={{ title: 'Sync Queue' }}>
+      <Stack.Screen name="SyncQueue" options={{ title: t('nav.SyncQueue') }}>
         {() => (
           <Suspense fallback={<LazyFallback />}>
             <PermissionGate action="sync:retry">
@@ -252,7 +254,7 @@ export const MoreNavigator: React.FC<MoreNavigatorProps> = ({ userRole, onLogout
           </Suspense>
         )}
       </Stack.Screen>
-      <Stack.Screen name="Reports" options={{ title: 'Reports' }}>
+      <Stack.Screen name="Reports" options={{ title: t('nav.Reports') }}>
         {() => (
           <Suspense fallback={<LazyFallback />}>
             <PermissionGate action="report:view">
@@ -261,21 +263,21 @@ export const MoreNavigator: React.FC<MoreNavigatorProps> = ({ userRole, onLogout
           </Suspense>
         )}
       </Stack.Screen>
-      <Stack.Screen name="Theme" options={{ title: 'Theme' }}>
+      <Stack.Screen name="Theme" options={{ title: t('nav.Theme') }}>
         {() => (
           <Suspense fallback={<LazyFallback />}>
             <ThemeSettingsTab />
           </Suspense>
         )}
       </Stack.Screen>
-      <Stack.Screen name="Exchange" options={{ title: 'Exchange' }}>
+      <Stack.Screen name="Exchange" options={{ title: t('nav.Exchange') }}>
         {() => (
           <Suspense fallback={<LazyFallback />}>
             <ExchangeScreen />
           </Suspense>
         )}
       </Stack.Screen>
-      <Stack.Screen name="PermissionSets" options={{ title: 'Permission Sets' }}>
+      <Stack.Screen name="PermissionSets" options={{ title: t('nav.PermissionSets') }}>
         {() => (
           <Suspense fallback={<LazyFallback />}>
             <PermissionGate action="user:edit">
@@ -284,7 +286,7 @@ export const MoreNavigator: React.FC<MoreNavigatorProps> = ({ userRole, onLogout
           </Suspense>
         )}
       </Stack.Screen>
-      <Stack.Screen name="Customers" options={{ title: 'Customers' }}>
+      <Stack.Screen name="Customers" options={{ title: t('nav.Customers') }}>
         {() => (
           <Suspense fallback={<LazyFallback />}>
             <PermissionGate action="customer:edit">
@@ -293,7 +295,7 @@ export const MoreNavigator: React.FC<MoreNavigatorProps> = ({ userRole, onLogout
           </Suspense>
         )}
       </Stack.Screen>
-      <Stack.Screen name="CustomerProfile" options={{ title: 'Customer Profile' }}>
+      <Stack.Screen name="CustomerProfile" options={{ title: t('nav.CustomerProfile') }}>
         {() => (
           <Suspense fallback={<LazyFallback />}>
             <PermissionGate action="customer:edit">
@@ -302,7 +304,7 @@ export const MoreNavigator: React.FC<MoreNavigatorProps> = ({ userRole, onLogout
           </Suspense>
         )}
       </Stack.Screen>
-      <Stack.Screen name="Vendors" options={{ title: 'Vendors' }}>
+      <Stack.Screen name="Vendors" options={{ title: t('nav.Vendors') }}>
         {() => (
           <Suspense fallback={<LazyFallback />}>
             <PermissionGate action="purchase_order:create">
@@ -311,7 +313,7 @@ export const MoreNavigator: React.FC<MoreNavigatorProps> = ({ userRole, onLogout
           </Suspense>
         )}
       </Stack.Screen>
-      <Stack.Screen name="PurchaseOrders" options={{ title: 'Purchase Orders' }}>
+      <Stack.Screen name="PurchaseOrders" options={{ title: t('nav.PurchaseOrders') }}>
         {() => (
           <Suspense fallback={<LazyFallback />}>
             <PermissionGate action="purchase_order:create">
@@ -320,7 +322,7 @@ export const MoreNavigator: React.FC<MoreNavigatorProps> = ({ userRole, onLogout
           </Suspense>
         )}
       </Stack.Screen>
-      <Stack.Screen name="InventoryCount" options={{ title: 'Inventory Count' }}>
+      <Stack.Screen name="InventoryCount" options={{ title: t('nav.InventoryCount') }}>
         {() => (
           <Suspense fallback={<LazyFallback />}>
             <PermissionGate action="inventory:count">
@@ -329,7 +331,7 @@ export const MoreNavigator: React.FC<MoreNavigatorProps> = ({ userRole, onLogout
           </Suspense>
         )}
       </Stack.Screen>
-      <Stack.Screen name="Procurement" options={{ title: 'Purchases' }}>
+      <Stack.Screen name="Procurement" options={{ title: t('nav.Procurement') }}>
         {() => (
           <Suspense fallback={<LazyFallback />}>
             <PermissionGate action="purchase_order:create">
@@ -338,7 +340,7 @@ export const MoreNavigator: React.FC<MoreNavigatorProps> = ({ userRole, onLogout
           </Suspense>
         )}
       </Stack.Screen>
-      <Stack.Screen name="TransferOrders" options={{ title: 'Transfer Orders' }}>
+      <Stack.Screen name="TransferOrders" options={{ title: t('nav.TransferOrders') }}>
         {() => (
           <Suspense fallback={<LazyFallback />}>
             <PermissionGate action="inventory:adjust">
@@ -347,7 +349,7 @@ export const MoreNavigator: React.FC<MoreNavigatorProps> = ({ userRole, onLogout
           </Suspense>
         )}
       </Stack.Screen>
-      <Stack.Screen name="VendorReturns" options={{ title: 'Vendor Returns' }}>
+      <Stack.Screen name="VendorReturns" options={{ title: t('nav.VendorReturns') }}>
         {() => (
           <Suspense fallback={<LazyFallback />}>
             <PermissionGate action="inventory:adjust">
@@ -356,7 +358,7 @@ export const MoreNavigator: React.FC<MoreNavigatorProps> = ({ userRole, onLogout
           </Suspense>
         )}
       </Stack.Screen>
-      <Stack.Screen name="ReorderPointConfig" options={{ title: 'Reorder Points' }}>
+      <Stack.Screen name="ReorderPointConfig" options={{ title: t('nav.ReorderPointConfig') }}>
         {() => (
           <Suspense fallback={<LazyFallback />}>
             <PermissionGate action="inventory:adjust">
@@ -365,7 +367,7 @@ export const MoreNavigator: React.FC<MoreNavigatorProps> = ({ userRole, onLogout
           </Suspense>
         )}
       </Stack.Screen>
-      <Stack.Screen name="BarcodeLabelPrint" options={{ title: 'Print Labels' }}>
+      <Stack.Screen name="BarcodeLabelPrint" options={{ title: t('nav.BarcodeLabelPrint') }}>
         {() => (
           <Suspense fallback={<LazyFallback />}>
             <PermissionGate action="inventory:adjust">
@@ -374,7 +376,7 @@ export const MoreNavigator: React.FC<MoreNavigatorProps> = ({ userRole, onLogout
           </Suspense>
         )}
       </Stack.Screen>
-      <Stack.Screen name="StockMovements" options={{ title: 'Stock Movements' }}>
+      <Stack.Screen name="StockMovements" options={{ title: t('nav.StockMovements') }}>
         {() => (
           <Suspense fallback={<LazyFallback />}>
             <PermissionGate action="inventory:adjust">

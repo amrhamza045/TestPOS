@@ -29,7 +29,7 @@ describe('BasketSummary', () => {
   it('shows the sync banner and fires onSync', async () => {
     const onSync = jest.fn();
     const tree = await renderUi(<BasketSummary {...baseProps} unsyncedOrdersCount={3} onSync={onSync} />);
-    await pressByText(tree, '3 pending sync');
+    await pressByText(tree, 'basket.pendingSync');
     expect(onSync).toHaveBeenCalledTimes(1);
   });
 

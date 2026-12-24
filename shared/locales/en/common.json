@@ -202,19 +202,28 @@
     "paymentSuccess": "Payment completed successfully!",
     "paymentFailed": "Payment failed",
     "failedToCreateOrder": "Failed to create order",
-    "subtotal": "Subtotal:",
-    "tax": "Tax ({{rate}}%):",
-    "total": "Total:",
+    "subtotal": "Subtotal",
+    "tax": "Tax",
+    "total": "Total",
     "taxAtCheckout": "Calculated at checkout",
     "totalBeforeTax": "Total before tax",
     "sku": "SKU: {{sku}}",
-    "pendingSync": "{{count}} order(s) pending sync",
+    "pendingSync": "{{count}} pending sync",
     "syncComplete": "{{count}} order(s) synced successfully",
     "syncFailed": "{{count}} order(s) failed to sync",
     "noOrdersToSync": "No pending orders to sync",
     "syncCompleteTitle": "Sync Complete",
     "syncFailedTitle": "Sync Failed",
-    "noOrdersTitle": "No Orders"
+    "noOrdersTitle": "No Orders",
+    "loading": "Loading basket...",
+    "emptyHint": "Scan or tap a product to add it",
+    "customer": "Customer",
+    "note": "Note",
+    "discount": "Discount",
+    "discountPctPlaceholder": "Discount % (e.g. 10)",
+    "discountAmtPlaceholder": "Amount ({{symbol}})",
+    "apply": "Apply",
+    "syncing": "Syncing..."
   },
   "checkout": {
     "completeOrder": "Complete Order",
@@ -243,7 +252,20 @@
     "exact": "Exact",
     "enterAmount": "Enter amount",
     "enterCashAmount": "Enter Cash Amount",
-    "confirmCash": "Confirm Cash ({{change}} change)"
+    "confirmCash": "Confirm Cash ({{change}} change)",
+    "tender": {
+      "cash": "Cash",
+      "card": "Card"
+    },
+    "saleState": {
+      "empty": "Empty",
+      "building": "Building",
+      "paying": "Paying",
+      "paid": "Paid",
+      "needs-attention": "Action needed",
+      "syncing": "Syncing",
+      "drawer": "Drawer"
+    }
   },
   "errorBoundary": {
     "title": "Something went wrong",
@@ -1258,5 +1280,43 @@
         "discarded": "Discarded"
       }
     }
+  },
+  "menu": {
+    "title": "Menu",
+    "close": "Close menu",
+    "open": "Open menu",
+    "reprintReceipt": "Reprint last receipt",
+    "shiftReport": "Shift report",
+    "syncOrders": "Sync orders",
+    "inventory": "Inventory",
+    "lockRegister": "Lock register",
+    "logOut": "Log out"
+  },
+  "nav": {
+    "OrderHistory": "Order History",
+    "Settings": "Settings",
+    "Users": "User Management",
+    "Refund": "Refund",
+    "Printer": "Printer",
+    "PaymentTerminal": "Payment Terminal",
+    "SyncQueue": "Sync Queue",
+    "Reports": "Reports",
+    "Theme": "Theme",
+    "Exchange": "Exchange",
+    "PermissionSets": "Permission Sets",
+    "Customers": "Customers",
+    "CustomerProfile": "Customer Profile",
+    "Vendors": "Vendors",
+    "PurchaseOrders": "Purchase Orders",
+    "InventoryCount": "Inventory Count",
+    "Procurement": "Purchases",
+    "TransferOrders": "Transfer Orders",
+    "VendorReturns": "Vendor Returns",
+    "ReorderPointConfig": "Reorder Points",
+    "BarcodeLabelPrint": "Print Labels",
+    "StockMovements": "Stock Movements"
+  },
+  "catalogue": {
+    "searchPlaceholder": "Search or scan…"
   }
 }
