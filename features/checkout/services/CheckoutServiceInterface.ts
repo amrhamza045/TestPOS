@@ -12,7 +12,7 @@ export interface CheckoutServiceInterface {
     salesperson?: { id?: string; name?: string }
   ): Promise<LocalOrder>;
   markPaymentProcessing(orderId: string): Promise<LocalOrder>;
-  /** Return a 'processing' order to 'draft' so a failed payment can be retried */
+  /** Return a 'processing' order to its unpaid ('pending') state so a failed payment can be retried */
   revertToDraft(orderId: string): Promise<LocalOrder>;
   /**
    * Persist payment-attempt evidence (transaction id and/or tender lines)

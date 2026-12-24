@@ -1,4 +1,5 @@
 import { ECommercePlatform, isOnlinePlatform, PLATFORM_DISPLAY_NAMES } from '../../../shared/utils/platforms';
+import { isGiftCardProductId } from '../domain/tenderLine';
 import { toPlatformProductId, toPlatformVariantId } from '../../../shared/utils/platformIds';
 import { applyTaxQuote } from './taxQuote';
 import { Basket, BasketItem } from '../../basket/services/basket';
@@ -383,15 +384,18 @@ export class CheckoutService implements CheckoutServiceInterface {
   }
 
   /**
-   * Return a 'processing' order to 'draft' after a failed payment attempt so the
-   * cashier can retry or pick another tender method without losing the order.
+   * Return a 'processing' order to its unpaid state after a failed payment attempt,
+   * so the cashier can retry or pick another tender method without losing the order.
+   *
+   * The till's order table has no 'draft' status; an unpaid till order is 'pending'.
+   * (The method keeps its name for existing callers.)
    */
   async revertToDraft(orderId: string): Promise<LocalOrder> {
-    // Only a genuinely 'processing' order may go back to draft — a row
+    // Only a genuinely 'processing' order may go back to unpaid — a row
     // already 'paid' must NEVER become retryable again (CHK-01, F04).
     const row = await this.orderRepo.findById(orderId);
     if (row?.status === 'processing') {
-      await this.orderRepo.updateStatus(orderId, 'draft');
+      await this.orderRepo.updateStatus(orderId, 'pending');
     }
     const order = await this.getLocalOrder(orderId);
     if (!order) {
@@ -698,7 +702,8 @@ export class CheckoutService implements CheckoutServiceInterface {
 
     const items = await this.orderItemRepo.findByOrderId(orderId);
     const updates = items
-      .filter(item => item.quantity > 0)
+      // Gift cards sold at the till are not stock: they have no inventory row to deduct.
+      .filter(item => item.quantity > 0 && !isGiftCardProductId(item.product_id))
       .map(item => ({
         productId: item.product_id,
         variantId: item.variant_id ?? undefined,

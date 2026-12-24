@@ -20,6 +20,7 @@
     "invalid": "غير صالح",
     "retry": "إعادة المحاولة",
     "processing": "جاري المعالجة...",
+    "saved": "تم الحفظ",
     "saving": "جاري الحفظ...",
     "syncing": "جاري المزامنة...",
     "ready": "جاهز",
@@ -141,7 +142,69 @@
       "merchantId": "معرف التاجر",
       "required": "يرجى إدخال مفتاح Tap Payments API ومعرف التاجر."
     },
-    "syncInventory": "مزامنة المخزون"
+    "syncInventory": "مزامنة المخزون",
+    "tenders": {
+      "cash": "نقدًا",
+      "card": "بطاقة",
+      "store_credit": "رصيد المتجر",
+      "loyalty": "نقاط الولاء",
+      "gift_card": "بطاقة هدايا",
+      "terminal": "الجهاز"
+    },
+    "methods": {
+      "cashDescription": "قبول الدفع النقدي وحساب الباقي",
+      "tapToPay": "الدفع باللمس ({{provider}})",
+      "cardTerminal": "جهاز البطاقات ({{provider}})",
+      "nfcDescription": "يقرّب العميل البطاقة أو الجهاز للدفع",
+      "terminalDescription": "يقدّم العميل البطاقة إلى القارئ",
+      "terminalOffline": "الجهاز غير متصل — اضغط للاتصال",
+      "payWith": "الدفع بـ {{method}}"
+    },
+    "split": {
+      "title": "تقسيم الدفع",
+      "orderTotal": "إجمالي الطلب",
+      "collected": "المحصّل",
+      "remaining": "المتبقي",
+      "addPayment": "إضافة دفعة",
+      "amountPlaceholder": "المبلغ (بحد أقصى {{amount}})",
+      "amountLabel": "مبلغ الدفعة المقسّمة",
+      "removeLine": "إزالة سطر الدفع",
+      "completeSale": "إتمام البيع",
+      "credit": "رصيد ({{amount}})",
+      "points": "نقاط ({{points}})"
+    },
+    "giftCard": {
+      "title": "بطاقة هدايا",
+      "sell": "بيع بطاقة هدايا",
+      "checkBalance": "التحقق من الرصيد",
+      "amount": "المبلغ ({{currency}})",
+      "sellHint": "تُنشأ البطاقة عند دفع هذا البيع.",
+      "code": "رمز بطاقة الهدايا",
+      "codePlaceholder": "رمز بطاقة الهدايا",
+      "balance": "الرصيد: {{amount}}",
+      "check": "تحقق",
+      "addToSale": "إضافة إلى البيع",
+      "productName": "بطاقة هدايا",
+      "issuedTitle": "تم إصدار بطاقة الهدايا",
+      "issuedBody": "أعطِ هذا الرمز للعميل:\n{{codes}}",
+      "errors": {
+        "invalidAmount": "أدخل مبلغًا أكبر من صفر",
+        "notFound": "بطاقة الهدايا غير موجودة",
+        "noBalance": "لا يوجد رصيد متبقٍ في بطاقة الهدايا هذه",
+        "alreadyReversed": "تم عكس هذا الاسترداد بالفعل",
+        "notRedeemable": "لا يوجد استرداد لبطاقة الهدايا لعكسه",
+        "codeRequired": "أدخل رمز بطاقة الهدايا",
+        "issueFailed": "تعذّر إنشاء بطاقة الهدايا",
+        "generic": "فشل إجراء بطاقة الهدايا"
+      }
+    },
+    "redemption": {
+      "reversalFailed": "تعذّر إعادة بعض النقاط أو رصيد المتجر أو رصيد بطاقة الهدايا. تحقّق من رصيد العميل قبل المتابعة."
+    },
+    "cardVoid": {
+      "confirmCancel": "تعذّر إلغاء معاملة البطاقة ({{ids}}). راجع جهاز الدفع. اضغط الإلغاء مرة أخرى للتأكيد وترك المعاملة للإلغاء اليدوي.",
+      "removeFailed": "تعذّر إلغاء معاملة البطاقة {{id}}، لذلك بقي السطر. ألغِ المعاملة من جهاز الدفع أولاً."
+    }
   },
   "summary": {
     "title": "ملخص الإعداد",
@@ -243,7 +306,19 @@
     "exact": "المبلغ بالضبط",
     "enterAmount": "أدخل المبلغ",
     "enterCashAmount": "أدخل المبلغ النقدي",
-    "confirmCash": "تأكيد الدفع النقدي (الباقي {{change}})"
+    "confirmCash": "تأكيد الدفع النقدي (الباقي {{change}})",
+    "loyaltyPointsAvailable": "{{points}} نقطة ولاء متاحة",
+    "storeCreditAvailable": "رصيد متجر بقيمة {{amount}} متاح",
+    "customer": {
+      "title": "العميل",
+      "phoneCustomer": "عميل برقم الهاتف",
+      "firstVisit": "الزيارة الأولى",
+      "visits": "الزيارات",
+      "totalSpend": "إجمالي الإنفاق",
+      "usualSize": "المقاس المعتاد",
+      "recent": "آخر المشتريات",
+      "itemCount": "{{count}} قطعة"
+    }
   },
   "errorBoundary": {
     "title": "حدث خطأ ما",
@@ -432,7 +507,14 @@
       "maxSyncRetries": "الحد الأقصى لمحاولات المزامنة",
       "drawerOpenOnCash": "فتح الدرج عند الدفع النقدي",
       "saved": "تم تحديث إعدادات نقطة البيع.",
-      "saveError": "فشل حفظ الإعدادات."
+      "saveError": "فشل حفظ الإعدادات.",
+      "payments": {
+        "title": "طرق الدفع",
+        "description": "اختر طرق الدفع التي يقبلها الكاشير. الطريقة الافتراضية تُختار مسبقًا عند الدفع.",
+        "noneEnabled": "فعّل طريقة دفع واحدة على الأقل.",
+        "enabled": "تفعيل {{tender}}",
+        "default": "الطريقة الافتراضية"
+      }
     },
     "offline": {
       "title": "إدارة وضع عدم الاتصال",
@@ -599,7 +681,17 @@
     "offlineDescription": "أدخل البريد الإلكتروني للعميل لربطه بهذا الطلب.",
     "emailPlaceholder": "customer@example.com",
     "emailLabel": "البريد الإلكتروني للعميل",
-    "attachEmail": "إرفاق البريد"
+    "attachEmail": "إرفاق البريد",
+    "phone": {
+      "title": "إضافة سريعة برقم الهاتف",
+      "placeholder": "رقم الهاتف",
+      "label": "رقم الهاتف",
+      "namePlaceholder": "الاسم (اختياري)",
+      "nameLabel": "اسم العميل",
+      "add": "إضافة العميل",
+      "invalid": "أدخل رقم هاتف صحيحًا",
+      "failed": "تعذّر حفظ العميل"
+    }
   },
   "notifications": {
     "title": "الإشعارات",

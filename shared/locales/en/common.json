@@ -20,6 +20,7 @@
     "invalid": "Invalid",
     "retry": "Try Again",
     "processing": "Processing...",
+    "saved": "Saved",
     "saving": "Saving...",
     "syncing": "Syncing...",
     "ready": "Ready",
@@ -141,7 +142,69 @@
       "merchantId": "Merchant ID",
       "required": "Please enter both Tap Payments API Key and Merchant ID."
     },
-    "syncInventory": "Sync Inventory"
+    "syncInventory": "Sync Inventory",
+    "tenders": {
+      "cash": "Cash",
+      "card": "Card",
+      "store_credit": "Store credit",
+      "loyalty": "Loyalty points",
+      "gift_card": "Gift card",
+      "terminal": "Terminal"
+    },
+    "methods": {
+      "cashDescription": "Accept physical cash and calculate change",
+      "tapToPay": "Tap to Pay ({{provider}})",
+      "cardTerminal": "Card Terminal ({{provider}})",
+      "nfcDescription": "Customer taps card or device to pay",
+      "terminalDescription": "Customer presents card to the reader",
+      "terminalOffline": "Terminal not connected — tap to connect",
+      "payWith": "Pay with {{method}}"
+    },
+    "split": {
+      "title": "Split Payment",
+      "orderTotal": "Order Total",
+      "collected": "Collected",
+      "remaining": "Remaining",
+      "addPayment": "Add Payment",
+      "amountPlaceholder": "Amount (max {{amount}})",
+      "amountLabel": "Split payment amount",
+      "removeLine": "Remove payment line",
+      "completeSale": "Complete Sale",
+      "credit": "Credit ({{amount}})",
+      "points": "Points ({{points}})"
+    },
+    "giftCard": {
+      "title": "Gift card",
+      "sell": "Sell gift card",
+      "checkBalance": "Check balance",
+      "amount": "Amount ({{currency}})",
+      "sellHint": "The card is created when this sale is paid.",
+      "code": "Gift card code",
+      "codePlaceholder": "Gift card code",
+      "balance": "Balance: {{amount}}",
+      "check": "Check",
+      "addToSale": "Add to sale",
+      "productName": "Gift card",
+      "issuedTitle": "Gift card issued",
+      "issuedBody": "Give this code to the customer:\n{{codes}}",
+      "errors": {
+        "invalidAmount": "Enter an amount above zero",
+        "notFound": "Gift card not found",
+        "noBalance": "This gift card has no balance left",
+        "alreadyReversed": "This redemption has already been reversed",
+        "notRedeemable": "No gift card redemption to reverse",
+        "codeRequired": "Enter the gift card code",
+        "issueFailed": "Gift card could not be created",
+        "generic": "Gift card action failed"
+      }
+    },
+    "redemption": {
+      "reversalFailed": "Some points, store credit or gift card balance could not be put back. Check the customer's balance before continuing."
+    },
+    "cardVoid": {
+      "confirmCancel": "A card charge could not be voided ({{ids}}). Check the terminal. Cancel again to confirm and leave it for manual reversal.",
+      "removeFailed": "The card charge {{id}} could not be voided, so the line was kept. Reverse it on the terminal first."
+    }
   },
   "summary": {
     "title": "Onboarding Summary",
@@ -243,7 +306,19 @@
     "exact": "Exact",
     "enterAmount": "Enter amount",
     "enterCashAmount": "Enter Cash Amount",
-    "confirmCash": "Confirm Cash ({{change}} change)"
+    "confirmCash": "Confirm Cash ({{change}} change)",
+    "loyaltyPointsAvailable": "{{points}} loyalty points available",
+    "storeCreditAvailable": "{{amount}} store credit available",
+    "customer": {
+      "title": "Customer",
+      "phoneCustomer": "Phone customer",
+      "firstVisit": "First visit",
+      "visits": "Visits",
+      "totalSpend": "Total spend",
+      "usualSize": "Usual size",
+      "recent": "Recent purchases",
+      "itemCount": "{{count}} items"
+    }
   },
   "errorBoundary": {
     "title": "Something went wrong",
@@ -432,7 +507,14 @@
       "maxSyncRetries": "Max Sync Retries",
       "drawerOpenOnCash": "Open drawer on cash payment",
       "saved": "POS configuration updated.",
-      "saveError": "Failed to save configuration."
+      "saveError": "Failed to save configuration.",
+      "payments": {
+        "title": "Payment methods",
+        "description": "Choose which payment methods cashiers can take. The default is preselected at checkout.",
+        "noneEnabled": "Turn on at least one payment method.",
+        "enabled": "{{tender}} enabled",
+        "default": "Default method"
+      }
     },
     "offline": {
       "title": "Offline Mode Management",
@@ -599,7 +681,17 @@
     "offlineDescription": "Enter the customer's email address to attach it to this order.",
     "emailPlaceholder": "customer@example.com",
     "emailLabel": "Customer email address",
-    "attachEmail": "Attach Email"
+    "attachEmail": "Attach Email",
+    "phone": {
+      "title": "Quick add by phone",
+      "placeholder": "Phone number",
+      "label": "Phone number",
+      "namePlaceholder": "Name (optional)",
+      "nameLabel": "Customer name",
+      "add": "Add customer",
+      "invalid": "Enter a valid phone number",
+      "failed": "Customer could not be saved"
+    }
   },
   "notifications": {
     "title": "Notifications",

@@ -2,6 +2,7 @@
 
 import { KeyValueRepository } from '../../../../shared/repositories/KeyValueRepository';
 import type { FiscalJurisdiction } from '../../../fiscal/services/FiscalServiceInterface';
+import type { TenderMethod } from '../../../payments/domain/tenders';
 
 export interface POSConfig {
   taxRate: number;
@@ -26,6 +27,10 @@ export interface POSConfig {
   saleNoteChips?: string[];
   /** Delay before the sale screen returns to a clean state after payment, ms (default 3000) */
   saleAutoNewSaleDelayMs?: number;
+  /** Tenders switched on at this store. Absent = all of them. */
+  paymentTendersEnabled?: TenderMethod[];
+  /** Tender preselected at checkout, when it is switched on. */
+  paymentTenderDefault?: TenderMethod;
   /** Order total at or above which manager approval is required (absent = no gate) */
   checkoutHighValueThreshold?: number;
   // ── Fiscal (docs/features/fiscal) ──
@@ -72,6 +77,8 @@ export const SETTINGS_KEYS: Record<keyof POSConfig, string> = {
   saleNoteChips: 'sale.noteChips',
   saleAutoNewSaleDelayMs: 'sale.autoNewSaleDelayMs',
   checkoutHighValueThreshold: 'checkout.highValueThreshold',
+  paymentTendersEnabled: 'payments.tendersEnabled',
+  paymentTenderDefault: 'payments.tenderDefault',
   fiscalEnabled: 'fiscal.enabled',
   fiscalJurisdiction: 'fiscal.jurisdiction',
   fiscalChainScope: 'fiscal.chainScope',

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, Modal, Pressable, ScrollView, TextInput } from 'react-native';
 import { formatMoney, sumMoney, subtractMoney } from '../../../shared/utils/money';
 import { lightColors, interactionStyle } from '../../../shared/utils/theme';
@@ -7,25 +7,39 @@ import { useCurrency } from '../../platform-clients/hooks/useCurrency';
 import { useTranslate } from '../../../shared/hooks/useTranslate';
 import type { PaymentLine as OrderPaymentLine } from '../../orders-sync/services/order/order';
 import type { PaymentMode } from '../../payments/hooks/usePayment';
+import type { TenderMethod } from '../../payments/domain/tenders';
+import { normalizeGiftCardCode } from '../../payments/domain/tenders';
 import { CheckoutModalHeader } from './CheckoutModalHeader';
 import { checkoutModalStyles as styles } from './checkoutModalStyles';
 import type { PaymentMethod } from './CheckoutModal';
+import type { TenderLineInput } from '../domain/tenderLine';
 
-const methodLabel = (m: PaymentMethod | 'card_terminal') => {
+/** Button id used by the split-tender picker for each tender. */
+const TENDER_BUTTON: Record<TenderMethod, PaymentMethod> = {
+  cash: 'cash',
+  card: 'terminal',
+  store_credit: 'store_credit',
+  loyalty: 'loyalty',
+  gift_card: 'gift_card',
+};
+
+/** Translation key for a payment line's method. */
+const lineMethodKey = (m: PaymentMethod | 'card_terminal' | 'gift_card'): string => {
   switch (m) {
     case 'cash':
-      return '💵 Cash';
+      return 'payment.tenders.cash';
     case 'card':
-      return '💳 Card';
     case 'terminal':
     case 'card_terminal':
-      return '📱 Terminal';
+      return 'payment.tenders.card';
     case 'store_credit':
-      return '🎁 Store Credit';
+      return 'payment.tenders.store_credit';
     case 'loyalty':
-      return '⭐ Loyalty Points';
+      return 'payment.tenders.loyalty';
+    case 'gift_card':
+      return 'payment.tenders.gift_card';
     default:
-      return m;
+      return 'payment.tenders.card';
   }
 };
 
@@ -38,12 +52,14 @@ interface SplitTenderStepProps {
   splitMethod: PaymentMethod;
   onSplitMethodChange: (method: PaymentMethod) => void;
   paymentMode: PaymentMode;
+  /** Tenders the store has switched on. */
+  enabledTenders?: TenderMethod[];
   customerEmail?: string;
   loyaltyPoints: number;
   storeCreditDollars: number;
   error: string | null;
   isProcessing: boolean;
-  onAddPaymentLine?: (line: Omit<OrderPaymentLine, 'id' | 'processedAt'>) => void;
+  onAddPaymentLine?: (line: TenderLineInput) => void;
   onRemovePaymentLine?: (lineId: string) => void;
   onCompleteSplit?: () => void;
   onBack: () => void;
@@ -60,6 +76,7 @@ export const SplitTenderStep: React.FC<SplitTenderStepProps> = ({
   splitMethod,
   onSplitMethodChange,
   paymentMode,
+  enabledTenders = ['cash', 'card', 'store_credit', 'loyalty', 'gift_card'],
   customerEmail,
   loyaltyPoints,
   storeCreditDollars,
@@ -73,32 +90,50 @@ export const SplitTenderStep: React.FC<SplitTenderStepProps> = ({
 }) => {
   const currency = useCurrency();
   const { t } = useTranslate();
+  const [giftCardCode, setGiftCardCode] = useState('');
   const collected = sumMoney(paymentLines.filter(p => p.amount > 0).map(p => p.amount));
   const remaining = Math.max(0, subtractMoney(orderTotal, collected));
   const splitAmount = parseFloat(splitAmountStr) || 0;
   const isSplitAmountValid = splitAmount > 0 && splitAmount <= remaining + 0.001;
   const isSettled = remaining <= 0.01;
 
+  // Which tenders this sale can take right now.
+  const offered = enabledTenders.filter(tender => {
+    if (tender === 'card') return paymentMode !== 'cash_only';
+    if (tender === 'store_credit') return !!customerEmail && storeCreditDollars > 0;
+    if (tender === 'loyalty') return !!customerEmail && loyaltyPoints > 0;
+    return true;
+  });
+
+  const isGiftCard = splitMethod === 'gift_card';
+  const needsCode = isGiftCard && giftCardCode.trim().length === 0;
+
   const handleAddSplitLine = () => {
-    if (!isSplitAmountValid || !onAddPaymentLine) return;
-    const mappedMethod = splitMethod === 'terminal' ? 'card_terminal' : splitMethod;
+    if (!isSplitAmountValid || !onAddPaymentLine || needsCode) return;
+    const mappedMethod: TenderLineInput['method'] = splitMethod === 'terminal' ? 'card_terminal' : splitMethod;
 
     // For cash, the hook will trigger cash tendering
     // For card/terminal, the hook will process payment
-    onAddPaymentLine({ method: mappedMethod, amount: splitAmount });
+    // For a gift card, the hook redeems the card using the typed code
+    onAddPaymentLine({
+      method: mappedMethod,
+      amount: splitAmount,
+      ...(isGiftCard ? { giftCardCode: normalizeGiftCardCode(giftCardCode) } : {}),
+    });
     onSplitAmountChange('');
+    if (isGiftCard) setGiftCardCode('');
   };
 
   return (
     <Modal visible={visible} animationType="slide" transparent statusBarTranslucent>
       <View style={styles.overlay}>
         <View style={styles.modal}>
-          <CheckoutModalHeader title="Split Payment" onBack={onBack} onClose={onCancel} disabled={isProcessing} />
+          <CheckoutModalHeader title={t('payment.split.title')} onBack={onBack} onClose={onCancel} disabled={isProcessing} />
 
           <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
             {/* Order total */}
             <View style={styles.amountDueRow}>
-              <Text style={styles.amountDueLabel}>Order Total</Text>
+              <Text style={styles.amountDueLabel}>{t('payment.split.orderTotal')}</Text>
               <Text style={styles.amountDueValue}>{formatMoney(orderTotal, currency.code)}</Text>
             </View>
 
@@ -107,13 +142,13 @@ export const SplitTenderStep: React.FC<SplitTenderStepProps> = ({
               <View style={styles.splitLinesContainer}>
                 {paymentLines.map(line => (
                   <View key={line.id} style={styles.splitLine}>
-                    <Text style={styles.splitLineMethod}>{methodLabel(line.method as PaymentMethod)}</Text>
+                    <Text style={styles.splitLineMethod}>{t(lineMethodKey(line.method as PaymentMethod))}</Text>
                     <Text style={styles.splitLineAmount}>{formatMoney(line.amount, currency.code)}</Text>
                     {onRemovePaymentLine && (
                       <Pressable
                         onPress={() => onRemovePaymentLine(line.id)}
                         style={state => [styles.splitLineRemove, interactionStyle(state)]}
-                        accessibilityLabel="Remove payment line"
+                        accessibilityLabel={t('payment.split.removeLine')}
                         accessibilityRole="button"
                       >
                         <Text style={styles.splitLineRemoveText}>✕</Text>
@@ -127,11 +162,11 @@ export const SplitTenderStep: React.FC<SplitTenderStepProps> = ({
             {/* Running totals */}
             <View style={styles.splitTotalsRow}>
               <View style={styles.splitTotalItem}>
-                <Text style={styles.splitTotalLabel}>Collected</Text>
+                <Text style={styles.splitTotalLabel}>{t('payment.split.collected')}</Text>
                 <Text style={[styles.splitTotalValue, { color: lightColors.success }]}>{formatMoney(collected, currency.code)}</Text>
               </View>
               <View style={styles.splitTotalItem}>
-                <Text style={styles.splitTotalLabel}>Remaining</Text>
+                <Text style={styles.splitTotalLabel}>{t('payment.split.remaining')}</Text>
                 <Text style={[styles.splitTotalValue, { color: remaining > 0.01 ? lightColors.error : lightColors.success }]}>
                   {formatMoney(remaining, currency.code)}
                 </Text>
@@ -141,29 +176,34 @@ export const SplitTenderStep: React.FC<SplitTenderStepProps> = ({
             {/* Add payment line */}
             {!isSettled && (
               <View style={styles.splitAddSection}>
-                <Text style={styles.sectionTitle}>Add Payment</Text>
+                <Text style={styles.sectionTitle}>{t('payment.split.addPayment')}</Text>
                 <View style={styles.splitMethodRow}>
-                  {(['cash', ...(paymentMode !== 'cash_only' ? ['terminal'] : [])] as PaymentMethod[]).map(m => (
-                    <Pressable
-                      key={m}
-                      style={state => [
-                        [styles.splitMethodButton, splitMethod === m && styles.splitMethodButtonSelected],
-                        interactionStyle(state),
-                      ]}
-                      onPress={() => onSplitMethodChange(m)}
-                      accessibilityRole="radio"
-                      accessibilityState={{ selected: splitMethod === m }}
-                    >
-                      <Text style={[styles.splitMethodButtonText, splitMethod === m && styles.splitMethodButtonTextSelected]}>
-                        {methodLabel(m)}
-                      </Text>
-                    </Pressable>
-                  ))}
+                  {offered
+                    .filter(tender => tender === 'cash' || tender === 'card' || tender === 'gift_card')
+                    .map(tender => {
+                      const m = TENDER_BUTTON[tender];
+                      return (
+                        <Pressable
+                          key={tender}
+                          style={state => [
+                            [styles.splitMethodButton, splitMethod === m && styles.splitMethodButtonSelected],
+                            interactionStyle(state),
+                          ]}
+                          onPress={() => onSplitMethodChange(m)}
+                          accessibilityRole="radio"
+                          accessibilityState={{ selected: splitMethod === m }}
+                        >
+                          <Text style={[styles.splitMethodButtonText, splitMethod === m && styles.splitMethodButtonTextSelected]}>
+                            {t(`payment.tenders.${tender}`)}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
                 </View>
                 {/* Store Credit / Loyalty buttons (only if customer attached and balance available) */}
-                {customerEmail && (storeCreditDollars > 0 || loyaltyPoints > 0) && (
+                {offered.includes('store_credit') || offered.includes('loyalty') ? (
                   <View style={styles.splitMethodRow}>
-                    {storeCreditDollars > 0 && (
+                    {offered.includes('store_credit') && (
                       <Pressable
                         style={state => [
                           [styles.splitMethodButton, splitMethod === 'store_credit' && styles.splitMethodButtonSelected],
@@ -176,11 +216,11 @@ export const SplitTenderStep: React.FC<SplitTenderStepProps> = ({
                         <Text
                           style={[styles.splitMethodButtonText, splitMethod === 'store_credit' && styles.splitMethodButtonTextSelected]}
                         >
-                          🎁 Credit ({formatMoney(storeCreditDollars, currency.code)})
+                          {t('payment.split.credit', { amount: formatMoney(storeCreditDollars, currency.code) })}
                         </Text>
                       </Pressable>
                     )}
-                    {loyaltyPoints > 0 && (
+                    {offered.includes('loyalty') && (
                       <Pressable
                         style={state => [
                           [styles.splitMethodButton, splitMethod === 'loyalty' && styles.splitMethodButtonSelected],
@@ -191,26 +231,37 @@ export const SplitTenderStep: React.FC<SplitTenderStepProps> = ({
                         accessibilityState={{ selected: splitMethod === 'loyalty' }}
                       >
                         <Text style={[styles.splitMethodButtonText, splitMethod === 'loyalty' && styles.splitMethodButtonTextSelected]}>
-                          ⭐ Points ({loyaltyPoints})
+                          {t('payment.split.points', { points: loyaltyPoints })}
                         </Text>
                       </Pressable>
                     )}
                   </View>
+                ) : null}
+                {isGiftCard && (
+                  <TextInput
+                    style={styles.splitAmountInput}
+                    value={giftCardCode}
+                    onChangeText={setGiftCardCode}
+                    placeholder={t('payment.giftCard.codePlaceholder')}
+                    autoCapitalize="characters"
+                    autoCorrect={false}
+                    accessibilityLabel={t('payment.giftCard.code')}
+                  />
                 )}
                 <TextInput
                   style={styles.splitAmountInput}
                   value={splitAmountStr}
                   onChangeText={onSplitAmountChange}
-                  placeholder={`Amount (max ${formatMoney(remaining, currency.code)})`}
+                  placeholder={t('payment.split.amountPlaceholder', { amount: formatMoney(remaining, currency.code) })}
                   keyboardType="decimal-pad"
-                  accessibilityLabel="Split payment amount"
+                  accessibilityLabel={t('payment.split.amountLabel')}
                 />
                 <Button
-                  title="Add Payment"
+                  title={t('payment.split.addPayment')}
                   variant="primary"
                   fullWidth
                   onPress={handleAddSplitLine}
-                  disabled={!isSplitAmountValid || isProcessing}
+                  disabled={!isSplitAmountValid || isProcessing || needsCode}
                 />
               </View>
             )}
@@ -223,7 +274,7 @@ export const SplitTenderStep: React.FC<SplitTenderStepProps> = ({
               </Text>
             )}
             <Button
-              title={isProcessing ? t('common.processing') : 'Complete Sale'}
+              title={isProcessing ? t('common.processing') : t('payment.split.completeSale')}
               variant="success"
               size="lg"
               fullWidth

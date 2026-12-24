@@ -7,7 +7,7 @@ const logger = LoggerFactory.getInstance().createLogger('dbSchema');
  * Current database schema version.
  * Bump this number and add a migration block whenever the schema changes.
  */
-export const LATEST_DB_VERSION = 21;
+export const LATEST_DB_VERSION = 22;
 
 /**
  * Initialise (or migrate) the database schema.
@@ -1279,6 +1279,36 @@ async function migrateDatabase(db: SQLiteDatabase, fromVersion: number, toVersio
         );
       `);
       await db.runAsync(`CREATE INDEX IF NOT EXISTS idx_promotions_active ON promotions(active, priority);`);
+    }
+
+    // ── v22 – Gift cards: balance per card, and a ledger of every movement ──
+    if (fromVersion < 22) {
+      logger.info('Applying v22: gift cards…');
+      // A card's balance can never go negative: the CHECK is the last line of defence
+      // behind the service's lock.
+      await db.runAsync(`
+        CREATE TABLE IF NOT EXISTS gift_cards (
+          code           TEXT PRIMARY KEY NOT NULL,
+          initial_cents  INTEGER NOT NULL CHECK(initial_cents > 0),
+          balance_cents  INTEGER NOT NULL CHECK(balance_cents >= 0),
+          status         TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active', 'void')),
+          issued_to_email TEXT,
+          created_at     INTEGER NOT NULL,
+          updated_at     INTEGER NOT NULL
+        );
+      `);
+      await db.runAsync(`
+        CREATE TABLE IF NOT EXISTS gift_card_ledger (
+          id           TEXT PRIMARY KEY NOT NULL,
+          code         TEXT NOT NULL REFERENCES gift_cards(code),
+          kind         TEXT NOT NULL CHECK(kind IN ('issue', 'redeem', 'reverse')),
+          delta_cents  INTEGER NOT NULL,
+          order_id     TEXT,
+          reverses_id  TEXT,
+          created_at   INTEGER NOT NULL
+        );
+      `);
+      await db.runAsync(`CREATE INDEX IF NOT EXISTS idx_gift_card_ledger_code ON gift_card_ledger(code);`);
     }
 
     // Stamp the version

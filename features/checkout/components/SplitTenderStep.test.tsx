@@ -33,8 +33,8 @@ const baseProps = {
 describe('SplitTenderStep', () => {
   it('renders collected lines and remaining balance', async () => {
     const tree = await renderUi(<SplitTenderStep {...baseProps} />);
-    expect(hasText(tree, 'Split Payment')).toBe(true);
-    expect(hasText(tree, '💵 Cash')).toBe(true);
+    expect(hasText(tree, 'payment.split.title')).toBe(true);
+    expect(hasText(tree, 'payment.tenders.cash')).toBe(true);
     expect(hasText(tree, '£10.00')).toBe(true); // collected + remaining
   });
 
@@ -51,7 +51,7 @@ describe('SplitTenderStep', () => {
     const tree = await renderUi(
       <SplitTenderStep {...baseProps} splitAmountStr="10" onAddPaymentLine={onAddPaymentLine} onSplitAmountChange={onSplitAmountChange} />
     );
-    await pressByText(tree, 'Add Payment');
+    await pressByText(tree, 'payment.split.addPayment');
     expect(onAddPaymentLine).toHaveBeenCalledWith({ method: 'cash', amount: 10 });
     expect(onSplitAmountChange).toHaveBeenCalledWith('');
   });
@@ -59,15 +59,15 @@ describe('SplitTenderStep', () => {
   it('does not add a line when the amount exceeds the remaining balance', async () => {
     const onAddPaymentLine = jest.fn();
     const tree = await renderUi(<SplitTenderStep {...baseProps} splitAmountStr="15" onAddPaymentLine={onAddPaymentLine} />);
-    await pressByText(tree, 'Add Payment');
+    await pressByText(tree, 'payment.split.addPayment');
     expect(onAddPaymentLine).not.toHaveBeenCalled();
   });
 
-  it('enables Complete Sale once the order is settled', async () => {
+  it('enables payment.split.completeSale once the order is settled', async () => {
     const onCompleteSplit = jest.fn();
     const settledLines = [{ id: 'l1', method: 'cash' as const, amount: 20, processedAt: 1 }];
     const tree = await renderUi(<SplitTenderStep {...baseProps} paymentLines={settledLines} onCompleteSplit={onCompleteSplit} />);
-    await pressByText(tree, 'Complete Sale');
+    await pressByText(tree, 'payment.split.completeSale');
     expect(onCompleteSplit).toHaveBeenCalledTimes(1);
   });
 });

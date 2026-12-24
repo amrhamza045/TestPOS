@@ -18,6 +18,7 @@ import { getOrderRepository } from '../../../orders-sync/repositories/OrderRepos
 import { getOrderItemRepository } from '../../../orders-sync/repositories/OrderItemRepository';
 import { auditLogService } from '../../../../shared/services/audit/AuditLogService';
 import { LoggerFactory } from '../../../../shared/services/logger/LoggerFactory';
+import { PurchaseInsights, phoneCustomerKey, sizeFromOptionSummary, summarizePurchases } from '../../domain/purchaseInsights';
 
 export interface CustomerOrderSummary {
   orderId: string;
@@ -25,7 +26,7 @@ export interface CustomerOrderSummary {
   status: string;
   paymentMethod: string | null;
   createdAt: number;
-  items: Array<{ name: string; quantity: number; price: number }>;
+  items: Array<{ name: string; quantity: number; price: number; optionSummary?: string | null }>;
 }
 
 export class LocalCustomerService {
@@ -47,6 +48,37 @@ export class LocalCustomerService {
    */
   async upsert(input: UpsertLocalCustomerInput): Promise<string> {
     return localCustomerRepository.upsert(input);
+  }
+
+  /**
+   * Quick add by phone at the till: a profile with no email. The phone number
+   * gives it a stable synthetic key, so it can be attached to a sale like any
+   * other customer. Returns that key.
+   */
+  async quickAddByPhone(phone: string, name?: string | null): Promise<string> {
+    const digits = phone.replace(/\D/g, '');
+    if (digits.length < 6) throw new Error('Enter a valid phone number');
+    const key = phoneCustomerKey(digits);
+    await localCustomerRepository.upsert({ email: key, phone: digits, name: name?.trim() || null });
+    return key;
+  }
+
+  /** Purchase figures and the usual size for a customer, from their order history. */
+  async getPurchaseInsights(email: string, limit = 200): Promise<{ insights: PurchaseInsights; recent: CustomerOrderSummary[] }> {
+    const history = await this.getOrderHistory(email, limit);
+    const insights = summarizePurchases(
+      history.map(o => ({
+        createdAt: o.createdAt,
+        total: o.total,
+        status: o.status,
+        items: o.items.map(i => ({
+          name: i.name,
+          quantity: i.quantity,
+          size: sizeFromOptionSummary(i.optionSummary),
+        })),
+      }))
+    );
+    return { insights, recent: history.slice(0, 3) };
   }
 
   async findByEmail(email: string): Promise<LocalCustomer | null> {
@@ -91,7 +123,7 @@ export class LocalCustomerService {
           status: order.status,
           paymentMethod: order.payment_method,
           createdAt: order.created_at,
-          items: itemRows.map(i => ({ name: i.name, quantity: i.quantity, price: i.price })),
+          items: itemRows.map(i => ({ name: i.name, quantity: i.quantity, price: i.price, optionSummary: i.option_summary })),
         });
       }
       return summaries;

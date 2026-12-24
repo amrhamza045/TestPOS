@@ -53,8 +53,8 @@ describe('CheckoutModal', () => {
         onCancel={jest.fn()}
       />
     );
-    expect(hasText(tree, 'Complete Sale')).toBe(true);
-    await pressByText(tree, 'Complete Sale');
+    expect(hasText(tree, 'payment.split.completeSale')).toBe(true);
+    await pressByText(tree, 'payment.split.completeSale');
     expect(onCompleteSplit).toHaveBeenCalledTimes(1);
   });
 });

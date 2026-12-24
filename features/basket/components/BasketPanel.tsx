@@ -39,6 +39,8 @@ import { LineSwapModal } from './LineSwapModal';
 import { ManualDiscountModal } from '../../pricing/components/ManualDiscountModal';
 import { useAuthContext } from '../../authentication/contexts/AuthProvider';
 import { SalespersonPicker } from '../../apparel/components/SalespersonPicker';
+import { GiftCardModal } from '../../payments/components/GiftCardModal';
+import { giftCardBasketProduct } from '../../checkout/domain/tenderLine';
 import { useTranslate } from '../../../shared/hooks/useTranslate';
 import { BasketSummary } from './BasketSummary';
 import { basketPanelStyles as styles } from './basketPanelStyles';
@@ -72,6 +74,7 @@ export const BasketPanel: React.FC<BasketPanelProps> = ({ platform, onCheckout, 
     clearLineDiscount,
     applyCartDiscount,
     removeDiscount,
+    addToBasket,
   } = useBasketActions();
   const { user } = useAuthContext();
   const { t } = useTranslate();
@@ -92,6 +95,7 @@ export const BasketPanel: React.FC<BasketPanelProps> = ({ platform, onCheckout, 
   const [holdVisible, setHoldVisible] = useState(false);
   const [layawayVisible, setLayawayVisible] = useState(false);
   const [swapVisible, setSwapVisible] = useState(false);
+  const [giftCardVisible, setGiftCardVisible] = useState<'sell' | 'balance' | null>(null);
   const { requestApproval, requestApprovalDetailed } = useManagerApproval();
   const [discountLineId, setDiscountLineId] = useState<string | null>(null);
   /** Asks a manager for a discount above the cashier limit. Resolves with the approver's id, or null. */
@@ -372,6 +376,32 @@ export const BasketPanel: React.FC<BasketPanelProps> = ({ platform, onCheckout, 
           </Pressable>
         ) : null}
       </View>
+
+      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
+        <Pressable
+          onPress={() => setGiftCardVisible('sell')}
+          style={[styles.metaButton, styles.metaButtonActive]}
+          accessibilityRole="button"
+        >
+          <Text style={{ color: lightColors.primary, fontWeight: '600' }}>{t('payment.giftCard.sell')}</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => setGiftCardVisible('balance')}
+          style={[styles.metaButton, styles.metaButtonActive]}
+          accessibilityRole="button"
+        >
+          <Text style={{ color: lightColors.primary, fontWeight: '600' }}>{t('payment.giftCard.checkBalance')}</Text>
+        </Pressable>
+      </View>
+
+      <GiftCardModal
+        visible={giftCardVisible !== null}
+        initialMode={giftCardVisible ?? 'sell'}
+        onClose={() => setGiftCardVisible(null)}
+        onSell={async amount => {
+          await addToBasket(giftCardBasketProduct(amount, t('payment.giftCard.productName')));
+        }}
+      />
 
       <LayawayModal
         visible={layawayVisible}

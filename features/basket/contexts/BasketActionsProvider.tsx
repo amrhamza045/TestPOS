@@ -35,6 +35,8 @@ export interface BasketProduct {
   brand?: string;
   category?: string;
   season?: string;
+  /** Extra line markers, e.g. { giftCard: 'issue' } for a gift card sale. */
+  properties?: Record<string, string>;
 }
 
 export interface BasketActionsContextType {
@@ -149,6 +151,7 @@ export const BasketActionsProvider = ({ children }: Readonly<{ children: ReactNo
           brand: product.brand,
           category: product.category,
           season: product.season,
+          properties: product.properties,
         });
         if (state._mountedRef.current) {
           state._setBasket(newBasket);
