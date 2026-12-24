@@ -61,7 +61,9 @@ function makeSession(overrides: Partial<ExchangeSession> = {}): ExchangeSession 
   return {
     id: 'ex-1',
     originalOrderId: 'orig-order',
-    returnItems: [{ orderItemId: 'oi-1', productId: 'p-old', productName: 'Old Item', quantity: 1, price: 10, refundAmount: 10 }],
+    returnItems: [
+      { orderItemId: 'oi-1', productId: 'p-old', productName: 'Old Item', quantity: 1, price: 10, refundAmount: 10, restock: true },
+    ],
     returnCredit: 10,
     newItems: [{ id: 'line-new', productId: 'p-new', name: 'New Item', price: 10, quantity: 1 }],
     newItemsTotal: 10,
@@ -191,5 +193,32 @@ describe('ExchangeService.confirm', () => {
     // Only the consumed credit ($8) is tendered, not the full $10 return credit
     const tenderLines = (checkout.completePayment as jest.Mock).mock.calls[0][3] as PaymentLine[];
     expect(tenderLines[0]).toMatchObject({ method: 'store_credit', amount: 8 });
+  });
+
+  it('refuses to confirm while any returned line has no saleable/damaged choice (no default)', async () => {
+    const returnSvc = makeReturnService();
+    const checkout = makeCheckout(10);
+    const svc = getService(returnSvc as unknown as ReturnService, checkout as unknown as CheckoutServiceInterface);
+    const session = makeSession({
+      returnItems: [{ orderItemId: 'oi-1', productId: 'p-old', productName: 'Old Item', quantity: 1, price: 10, refundAmount: 10 }],
+    });
+
+    const result = await svc.confirm(session, 'mgr-1', 'Manager');
+
+    expect(result.success).toBe(false);
+    expect(result.errorCode).toBe('restock_required');
+    expect(checkout.createOrderFromItems).not.toHaveBeenCalled();
+  });
+
+  it('records the saleable or damaged choice for one returned line', () => {
+    const svc = getService(makeReturnService() as unknown as ReturnService, makeCheckout(10) as unknown as CheckoutServiceInterface);
+    const session = makeSession({
+      returnItems: [{ orderItemId: 'oi-1', productId: 'p-old', productName: 'Old Item', quantity: 1, price: 10, refundAmount: 10 }],
+    });
+
+    const updated = svc.setReturnRestock(session, 0, false);
+
+    expect(updated.returnItems[0].restock).toBe(false);
+    expect(session.returnItems[0].restock).toBeUndefined();
   });
 });

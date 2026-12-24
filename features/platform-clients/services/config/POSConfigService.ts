@@ -52,6 +52,8 @@ export interface POSConfig {
   fiscalRequireOriginalOnReturn?: boolean;
   /** VAT/NIF/AΦM the records are issued under — printed on receipts, sent to authorities. */
   fiscalBusinessTaxId?: string;
+  /** Days after the sale that a return or exchange is allowed. 0 = no time limit. Absent = 30. */
+  returnWindowDays?: number;
   /** 'transmit' submits each record to the authority; 'record' keeps the chain local (ES record-only). */
   fiscalAuthorityMode?: 'transmit' | 'record';
 }
@@ -73,6 +75,7 @@ export const SETTINGS_KEYS: Record<keyof POSConfig, string> = {
   saleDensity: 'sale.density',
   saleInputMode: 'sale.inputMode',
   saleScanDedupMs: 'sale.scanDedupMs',
+  returnWindowDays: 'returns.windowDays',
   saleModes: 'sale.modes',
   saleNoteChips: 'sale.noteChips',
   saleAutoNewSaleDelayMs: 'sale.autoNewSaleDelayMs',

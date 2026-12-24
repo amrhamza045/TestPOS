@@ -4,11 +4,18 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { lightColors, spacing, typography, borderRadius, elevation } from '../../../shared/utils/theme';
 import { formatMoney, multiplyMoney, toCents, toDollars } from '../../../shared/utils/money';
 import { useRefund } from '../hooks/useRefund';
-import { RefundRecord } from '../services/refunds/RefundService';
+import { RefundRecord, ProcessReturnResult } from '../services/refunds/RefundService';
 import { Button } from '../../../shared/components/Button';
 import { useCurrency } from '../../platform-clients/hooks/useCurrency';
 import { useLogger } from '../../../shared/hooks/useLogger';
 import { useManagerApproval } from '../../authentication/hooks/useManagerApproval';
+import { useAuthContext } from '../../authentication/contexts/AuthProvider';
+import { PolicyBadges } from '../components/PolicyBadges';
+import { PolicyOverridePanel } from '../components/PolicyOverridePanel';
+import { SaleFindPanel } from '../components/SaleFindPanel';
+import { returnPolicyRepository } from '../repositories/ReturnPolicyRepository';
+import { permissionService } from '../../authentication/services/permissions/PermissionService';
+import { Switch } from 'react-native';
 import { AmountRefundForm } from '../components/AmountRefundForm';
 import { ReturnItemsForm, ReturnItemInput } from '../components/ReturnItemsForm';
 import { RefundHistoryList } from '../components/RefundHistoryList';
@@ -31,7 +38,8 @@ const RefundScreen: React.FC<ReturnsScreenProps> = ({ onGoBack }) => {
     getRefundHistory,
     getReturnableItems,
   } = useRefund();
-  const { requestApproval, isApproving } = useManagerApproval();
+  const { requestApproval, requestApprovalDetailed, isApproving } = useManagerApproval();
+  const { user } = useAuthContext();
   const [refundType, setRefundType] = useState<'payment' | 'ecommerce' | 'return'>('payment');
   const [orderId, setOrderId] = useState('');
   const [transactionId, setTransactionId] = useState('');
@@ -47,6 +55,24 @@ const RefundScreen: React.FC<ReturnsScreenProps> = ({ onGoBack }) => {
   const [issueRefund, setIssueRefund] = useState(true);
   const [returnableItems, setReturnableItems] = useState<ReturnableItem[]>([]);
   const [loadingReturnableItems, setLoadingReturnableItems] = useState(false);
+  // Order lines the return policy blocked; a manager override is offered for these
+  const [policyBlockedIds, setPolicyBlockedIds] = useState<string[]>([]);
+  // Final-sale designation is a manager action (same permission as overrides)
+  const [canSetFinalSale, setCanSetFinalSale] = useState(false);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    permissionService
+      .can(user.id, 'return:override')
+      .then(setCanSetFinalSale)
+      .catch(() => setCanSetFinalSale(false));
+  }, [user?.id]);
+
+  /** Marks or unmarks a product as final sale (non-returnable) for future returns. */
+  const setFinalSale = async (productId: string, finalSale: boolean) => {
+    await returnPolicyRepository.setNonReturnable(productId, finalSale);
+    setReturnableItems(await getReturnableItems(orderId));
+  };
 
   // Fetch refund history when order/transaction ID changes
   useEffect(() => {
@@ -94,6 +120,43 @@ const RefundScreen: React.FC<ReturnsScreenProps> = ({ onGoBack }) => {
 
   const [formError, setFormError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  /** Shared outcome handling for a return attempt, with or without a manager override. */
+  const finishReturn = async (result: ProcessReturnResult) => {
+    if (result.success) {
+      setSuccessMsg(
+        `Return processed. ${result.returnIds.length} item(s) returned${issueRefund ? ` with refund of ${formatMoney(result.totalRefund, currency.code)}` : ''}.`
+      );
+      const history = await getRefundHistory(orderId);
+      setRefundHistory(history);
+      setReturnItems([]);
+      setReason('');
+      setPolicyBlockedIds([]);
+      return;
+    }
+    if (result.errorCode === 'policy_blocked') {
+      setPolicyBlockedIds(result.blockedOrderItemIds ?? []);
+    }
+    setFormError(result.error || 'Failed to process return.');
+  };
+
+  /** A manager approves the override; the service re-checks permission and the reason. */
+  const handlePolicyOverride = async (overrideReason: string) => {
+    const approval = await requestApprovalDetailed('return:override');
+    const approver = approval.approvingUserId ?? user?.id;
+    if (!approval.approved || !approver) {
+      setFormError(t('returns.policy.overrideDenied'));
+      return;
+    }
+    setFormError(null);
+    const result = await processReturn({
+      orderId,
+      items: returnItems,
+      issueRefund,
+      policyOverride: { approvedByUserId: approver, reason: overrideReason },
+    });
+    await finishReturn(result);
+  };
 
   const handleProcessRefund = async () => {
     setFormError(null);
@@ -183,18 +246,7 @@ const RefundScreen: React.FC<ReturnsScreenProps> = ({ onGoBack }) => {
         items: returnItems,
         issueRefund,
       });
-
-      if (result.success) {
-        setSuccessMsg(
-          `Return processed. ${result.returnIds.length} item(s) returned${issueRefund ? ` with refund of ${formatMoney(result.totalRefund, currency.code)}` : ''}.`
-        );
-        const history = await getRefundHistory(orderId);
-        setRefundHistory(history);
-        setReturnItems([]);
-        setReason('');
-      } else {
-        setFormError(result.error || 'Failed to process return.');
-      }
+      await finishReturn(result);
     }
   };
 
@@ -296,6 +348,8 @@ const RefundScreen: React.FC<ReturnsScreenProps> = ({ onGoBack }) => {
 
       <ScrollView style={styles.formScrollContainer}>
         <View style={styles.formContainer}>
+          {refundType !== 'payment' && <SaleFindPanel currencyCode={currency.code} onSelect={setOrderId} />}
+
           {refundType === 'return' ? (
             <ReturnItemsForm
               orderId={orderId}
@@ -323,6 +377,41 @@ const RefundScreen: React.FC<ReturnsScreenProps> = ({ onGoBack }) => {
               onIdChange={refundType === 'payment' ? setTransactionId : setOrderId}
               onAmountChange={setAmount}
               onReasonChange={setReason}
+            />
+          )}
+
+          {refundType === 'return' &&
+            returnableItems.map(i => {
+              const finalSale = (i.policyBlocks ?? []).includes('final_sale');
+              return (
+                <View key={i.orderItemId} style={{ paddingHorizontal: spacing.md, marginBottom: spacing.xs }}>
+                  <Text>{i.name}</Text>
+                  <PolicyBadges blocks={i.policyBlocks ?? []} />
+                  {canSetFinalSale && (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.xs }}>
+                      <Text>{t('returns.policy.finalSaleToggle')}</Text>
+                      <Switch
+                        value={finalSale}
+                        onValueChange={value => void setFinalSale(i.productId, value)}
+                        accessibilityLabel={t('returns.policy.finalSaleToggle')}
+                      />
+                    </View>
+                  )}
+                </View>
+              );
+            })}
+
+          {policyBlockedIds.length > 0 && (
+            <PolicyOverridePanel
+              blockedLabels={returnableItems
+                .filter(i => policyBlockedIds.includes(i.orderItemId))
+                .map(
+                  i =>
+                    `${i.name}: ${(i.policyBlocks ?? []).map(b => (b === 'final_sale' ? t('returns.policy.finalSale') : t('returns.policy.windowExpired'))).join(', ')}`
+                )}
+              busy={isLoading || isApproving}
+              onConfirm={handlePolicyOverride}
+              onCancel={() => setPolicyBlockedIds([])}
             />
           )}
 

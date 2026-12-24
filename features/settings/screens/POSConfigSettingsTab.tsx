@@ -7,6 +7,7 @@ import { useTranslate } from '../../../shared/hooks/useTranslate';
 import { loyaltyService } from '../../customers/services/loyalty/LoyaltyService';
 import { storeCreditService } from '../../customers/services/customer/StoreCreditService';
 import { TENDER_METHODS, TenderMethod, defaultTender, enabledTenders } from '../../payments/domain/tenders';
+import { DEFAULT_RETURN_WINDOW_DAYS, resolveReturnWindowDays } from '../../returns/domain/returnPolicy';
 
 const POSConfigSettingsTab: React.FC = () => {
   const { t } = useTranslate();
@@ -16,6 +17,7 @@ const POSConfigSettingsTab: React.FC = () => {
   const [taxRate, setTaxRate] = useState('');
   const [currencySymbol, setCurrencySymbol] = useState('£');
   const [maxSyncRetries, setMaxSyncRetries] = useState('3');
+  const [returnWindowDays, setReturnWindowDays] = useState('30');
   const [drawerOpenOnCash, setDrawerOpenOnCash] = useState(true);
   const [tendersEnabled, setTendersEnabled] = useState<TenderMethod[]>([...TENDER_METHODS]);
   const [tenderDefault, setTenderDefault] = useState<TenderMethod>('cash');
@@ -42,6 +44,7 @@ const POSConfigSettingsTab: React.FC = () => {
     if (cfg.taxRate !== undefined) setTaxRate(String(Math.round(cfg.taxRate * 10000) / 100));
     if (cfg.currencySymbol) setCurrencySymbol(cfg.currencySymbol);
     if (cfg.maxSyncRetries !== undefined) setMaxSyncRetries(String(cfg.maxSyncRetries));
+    if (cfg.returnWindowDays !== undefined) setReturnWindowDays(String(cfg.returnWindowDays));
     if (cfg.drawerOpenOnCash !== undefined) setDrawerOpenOnCash(cfg.drawerOpenOnCash);
     const enabled = enabledTenders(cfg.paymentTendersEnabled);
     setTendersEnabled(enabled);
@@ -134,6 +137,7 @@ const POSConfigSettingsTab: React.FC = () => {
         taxRate: rate / 100,
         currencySymbol,
         maxSyncRetries: parseInt(maxSyncRetries, 10) || 3,
+        returnWindowDays: resolveReturnWindowDays(parseInt(returnWindowDays, 10)),
         drawerOpenOnCash,
         autoLockMinutes: lockMinutes,
       });
@@ -293,6 +297,18 @@ const POSConfigSettingsTab: React.FC = () => {
           placeholderTextColor={lightColors.textSecondary}
           keyboardType="number-pad"
         />
+
+        <Text style={styles.label}>{t('settings.posConfig.returns.windowDays')}</Text>
+        <TextInput
+          style={styles.input}
+          value={returnWindowDays}
+          onChangeText={markDirty(setReturnWindowDays)}
+          placeholder={String(DEFAULT_RETURN_WINDOW_DAYS)}
+          placeholderTextColor={lightColors.textSecondary}
+          keyboardType="number-pad"
+          accessibilityLabel={t('settings.posConfig.returns.windowDays')}
+        />
+        <Text style={styles.hint}>{t('settings.posConfig.returns.windowDaysHint')}</Text>
 
         <View style={styles.switchRow}>
           <View style={styles.switchLabel}>
@@ -511,6 +527,11 @@ const styles = StyleSheet.create({
     color: lightColors.textSecondary,
     marginTop: spacing.xs,
     marginBottom: spacing.xs,
+  },
+  hint: {
+    fontSize: 12,
+    color: lightColors.textSecondary,
+    marginTop: 4,
   },
   saveButton: {
     backgroundColor: lightColors.primary,

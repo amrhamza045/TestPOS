@@ -4,21 +4,24 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { lightColors, spacing, typography, borderRadius } from '../../../shared/utils/theme';
 import { LocalOrder } from '../../basket/services/BasketServiceInterface';
 import ReceiptTemplate from './ReceiptTemplate';
+import { useTranslate } from '../../../shared/hooks/useTranslate';
 
 interface ReceiptModalProps {
   visible: boolean;
   order: LocalOrder | null;
-  onPrint: () => void;
+  /** gift = print without prices (gift receipt) */
+  onPrint: (gift: boolean) => void;
   onClose: () => void;
 }
 
 const ReceiptModal: React.FC<ReceiptModalProps> = ({ visible, order, onPrint, onClose }) => {
   const [giftReceipt, setGiftReceipt] = useState(false);
+  const { t } = useTranslate();
   return (
     <Modal visible={visible} animationType="slide" transparent>
       <View style={styles.modalOverlay}>
         <View style={styles.modalContent}>
-          <Text style={styles.modalTitle}>Order Receipt</Text>
+          <Text style={styles.modalTitle}>{t('receipt.title')}</Text>
 
           <TouchableOpacity
             onPress={() => setGiftReceipt(g => !g)}
@@ -32,7 +35,7 @@ const ReceiptModal: React.FC<ReceiptModalProps> = ({ visible, order, onPrint, on
             }}
           >
             <Text style={{ fontSize: 12, fontWeight: '600', color: giftReceipt ? lightColors.surface : lightColors.textPrimary }}>
-              {giftReceipt ? 'Gift Receipt: ON (Prices Hidden)' : 'Gift Receipt: OFF'}
+              {giftReceipt ? t('receipt.gift.on') : t('receipt.gift.off')}
             </Text>
           </TouchableOpacity>
 
@@ -42,11 +45,11 @@ const ReceiptModal: React.FC<ReceiptModalProps> = ({ visible, order, onPrint, on
 
           <View style={styles.modalButtons}>
             <TouchableOpacity style={styles.modalCancelButton} onPress={onClose}>
-              <Text style={styles.modalCancelText}>Close</Text>
+              <Text style={styles.modalCancelText}>{t('receipt.close')}</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.printButton} onPress={onPrint}>
+            <TouchableOpacity style={styles.printButton} onPress={() => onPrint(giftReceipt)}>
               <MaterialIcons name="print" size={18} color={lightColors.surface} />
-              <Text style={styles.printText}>Print Receipt</Text>
+              <Text style={styles.printText}>{t('receipt.print')}</Text>
             </TouchableOpacity>
           </View>
         </View>

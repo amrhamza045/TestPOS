@@ -93,63 +93,68 @@ const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = () => {
     [navigation, requestApproval]
   );
 
-  const handlePrintReceiptConfirm = useCallback(async () => {
-    if (!selectedOrder) return;
-    const printerService = PrinterServiceFactory.getInstance();
-    if (!printerService.isConnectedToPrinter()) {
-      if (Platform.OS === 'web' && typeof window !== 'undefined') {
-        window.print();
+  const handlePrintReceiptConfirm = useCallback(
+    async (gift: boolean = false) => {
+      if (!selectedOrder) return;
+      const printerService = PrinterServiceFactory.getInstance();
+      if (!printerService.isConnectedToPrinter()) {
+        if (Platform.OS === 'web' && typeof window !== 'undefined') {
+          window.print();
+          return;
+        }
+        Alert.alert('No Printer', 'No printer connected. Please connect a printer in Settings → Printer.');
         return;
       }
-      Alert.alert('No Printer', 'No printer connected. Please connect a printer in Settings → Printer.');
-      return;
-    }
-    try {
-      // Derive the fiscal receipt QR from the immutable record on every
-      // reprint — it is not stored on the order (F11).
-      let fiscalQr: string | undefined;
-      if (selectedOrder.fiscalNumber && posConfig.values.fiscalEnabled) {
-        const record = await getFiscalService()
-          .getRecord(selectedOrder.id)
-          .catch(() => null);
-        if (record) {
-          const adapter = getFiscalAuthorityAdapter(posConfig.values.fiscalJurisdiction ?? 'generic');
-          fiscalQr = adapter.receiptOutcome?.(record)?.receiptQrUrl;
+      try {
+        // Derive the fiscal receipt QR from the immutable record on every
+        // reprint — it is not stored on the order (F11).
+        let fiscalQr: string | undefined;
+        if (selectedOrder.fiscalNumber && posConfig.values.fiscalEnabled) {
+          const record = await getFiscalService()
+            .getRecord(selectedOrder.id)
+            .catch(() => null);
+          if (record) {
+            const adapter = getFiscalAuthorityAdapter(posConfig.values.fiscalJurisdiction ?? 'generic');
+            fiscalQr = adapter.receiptOutcome?.(record)?.receiptQrUrl;
+          }
         }
+        const receiptData = {
+          // Full id: the receipt barcode encodes it so returns can scan it back in
+          orderId: selectedOrder.id,
+          fiscalNumber: selectedOrder.fiscalNumber,
+          fiscalQr,
+          gift,
+          items: selectedOrder.items.map(item => ({
+            name: item.name,
+            quantity: item.quantity,
+            price: item.price,
+            details: [...receiptDetailLines(item), ...receiptDiscountLines(item, currency.symbol, t)],
+          })),
+          subtotal: selectedOrder.subtotal,
+          tax: selectedOrder.tax,
+          total: selectedOrder.total,
+          paymentMethod: selectedOrder.paymentMethod ?? 'Unknown',
+          paymentLines: selectedOrder.payments?.map(p => ({
+            method: p.method,
+            amount: p.amount,
+            cardBrand: p.cardBrand,
+            last4: p.last4,
+            transactionId: p.transactionId,
+          })),
+          date: selectedOrder.createdAt,
+          cashierName: selectedOrder.cashierName ?? 'Unknown',
+          customerName: selectedOrder.customerName,
+          currencySymbol: currency.symbol,
+        };
+        const success = await printerService.printReceipt(receiptData);
+        if (!success) Alert.alert('Print Failed', 'Could not print the receipt.');
+      } catch (err) {
+        logger.error({ message: 'Failed to print receipt' }, err instanceof Error ? err : new Error(String(err)));
+        Alert.alert('Print Error', err instanceof Error ? err.message : 'Failed to print receipt.');
       }
-      const receiptData = {
-        orderId: selectedOrder.id.slice(-8),
-        fiscalNumber: selectedOrder.fiscalNumber,
-        fiscalQr,
-        items: selectedOrder.items.map(item => ({
-          name: item.name,
-          quantity: item.quantity,
-          price: item.price,
-          details: [...receiptDetailLines(item), ...receiptDiscountLines(item, currency.symbol, t)],
-        })),
-        subtotal: selectedOrder.subtotal,
-        tax: selectedOrder.tax,
-        total: selectedOrder.total,
-        paymentMethod: selectedOrder.paymentMethod ?? 'Unknown',
-        paymentLines: selectedOrder.payments?.map(p => ({
-          method: p.method,
-          amount: p.amount,
-          cardBrand: p.cardBrand,
-          last4: p.last4,
-          transactionId: p.transactionId,
-        })),
-        date: selectedOrder.createdAt,
-        cashierName: selectedOrder.cashierName ?? 'Unknown',
-        customerName: selectedOrder.customerName,
-        currencySymbol: currency.symbol,
-      };
-      const success = await printerService.printReceipt(receiptData);
-      if (!success) Alert.alert('Print Failed', 'Could not print the receipt.');
-    } catch (err) {
-      logger.error({ message: 'Failed to print receipt' }, err instanceof Error ? err : new Error(String(err)));
-      Alert.alert('Print Error', err instanceof Error ? err.message : 'Failed to print receipt.');
-    }
-  }, [selectedOrder, currency.symbol, logger, t]);
+    },
+    [selectedOrder, currency.symbol, logger, t]
+  );
 
   // ============ Shift Actions ============
 
@@ -319,7 +324,7 @@ const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = () => {
       <ReceiptModal
         visible={showReceiptModal}
         order={selectedOrder}
-        onPrint={handlePrintReceiptConfirm}
+        onPrint={gift => void handlePrintReceiptConfirm(gift)}
         onClose={() => setShowReceiptModal(false)}
       />
     </View>

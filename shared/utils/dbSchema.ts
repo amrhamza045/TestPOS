@@ -7,7 +7,7 @@ const logger = LoggerFactory.getInstance().createLogger('dbSchema');
  * Current database schema version.
  * Bump this number and add a migration block whenever the schema changes.
  */
-export const LATEST_DB_VERSION = 22;
+export const LATEST_DB_VERSION = 23;
 
 /**
  * Initialise (or migrate) the database schema.
@@ -1309,6 +1309,18 @@ async function migrateDatabase(db: SQLiteDatabase, fromVersion: number, toVersio
         );
       `);
       await db.runAsync(`CREATE INDEX IF NOT EXISTS idx_gift_card_ledger_code ON gift_card_ledger(code);`);
+    }
+
+    if (fromVersion < 23) {
+      logger.info('Applying v23: return policies (final sale).');
+      // One row per product that can never be returned. Absent = returnable.
+      await db.runAsync(`
+        CREATE TABLE IF NOT EXISTS return_policies (
+          product_id     TEXT PRIMARY KEY NOT NULL,
+          non_returnable INTEGER NOT NULL DEFAULT 0 CHECK(non_returnable IN (0, 1)),
+          updated_at     INTEGER NOT NULL
+        );
+      `);
     }
 
     // Stamp the version

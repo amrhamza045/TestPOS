@@ -30,6 +30,10 @@ jest.mock('../../../../shared/services/notifications/NotificationService', () =>
 
 // Block expo-sqlite from loading — repositories are resolved via the mode-aware factories
 jest.mock('../../../../shared/utils/db', () => ({}));
+jest.mock('../../repositories/ReturnPolicyRepository', () => ({
+  returnPolicyRepository: { nonReturnableProductIds: jest.fn(async () => new Set<string>()), setNonReturnable: jest.fn() },
+}));
+
 jest.mock('../../repositories/ReturnRepository', () => {
   const repo = {
     create: jest.fn(),

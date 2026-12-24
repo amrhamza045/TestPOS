@@ -514,6 +514,10 @@
         "noneEnabled": "Turn on at least one payment method.",
         "enabled": "{{tender}} enabled",
         "default": "Default method"
+      },
+      "returns": {
+        "windowDays": "Return window (days)",
+        "windowDaysHint": "Sales older than this are not returnable without a manager override."
       }
     },
     "offline": {
@@ -1356,6 +1360,31 @@
       "saleable": "Saleable — back to stock",
       "damaged": "Damaged — not restocked",
       "required": "Choose saleable or damaged for each returned item"
+    },
+    "policy": {
+      "finalSale": "Final sale",
+      "windowExpired": "Return window expired",
+      "overrideTitle": "Return policy override",
+      "overrideReason": "Reason for override",
+      "overrideReasonPlaceholder": "e.g. faulty on arrival",
+      "overrideConfirm": "Override and return",
+      "overrideCancel": "Cancel",
+      "overrideDenied": "A manager with return override permission must approve this, with a reason.",
+      "finalSaleToggle": "Final sale (non-returnable)"
+    },
+    "find": {
+      "title": "Find a sale",
+      "placeholder": "Receipt barcode, order number, phone or date (YYYY-MM-DD)",
+      "search": "Search",
+      "empty": "No sales found"
+    },
+    "swap": {
+      "button": "Swap size or colour"
+    },
+    "exchange": {
+      "printReceipt": "Print exchange receipt",
+      "noPrinter": "No printer connected. Connect a printer in Settings to print the receipt.",
+      "printFailed": "Could not print the exchange receipt."
     }
   },
   "apparel": {
@@ -1589,6 +1618,15 @@
         "kind": "Choose a promotion type",
         "generic": "The promotion could not be saved"
       }
+    }
+  },
+  "receipt": {
+    "title": "Order Receipt",
+    "print": "Print Receipt",
+    "close": "Close",
+    "gift": {
+      "on": "Gift Receipt: ON (Prices Hidden)",
+      "off": "Gift Receipt: OFF"
     }
   }
 }

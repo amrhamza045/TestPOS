@@ -1,3 +1,10 @@
+jest.mock('../../../shared/hooks/useTranslate', () => {
+  const en = jest.requireActual('../../../shared/locales/en/common.json');
+  const lookup = (key: string): string =>
+    (key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown>)?.[part], en) as string) ?? key;
+  return { useTranslate: () => ({ t: lookup }) };
+});
+
 import React from 'react';
 import { renderUi, hasText, pressByText } from '../../../tests/testUtils';
 import ReceiptModal from './ReceiptModal';

@@ -16,6 +16,10 @@ import { PrestaShopRefundService } from './platforms/PrestaShopRefundService';
 import { CommercefullRefundService } from './platforms/CommercefullRefundService';
 import { OfflineRefundService } from './platforms/OfflineRefundService';
 import { COUNTED_RETURN_STATUSES, computeLineRefundable, validateReturnRequest } from './returnValidation';
+import { describePolicyBlocks, evaluateReturnPolicy, PolicyBlock, resolveReturnWindowDays } from '../../domain/returnPolicy';
+import { returnPolicyRepository } from '../../repositories/ReturnPolicyRepository';
+import { permissionService } from '../../../authentication/services/permissions/PermissionService';
+import type { OrderItemRow } from '../../../orders-sync/repositories/OrderItemRepository';
 import { addMoney, sumMoney, toCents } from '../../../../shared/utils/money';
 import { isOnlinePlatform } from '../../../../shared/utils/platforms';
 import { InventoryServiceFactory } from '../../../inventory/services/InventoryServiceFactory';
@@ -83,7 +87,20 @@ export interface ProcessReturnInput {
   issueRefund?: boolean;
   /** Platform for the refund (read from order if not provided) */
   platform?: ECommercePlatform;
+  /**
+   * A manager's override of the return policy (final sale or expired window). The approver must
+   * hold 'return:override' and a reason must be given. Verified here, not trusted from the UI.
+   */
+  policyOverride?: PolicyOverride;
 }
+
+export interface PolicyOverride {
+  approvedByUserId: string;
+  reason: string;
+}
+
+/** Why a return was refused before anything was written. */
+export type ReturnErrorCode = 'policy_blocked' | 'override_denied';
 
 export interface ProcessReturnResult {
   success: boolean;
@@ -94,7 +111,14 @@ export interface ProcessReturnResult {
   /** Monetary-leg lifecycle (RET-05): 'pending'/'failed' = still owed, retryable */
   refundStatus?: 'none' | 'pending' | 'refunded' | 'failed';
   error?: string;
+  errorCode?: ReturnErrorCode;
+  /** Order lines the policy blocked, so the UI can mark them */
+  blockedOrderItemIds?: string[];
 }
+
+type SettledReturn =
+  | { error: string; errorCode?: ReturnErrorCode; blockedOrderItemIds?: string[] }
+  | { order: OrderRow; returnIds: string[]; totalRefund: number };
 
 // ── Refund types (unified into ReturnService) ──────────────────────────────
 
@@ -165,13 +189,66 @@ export class ReturnService {
   }
 
   /** Process a return for one or more items from an order */
+  /**
+   * Refuses lines that the return policy blocks, unless the request carries a valid manager
+   * override. Runs inside the per-order lock, before any return row is written.
+   */
+  private async enforceReturnPolicy(
+    input: ProcessReturnInput,
+    order: OrderRow,
+    orderItems: OrderItemRow[]
+  ): Promise<{ error: string; errorCode: ReturnErrorCode; blockedOrderItemIds: string[] } | null> {
+    const lines = input.items.map(item => {
+      const line = item.orderItemId
+        ? orderItems.find(oi => oi.id === item.orderItemId)
+        : orderItems.find(oi => oi.product_id === item.productId);
+      return { orderItemId: line?.id ?? item.orderItemId ?? item.productId, productId: item.productId };
+    });
+    const nonReturnableProductIds = await returnPolicyRepository.nonReturnableProductIds(input.items.map(i => i.productId));
+    const blocked = evaluateReturnPolicy(lines, {
+      nonReturnableProductIds,
+      paidAt: order.paid_at ?? order.created_at ?? null,
+      now: Date.now(),
+      windowDays: resolveReturnWindowDays(posConfig.values.returnWindowDays),
+    });
+    if (blocked.length === 0) return null;
+
+    const blockedOrderItemIds = blocked.map(b => b.orderItemId);
+    const reasons = describePolicyBlocks(blocked);
+    const override = input.policyOverride;
+    if (!override) {
+      return { error: `Return not allowed: ${reasons}`, errorCode: 'policy_blocked', blockedOrderItemIds };
+    }
+
+    const approverCan = !!override.approvedByUserId && (await permissionService.can(override.approvedByUserId, 'return:override'));
+    if (!approverCan || override.reason.trim().length === 0) {
+      return {
+        error: 'Return override needs a manager with return override permission and a reason',
+        errorCode: 'override_denied',
+        blockedOrderItemIds,
+      };
+    }
+
+    await auditLogService.log('return:policy_override', {
+      userId: override.approvedByUserId,
+      details: `Return policy overridden on order ${input.orderId}: ${reasons}`,
+      metadata: {
+        orderId: input.orderId,
+        blocks: blocked.map(b => ({ orderItemId: b.orderItemId, blocks: b.blocks as PolicyBlock[] })),
+        reason: override.reason,
+        requestedBy: input.processedBy,
+      },
+    });
+    return null;
+  }
+
   async processReturn(input: ProcessReturnInput): Promise<ProcessReturnResult> {
     try {
       // Serialise per order: validation reads existing returns, so two
       // concurrent requests must not both pass against the same remaining
       // quantity before either writes (double-return race). On a LAN client
       // the server re-validates under the same lock inside its POST route.
-      const settled = await withKeyedLock(`return:${input.orderId}`, async () => {
+      const settled = await withKeyedLock(`return:${input.orderId}`, async (): Promise<SettledReturn> => {
         // Validate the order exists and is paid/synced
         const order = await getOrderRepository().findById(input.orderId);
         if (!order) {
@@ -191,6 +268,12 @@ export class ReturnService {
         });
         if (validationError) {
           return { error: validationError };
+        }
+
+        // Return policy: final-sale lines and the return window, unless a manager overrides it
+        const refused = await this.enforceReturnPolicy(input, order, orderItems ?? []);
+        if (refused) {
+          return refused;
         }
 
         const returnIds: string[] = [];
@@ -254,7 +337,14 @@ export class ReturnService {
       });
 
       if ('error' in settled) {
-        return { success: false, returnIds: [], totalRefund: 0, error: settled.error };
+        return {
+          success: false,
+          returnIds: [],
+          totalRefund: 0,
+          error: settled.error,
+          errorCode: settled.errorCode,
+          blockedOrderItemIds: settled.blockedOrderItemIds,
+        };
       }
       const { order, returnIds, totalRefund } = settled;
 
@@ -480,11 +570,16 @@ export class ReturnService {
       originalQuantity: number;
       returnedQuantity: number;
       returnableQuantity: number;
+      /** Why the policy blocks this line without a manager override. Empty when returnable. */
+      policyBlocks: PolicyBlock[];
     }[]
   > {
     const orderItems = await this.orderItemRepo.findByOrderId(orderId);
     const existingReturns = await this.returnRepo.findByOrderId(orderId);
     const order = await getOrderRepository().findById(orderId);
+    const nonReturnableProductIds = await returnPolicyRepository.nonReturnableProductIds(orderItems.map(i => i.product_id));
+    const windowDays = resolveReturnWindowDays(posConfig.values.returnWindowDays);
+    const now = Date.now();
 
     // Sum up quantity-reserving returns per order item — pending returns hold
     // their quantity until rejected so the UI can't offer a double-return
@@ -509,9 +604,16 @@ export class ReturnService {
           price: item.price,
           refundableAmount: computeLineRefundable(
             item,
-            { subtotal: order?.subtotal ?? null, discount_amount: order?.discount_amount ?? null },
+            orderItems,
+            { discount_amount: order?.discount_amount ?? null },
             returnableQuantity
           ),
+          policyBlocks: evaluateReturnPolicy([{ orderItemId: item.id, productId: item.product_id }], {
+            nonReturnableProductIds,
+            paidAt: order?.paid_at ?? order?.created_at ?? null,
+            now,
+            windowDays,
+          }).flatMap(b => b.blocks),
           originalQuantity: item.quantity,
           returnedQuantity: returnedQty,
           returnableQuantity,

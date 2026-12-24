@@ -9,6 +9,7 @@ export type AuditAction =
   | 'order:cancelled'
   | 'order:discarded'
   | 'refund:processed'
+  | 'return:policy_override'
   | 'return:created'
   | 'return:completed'
   | 'product:created'

@@ -1,5 +1,7 @@
 import { ReceiptData, PrinterStatus } from './PrinterTypes';
 import { receiptConfigService } from './ReceiptConfigService';
+import { receiptLayout, RECEIPT_TITLES } from '../../domain/receiptLayout';
+import { isPrintableBarcodeText, receiptBarcodeCommand, receiptOrderNumber } from '../../../orders-sync/domain/receiptBarcode';
 import { getCommandSet, getCommandSetForModel } from './PrinterCommandSets';
 
 /**
@@ -152,6 +154,9 @@ export abstract class AbstractPrinterService implements BasePrinterService {
     const CMD = getCommandSet(commandSet);
 
     let commands: number[] = [];
+    const layout = receiptLayout(data);
+    // Fiscal receipts never print the internal order id, so the barcode carries the fiscal number instead
+    const barcodePayload = data.fiscalNumber ?? data.orderId;
 
     // Initialize printer
     commands.push(...CMD.INIT);
@@ -189,12 +194,20 @@ export abstract class AbstractPrinterService implements BasePrinterService {
     commands.push(...stringToBytes(divider));
     commands.push(...CMD.NEWLINE);
 
+    // Gift / exchange title
+    if (layout.title) {
+      commands.push(...CMD.BOLD_ON);
+      commands.push(...stringToBytes(RECEIPT_TITLES[layout.title]));
+      commands.push(...CMD.BOLD_OFF);
+      commands.push(...CMD.NEWLINE);
+    }
+
     // Return to left alignment for details
     commands.push(...CMD.ALIGN_LEFT);
 
     // Order info — the fiscal number is the legal document reference
     // when the fiscal module produced one (docs/features/fiscal).
-    commands.push(...stringToBytes(`Order #: ${data.fiscalNumber ?? data.orderId}`));
+    commands.push(...stringToBytes(`Order #: ${data.fiscalNumber ?? receiptOrderNumber(data.orderId)}`));
     commands.push(...CMD.NEWLINE);
     commands.push(...stringToBytes(`Date: ${data.date.toLocaleString()}`));
     commands.push(...CMD.NEWLINE);
@@ -204,6 +217,13 @@ export abstract class AbstractPrinterService implements BasePrinterService {
     if (data.customerName) {
       commands.push(...stringToBytes(`Customer: ${data.customerName}`));
       commands.push(...CMD.NEWLINE);
+    }
+
+    // Receipt barcode: Code 128 of the order id (or fiscal number), scanned back in by returns lookup
+    if (isPrintableBarcodeText(barcodePayload)) {
+      commands.push(...CMD.ALIGN_CENTER);
+      commands.push(...Array.from(receiptBarcodeCommand(barcodePayload)));
+      commands.push(...CMD.ALIGN_LEFT);
     }
 
     // Divider line
@@ -216,6 +236,11 @@ export abstract class AbstractPrinterService implements BasePrinterService {
       for (const detail of item.details ?? []) {
         commands.push(...stringToBytes(`  ${detail}`));
         commands.push(...CMD.NEWLINE);
+      }
+      if (!layout.showItemPrices) {
+        commands.push(...stringToBytes(`${item.quantity > 1 ? `${item.quantity} x ` : ''}${item.name}`));
+        commands.push(...CMD.NEWLINE);
+        continue;
       }
       if (item.quantity > 1) {
         commands.push(...stringToBytes(item.name));
@@ -235,56 +260,60 @@ export abstract class AbstractPrinterService implements BasePrinterService {
     commands.push(...stringToBytes(divider));
     commands.push(...CMD.NEWLINE);
 
-    // Align right for totals
-    commands.push(...CMD.ALIGN_RIGHT);
+    if (layout.showTotals) {
+      // Align right for totals
+      commands.push(...CMD.ALIGN_RIGHT);
 
-    // Totals
-    commands.push(...stringToBytes(`Subtotal: ${cs}${data.subtotal.toFixed(2)}`));
-    commands.push(...CMD.NEWLINE);
-    commands.push(...stringToBytes(`Tax: ${cs}${data.tax.toFixed(2)}`));
-    commands.push(...CMD.NEWLINE);
-
-    // Total — bold
-    commands.push(...CMD.BOLD_ON);
-    commands.push(...stringToBytes(doubleDivider));
-    commands.push(...CMD.NEWLINE);
-    commands.push(...stringToBytes(`Total: ${cs}${data.total.toFixed(2)}`));
-    commands.push(...CMD.NEWLINE);
-    commands.push(...CMD.BOLD_OFF);
-    commands.push(...stringToBytes(doubleDivider));
-    commands.push(...CMD.NEWLINE);
-
-    // Payment method — left aligned for split tender breakdown
-    commands.push(...CMD.ALIGN_LEFT);
-
-    // Split tender: show payment breakdown
-    if (data.paymentMethod === 'split' && data.paymentLines && data.paymentLines.length > 0) {
-      commands.push(...stringToBytes('Payment Method: Split Tender'));
+      // Totals
+      commands.push(...stringToBytes(`Subtotal: ${cs}${data.subtotal.toFixed(2)}`));
       commands.push(...CMD.NEWLINE);
-      commands.push(...stringToBytes(divider));
+      commands.push(...stringToBytes(`Tax: ${cs}${data.tax.toFixed(2)}`));
       commands.push(...CMD.NEWLINE);
 
-      for (const line of data.paymentLines) {
-        let methodLabel = line.method;
-        if (line.method === 'card' || line.method === 'card_terminal') {
-          methodLabel = line.cardBrand ? `${line.cardBrand} ····${line.last4}` : 'Card';
-        } else if (line.method === 'cash') {
-          methodLabel = 'Cash';
-        } else if (line.method === 'store_credit') {
-          methodLabel = 'Store Credit';
-        } else if (line.method === 'loyalty') {
-          methodLabel = 'Loyalty Points';
-        }
-        commands.push(...stringToBytes(receiptConfigService.formatLine(methodLabel, `${cs}${line.amount.toFixed(2)}`)));
+      // Total — bold
+      commands.push(...CMD.BOLD_ON);
+      commands.push(...stringToBytes(doubleDivider));
+      commands.push(...CMD.NEWLINE);
+      commands.push(...stringToBytes(`Total: ${cs}${data.total.toFixed(2)}`));
+      commands.push(...CMD.NEWLINE);
+      commands.push(...CMD.BOLD_OFF);
+      commands.push(...stringToBytes(doubleDivider));
+      commands.push(...CMD.NEWLINE);
+    }
+
+    if (layout.showPayment) {
+      // Payment method — left aligned for split tender breakdown
+      commands.push(...CMD.ALIGN_LEFT);
+
+      // Split tender: show payment breakdown
+      if (data.paymentMethod === 'split' && data.paymentLines && data.paymentLines.length > 0) {
+        commands.push(...stringToBytes('Payment Method: Split Tender'));
         commands.push(...CMD.NEWLINE);
+        commands.push(...stringToBytes(divider));
+        commands.push(...CMD.NEWLINE);
+
+        for (const line of data.paymentLines) {
+          let methodLabel = line.method;
+          if (line.method === 'card' || line.method === 'card_terminal') {
+            methodLabel = line.cardBrand ? `${line.cardBrand} ····${line.last4}` : 'Card';
+          } else if (line.method === 'cash') {
+            methodLabel = 'Cash';
+          } else if (line.method === 'store_credit') {
+            methodLabel = 'Store Credit';
+          } else if (line.method === 'loyalty') {
+            methodLabel = 'Loyalty Points';
+          }
+          commands.push(...stringToBytes(receiptConfigService.formatLine(methodLabel, `${cs}${line.amount.toFixed(2)}`)));
+          commands.push(...CMD.NEWLINE);
+        }
+        commands.push(...stringToBytes(divider));
+        commands.push(...CMD.NEWLINE, ...CMD.NEWLINE);
+      } else {
+        // Single payment method — center aligned
+        commands.push(...CMD.ALIGN_CENTER);
+        commands.push(...stringToBytes(`Payment Method: ${data.paymentMethod}`));
+        commands.push(...CMD.NEWLINE, ...CMD.NEWLINE);
       }
-      commands.push(...stringToBytes(divider));
-      commands.push(...CMD.NEWLINE, ...CMD.NEWLINE);
-    } else {
-      // Single payment method — center aligned
-      commands.push(...CMD.ALIGN_CENTER);
-      commands.push(...stringToBytes(`Payment Method: ${data.paymentMethod}`));
-      commands.push(...CMD.NEWLINE, ...CMD.NEWLINE);
     }
 
     // Fiscal QR — legally required on e.g. ES record-mode receipts

@@ -12,6 +12,20 @@ jest.mock('../../platform-clients/hooks/useCurrency', () => ({
 }));
 
 const mockRequestApproval = jest.fn().mockResolvedValue(true);
+jest.mock('../../authentication/contexts/AuthProvider', () => ({
+  useAuthContext: () => ({ user: { id: 'user-1', username: 'tester' } }),
+}));
+
+jest.mock('../../authentication/services/permissions/PermissionService', () => ({
+  permissionService: { can: jest.fn(async () => false) },
+}));
+
+jest.mock('../repositories/ReturnPolicyRepository', () => ({
+  returnPolicyRepository: { nonReturnableProductIds: jest.fn(), setNonReturnable: jest.fn() },
+}));
+
+jest.mock('../components/SaleFindPanel', () => ({ SaleFindPanel: () => null }));
+
 jest.mock('../../authentication/hooks/useManagerApproval', () => ({
   useManagerApproval: () => ({ requestApproval: mockRequestApproval, isApproving: false }),
 }));

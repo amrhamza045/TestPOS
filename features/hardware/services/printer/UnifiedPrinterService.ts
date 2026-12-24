@@ -3,6 +3,8 @@ import { AbstractPrinterService } from './BasePrinterService';
 import { PrinterStatus, ReceiptData } from './PrinterTypes';
 import { getCommandSet } from './PrinterCommandSets';
 import { receiptConfigService } from './ReceiptConfigService';
+import { receiptLayout, RECEIPT_TITLES } from '../../domain/receiptLayout';
+import { isPrintableBarcodeText, receiptBarcodeCommand, receiptOrderNumber } from '../../../orders-sync/domain/receiptBarcode';
 
 /**
  * Minimal typed surface of react-native-esc-pos-printer used by this service.
@@ -208,6 +210,10 @@ export class UnifiedPrinterService extends AbstractPrinterService {
       const divider = receiptConfigService.getDividerLine();
       const doubleDivider = receiptConfigService.getDoubleDividerLine();
 
+      const layout = receiptLayout(data);
+      // Fiscal receipts never print the internal order id, so the barcode carries the fiscal number instead
+      const barcodePayload = data.fiscalNumber ?? data.orderId;
+
       await printer.addQueueTask(async () => {
         const print = (text: string) => printer.addText(text);
 
@@ -234,9 +240,16 @@ export class UnifiedPrinterService extends AbstractPrinterService {
         await printer.addTextAlign(ALIGN_LEFT);
         await print(`${divider}\n`);
 
+        // Gift / exchange title
+        if (layout.title) {
+          await printer.addTextStyle({ em: TRUE });
+          await print(`${RECEIPT_TITLES[layout.title]}\n`);
+          await printer.addTextStyle({ em: FALSE });
+        }
+
         // Order info — the fiscal number is the legal document reference
         // when the fiscal module produced one (docs/features/fiscal).
-        await print(`Order #: ${data.fiscalNumber ?? data.orderId}\n`);
+        await print(`Order #: ${data.fiscalNumber ?? receiptOrderNumber(data.orderId)}\n`);
         await print(`Date: ${data.date.toLocaleString()}\n`);
         await print(`Cashier: ${data.cashierName}\n`);
 
@@ -248,7 +261,14 @@ export class UnifiedPrinterService extends AbstractPrinterService {
           await print(`Customer: ${data.customerName}\n`);
         }
 
+        // Receipt barcode: Code 128 of the order id, scanned back in by returns lookup
+        if (isPrintableBarcodeText(barcodePayload)) {
+          await printer.addTextAlign(ALIGN_CENTER);
+          await printer.addCommand(receiptBarcodeCommand(barcodePayload));
+        }
+
         // Divider
+        await printer.addTextAlign(ALIGN_LEFT);
         await print(`${divider}\n`);
 
         // Items
@@ -256,6 +276,10 @@ export class UnifiedPrinterService extends AbstractPrinterService {
           const itemTotal = item.quantity * item.price;
           for (const detail of item.details ?? []) {
             await print(`  ${detail}\n`);
+          }
+          if (!layout.showItemPrices) {
+            await print(`${item.quantity > 1 ? `${item.quantity} x ` : ''}${item.name}\n`);
+            continue;
           }
           if (item.quantity > 1) {
             await print(`${item.name}\n`);
@@ -270,42 +294,46 @@ export class UnifiedPrinterService extends AbstractPrinterService {
         // Divider
         await print(`${divider}\n`);
 
-        // Totals
-        await printer.addTextAlign(ALIGN_RIGHT);
-        await print(`Subtotal: ${cs}${data.subtotal.toFixed(2)}\n`);
-        await print(`Tax: ${cs}${data.tax.toFixed(2)}\n`);
+        if (layout.showTotals) {
+          // Totals
+          await printer.addTextAlign(ALIGN_RIGHT);
+          await print(`Subtotal: ${cs}${data.subtotal.toFixed(2)}\n`);
+          await print(`Tax: ${cs}${data.tax.toFixed(2)}\n`);
 
-        // Total — bold
-        await printer.addTextStyle({ em: TRUE });
-        await print(`${doubleDivider}\n`);
-        await print(`Total: ${cs}${data.total.toFixed(2)}\n`);
-        await printer.addTextStyle({ em: FALSE });
-        await print(`${doubleDivider}\n`);
+          // Total — bold
+          await printer.addTextStyle({ em: TRUE });
+          await print(`${doubleDivider}\n`);
+          await print(`Total: ${cs}${data.total.toFixed(2)}\n`);
+          await printer.addTextStyle({ em: FALSE });
+          await print(`${doubleDivider}\n`);
+        }
 
-        // Payment method
-        await printer.addTextAlign(ALIGN_LEFT);
+        if (layout.showPayment) {
+          // Payment method
+          await printer.addTextAlign(ALIGN_LEFT);
 
-        // Split tender: show payment breakdown
-        if (data.paymentMethod === 'split' && data.paymentLines && data.paymentLines.length > 0) {
-          await print(`Payment Method: Split Tender\n`);
-          await print(`${divider}\n`);
-          for (const line of data.paymentLines) {
-            let methodLabel = line.method;
-            if (line.method === 'card' || line.method === 'card_terminal') {
-              methodLabel = line.cardBrand ? `${line.cardBrand} ····${line.last4}` : 'Card';
-            } else if (line.method === 'cash') {
-              methodLabel = 'Cash';
-            } else if (line.method === 'store_credit') {
-              methodLabel = 'Store Credit';
-            } else if (line.method === 'loyalty') {
-              methodLabel = 'Loyalty Points';
+          // Split tender: show payment breakdown
+          if (data.paymentMethod === 'split' && data.paymentLines && data.paymentLines.length > 0) {
+            await print(`Payment Method: Split Tender\n`);
+            await print(`${divider}\n`);
+            for (const line of data.paymentLines) {
+              let methodLabel = line.method;
+              if (line.method === 'card' || line.method === 'card_terminal') {
+                methodLabel = line.cardBrand ? `${line.cardBrand} ····${line.last4}` : 'Card';
+              } else if (line.method === 'cash') {
+                methodLabel = 'Cash';
+              } else if (line.method === 'store_credit') {
+                methodLabel = 'Store Credit';
+              } else if (line.method === 'loyalty') {
+                methodLabel = 'Loyalty Points';
+              }
+              await print(`${receiptConfigService.formatLine(methodLabel, `${cs}${line.amount.toFixed(2)}`)}\n`);
             }
-            await print(`${receiptConfigService.formatLine(methodLabel, `${cs}${line.amount.toFixed(2)}`)}\n`);
+            await print(`${divider}\n\n`);
+          } else {
+            // Single payment method
+            await print(`Payment Method: ${data.paymentMethod}\n\n`);
           }
-          await print(`${divider}\n\n`);
-        } else {
-          // Single payment method
-          await print(`Payment Method: ${data.paymentMethod}\n\n`);
         }
 
         // Fiscal QR — legally required on e.g. ES record-mode receipts

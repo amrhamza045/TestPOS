@@ -16,6 +16,10 @@ jest.mock('../../../../shared/services/logger/LoggerFactory', () => ({
 // jest.fn()s are created inside the factories — jest.mock factories run when
 // the mocked module is first required (during the import phase, before the
 // file's consts initialise), so out-of-scope references resolve to undefined.
+jest.mock('../../repositories/ReturnPolicyRepository', () => ({
+  returnPolicyRepository: { nonReturnableProductIds: jest.fn(async () => new Set<string>()), setNonReturnable: jest.fn() },
+}));
+
 jest.mock('../../repositories/ReturnRepository', () => {
   const repo = {
     create: jest.fn(),
@@ -110,6 +114,8 @@ describe('ReturnService - Integration Tests', () => {
         platform: ECommercePlatform.WOOCOMMERCE,
         platform_order_id: 'plat-order-1',
         status: 'paid',
+        paid_at: Date.now(),
+        created_at: Date.now(),
       });
       mockCreate.mockResolvedValue('return-1');
       mockUpdateStatus.mockResolvedValue(undefined);
@@ -161,6 +167,8 @@ describe('ReturnService - Integration Tests', () => {
         id: 'order-1',
         platform: ECommercePlatform.WOOCOMMERCE,
         status: 'paid',
+        paid_at: Date.now(),
+        created_at: Date.now(),
       });
       mockCreate.mockResolvedValue('return-1');
       mockUpdateStatus.mockResolvedValue(undefined);
@@ -256,6 +264,8 @@ describe('ReturnService - Integration Tests', () => {
         platform: ECommercePlatform.WOOCOMMERCE,
         platform_order_id: 'plat-order-1',
         status: 'paid',
+        paid_at: Date.now(),
+        created_at: Date.now(),
         total: 50,
       });
       mockCreate.mockResolvedValue('return-1');
@@ -335,6 +345,8 @@ describe('ReturnService - Integration Tests', () => {
       mockOrderFindById.mockResolvedValue({
         id: 'order-1',
         status: 'paid',
+        paid_at: Date.now(),
+        created_at: Date.now(),
       });
       mockCreate.mockResolvedValue('return-1');
       mockUpdateStatus.mockResolvedValue(undefined);

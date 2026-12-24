@@ -14,6 +14,15 @@ import { ExchangeService, ExchangeSession, ReturnLineInput } from '../services/e
 import { PaymentMethod } from '../../orders-sync/services/order/order';
 import { BasketServiceFactory } from '../../basket/services/BasketServiceFactory';
 import { generateUUID } from '../../../shared/utils/uuid';
+import { useTranslate } from '../../../shared/hooks/useTranslate';
+import { LineSwapModal } from '../../basket/components/LineSwapModal';
+import type { SwapTarget } from '../../apparel/domain/lineSwap';
+import type { PolicyOverride } from '../services/refunds/RefundService';
+import { buildSwapReturnLine } from '../domain/exchangeSwap';
+import { buildExchangeReceipt } from '../domain/exchangeReceipt';
+import { PrinterServiceFactory } from '../../hardware/services/printer/PrinterServiceFactory';
+import { ExchangeRestockChooser } from '../components/ExchangeRestockChooser';
+import { PolicyOverridePanel } from '../components/PolicyOverridePanel';
 import type { MoreStackParamList } from '../../../app/navigation/types';
 import { ExchangeStepIndicator, ExchangeStep } from '../components/ExchangeStepIndicator';
 import { ExchangeReturnItemsStep, ReturnableItem } from '../components/ExchangeReturnItemsStep';
@@ -75,6 +84,11 @@ const ExchangeScreen: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { t } = useTranslate();
+  // Two-tap swap: the sold line being swapped (tap 1 opens the size/colour grid, tap 2 picks a cell)
+  const [swapSource, setSwapSource] = useState<ReturnableItem | null>(null);
+  // Returned lines the return policy blocked on the last attempt; a manager override is offered
+  const [policyBlockedIds, setPolicyBlockedIds] = useState<string[]>([]);
 
   // Settle step state
   const [settleMethod, setSettleMethod] = useState<PaymentMethod>('cash');
@@ -159,6 +173,13 @@ const ExchangeScreen: React.FC = () => {
 
   // ── Step 2: Add new items ────────────────────────────────────────────
 
+  /** Tax on new exchange lines follows the basket rule, so the price difference includes tax. */
+  const exchangeTax = async (): Promise<{ taxable: boolean; taxRate?: number }> => {
+    const { resolveOfflineTaxRate } = await import('../../platform-clients/services/tax/OfflineTaxResolver');
+    const taxRate = await resolveOfflineTaxRate(undefined);
+    return { taxable: taxRate !== undefined, taxRate };
+  };
+
   const handleAddProduct = useCallback(
     async (product: ExchangeProductInput) => {
       if (!session) return;
@@ -171,8 +192,40 @@ const ExchangeScreen: React.FC = () => {
         name: product.name,
         price: product.price,
         quantity: 1,
+        ...(await exchangeTax()),
       };
       setSession(svc.addItem(session, item));
+    },
+    [session, getExchangeService]
+  );
+
+  /** Tap 2 of the two-tap swap: one unit goes back and the chosen size/colour is taken, in a new exchange. */
+  const handleSwapTarget = useCallback(
+    async (source: ReturnableItem, target: SwapTarget) => {
+      const svc = await getExchangeService();
+      const returnLine = buildSwapReturnLine(source);
+      const replacement = {
+        id: generateUUID(),
+        productId: source.productId,
+        variantId: target.variantId,
+        sku: target.sku,
+        name: source.name,
+        price: target.price,
+        quantity: 1,
+        ...(await exchangeTax()),
+      };
+      setSession(svc.addItem(svc.createSession(orderId ?? '', [returnLine]), replacement));
+      setPolicyBlockedIds([]);
+      setStep('settle');
+    },
+    [getExchangeService, orderId]
+  );
+
+  const handleSetRestock = useCallback(
+    async (index: number, restock: boolean) => {
+      if (!session) return;
+      const svc = await getExchangeService();
+      setSession(svc.setReturnRestock(session, index, restock));
     },
     [session, getExchangeService]
   );
@@ -220,10 +273,31 @@ const ExchangeScreen: React.FC = () => {
     [session, getExchangeService]
   );
 
-  const handleCompleteExchange = useCallback(async () => {
+  /** Prints the exchange receipt: returned units as credits, new items at tax-inclusive prices. */
+  const printExchangeReceipt = async (sess: ExchangeSession) => {
+    const printer = PrinterServiceFactory.getInstance();
+    if (!printer.isConnectedToPrinter()) {
+      Alert.alert(t('returns.exchange.noPrinter'));
+      return;
+    }
+    const receipt = buildExchangeReceipt(sess, {
+      cashierName: user?.username ?? 'Unknown',
+      date: new Date(),
+      currencySymbol: currency.symbol,
+    });
+    const ok = await printer.printReceipt(receipt);
+    if (!ok) Alert.alert(t('returns.exchange.printFailed'));
+  };
+
+  /** Settles the exchange. Runs the restock check, the exchange approval, then the return policy. */
+  const submitExchange = async (policyOverride?: PolicyOverride) => {
     if (!session) return;
     if (Math.abs(session.remainingDue) > 0.01) {
       setError('Exchange is not fully settled');
+      return;
+    }
+    if (session.returnItems.some(i => typeof i.restock !== 'boolean')) {
+      setError(t('returns.restock.required'));
       return;
     }
 
@@ -240,13 +314,24 @@ const ExchangeScreen: React.FC = () => {
       }
 
       const svc = await getExchangeService();
-      const result = await svc.confirm(session, user?.id, user?.username, { approvedByUserId: approval.approvingUserId });
+      const completed = session;
+      const result = await svc.confirm(completed, user?.id, user?.username, {
+        approvedByUserId: approval.approvingUserId,
+        policyOverride,
+      });
       if (result.success) {
+        setPolicyBlockedIds([]);
         Alert.alert(
           'Exchange Complete',
           `Exchange completed successfully.${result.newOrderId ? `\nNew order: #${result.newOrderId.slice(-8)}` : ''}${result.creditOwed ? `\nStore credit owed: ${formatMoney(result.creditOwed, currency.code)}` : ''}`,
-          [{ text: 'OK', onPress: () => navigation.goBack() }]
+          [
+            { text: t('returns.exchange.printReceipt'), onPress: () => void printExchangeReceipt(completed) },
+            { text: 'OK', onPress: () => navigation.goBack() },
+          ]
         );
+      } else if (result.errorCode === 'policy_blocked') {
+        setPolicyBlockedIds(result.blockedOrderItemIds ?? []);
+        setError(result.error ?? 'Exchange blocked by return policy');
       } else {
         setError(result.error ?? 'Exchange failed');
       }
@@ -255,7 +340,20 @@ const ExchangeScreen: React.FC = () => {
     } finally {
       setIsProcessing(false);
     }
-  }, [session, user, getExchangeService, navigation, requestApprovalDetailed, currency.code]);
+  };
+
+  const handleCompleteExchange = () => submitExchange();
+
+  /** A manager approves the policy override with a reason; the service re-checks both. */
+  const handleOverrideExchange = async (reason: string) => {
+    const approval = await requestApprovalDetailed('return:override');
+    const approver = approval.approvingUserId ?? user?.id;
+    if (!approval.approved || !approver) {
+      setError(t('returns.policy.overrideDenied'));
+      return;
+    }
+    await submitExchange({ approvedByUserId: approver, reason });
+  };
 
   // ── Render ───────────────────────────────────────────────────────────
 
@@ -297,7 +395,12 @@ const ExchangeScreen: React.FC = () => {
           currencyCode={currency.code}
           onQuantityChange={handleReturnQtyChange}
           onNext={handleNextFromReturns}
+          onSwap={item => setSwapSource(item)}
         />
+      )}
+
+      {session && (step === 'add_items' || step === 'settle') && (
+        <ExchangeRestockChooser returnItems={session.returnItems} onChange={handleSetRestock} />
       )}
 
       {step === 'add_items' && session && (
@@ -326,6 +429,31 @@ const ExchangeScreen: React.FC = () => {
           onComplete={handleCompleteExchange}
         />
       )}
+
+      {step === 'settle' && policyBlockedIds.length > 0 && (
+        <PolicyOverridePanel
+          blockedLabels={(session?.returnItems ?? []).filter(r => policyBlockedIds.includes(r.orderItemId)).map(r => r.productName)}
+          busy={isProcessing}
+          onConfirm={handleOverrideExchange}
+          onCancel={() => setPolicyBlockedIds([])}
+        />
+      )}
+
+      <LineSwapModal
+        visible={swapSource !== null}
+        onClose={() => setSwapSource(null)}
+        item={
+          swapSource
+            ? { id: swapSource.orderItemId, productId: swapSource.productId, variantId: swapSource.variantId ?? undefined, properties: {} }
+            : null
+        }
+        onSwap={async (_itemId, target) => {
+          if (swapSource) {
+            await handleSwapTarget(swapSource, target);
+            setSwapSource(null);
+          }
+        }}
+      />
     </View>
   );
 };
