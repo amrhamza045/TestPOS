@@ -118,7 +118,17 @@ describe('ReturnService - Integration Tests', () => {
 
       const result = await returnService.processReturn({
         orderId: 'order-1',
-        items: [{ orderItemId: 'item-1', productId: 'prod-1', productName: 'Test Item', quantity: 1, refundAmount: 10, reason: 'damaged' }],
+        items: [
+          {
+            orderItemId: 'item-1',
+            productId: 'prod-1',
+            productName: 'Test Item',
+            quantity: 1,
+            restock: true,
+            refundAmount: 10,
+            reason: 'damaged',
+          },
+        ],
         issueRefund: true,
         platform: ECommercePlatform.WOOCOMMERCE,
       });
@@ -157,7 +167,17 @@ describe('ReturnService - Integration Tests', () => {
 
       const result = await returnService.processReturn({
         orderId: 'order-1',
-        items: [{ orderItemId: 'item-1', productId: 'prod-1', productName: 'Test Item', quantity: 1, refundAmount: 10, reason: 'damaged' }],
+        items: [
+          {
+            orderItemId: 'item-1',
+            productId: 'prod-1',
+            productName: 'Test Item',
+            quantity: 1,
+            restock: true,
+            refundAmount: 10,
+            reason: 'damaged',
+          },
+        ],
         issueRefund: false,
       });
 
@@ -174,7 +194,17 @@ describe('ReturnService - Integration Tests', () => {
 
       const result = await returnService.processReturn({
         orderId: 'invalid-order',
-        items: [{ orderItemId: 'item-1', productId: 'prod-1', productName: 'Test Item', quantity: 1, refundAmount: 10, reason: 'damaged' }],
+        items: [
+          {
+            orderItemId: 'item-1',
+            productId: 'prod-1',
+            productName: 'Test Item',
+            quantity: 1,
+            restock: true,
+            refundAmount: 10,
+            reason: 'damaged',
+          },
+        ],
       });
 
       expect(result.success).toBe(false);
@@ -185,7 +215,17 @@ describe('ReturnService - Integration Tests', () => {
   describe('RET-05 — refund lifecycle, retry, and honest reporting', () => {
     const returnInput = {
       orderId: 'order-1',
-      items: [{ orderItemId: 'item-1', productId: 'prod-1', productName: 'Test Item', quantity: 1, refundAmount: 10, reason: 'damaged' }],
+      items: [
+        {
+          orderItemId: 'item-1',
+          productId: 'prod-1',
+          productName: 'Test Item',
+          quantity: 1,
+          restock: true,
+          refundAmount: 10,
+          reason: 'damaged',
+        },
+      ],
       issueRefund: true,
       platform: ECommercePlatform.WOOCOMMERCE,
     };
@@ -301,7 +341,17 @@ describe('ReturnService - Integration Tests', () => {
 
       await returnService.processReturn({
         orderId: 'order-1',
-        items: [{ orderItemId: 'item-1', productId: 'prod-1', productName: 'Test Item', quantity: 1, refundAmount: 10, reason: 'damaged' }],
+        items: [
+          {
+            orderItemId: 'item-1',
+            productId: 'prod-1',
+            productName: 'Test Item',
+            quantity: 1,
+            restock: true,
+            refundAmount: 10,
+            reason: 'damaged',
+          },
+        ],
         processedBy: 'cashier-1',
       });
 

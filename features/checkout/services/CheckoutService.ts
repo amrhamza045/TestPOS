@@ -20,6 +20,8 @@ import { localCustomerService } from '../../customers/services/customer/LocalCus
 import { DiscountServiceFactory } from '../../discounts/services/DiscountServiceFactory';
 import { procurementService } from '../../procurement/services/ProcurementService';
 import { InventoryServiceFactory } from '../../inventory/services/InventoryServiceFactory';
+import { stockMovementRepository } from '../../inventory/services/StockMovementRepository';
+import { instoreApiConfig } from '../../multi-register/services/InstoreApiConfig';
 import { isRetryableTransportError } from '../../../shared/utils/apiErrors';
 import { getFiscalService } from '../../fiscal/services/FiscalServiceFactory';
 import { getFiscalAuthorityAdapter } from '../../fiscal/services/authorities/getFiscalAuthorityAdapter';
@@ -491,6 +493,10 @@ export class CheckoutService implements CheckoutServiceInterface {
         localCustomerService.recordOrder(email, total).catch(() => {});
       }
 
+      // Local sale: deduct stock now that the payment is recorded (non-fatal —
+      // the sale is already paid and must not be reported as failed).
+      await this.deductStockForSale(orderId).catch(nonFatal('stock deduction'));
+
       // Check reorder points for sold items (non-blocking)
       this.checkReorderPointsAfterSale(orderId).catch(() => {});
 
@@ -621,6 +627,41 @@ export class CheckoutService implements CheckoutServiceInterface {
       paidAt: row.paid_at ? new Date(row.paid_at) : undefined,
       syncedAt: row.synced_at ? new Date(row.synced_at) : undefined,
     };
+  }
+
+  // ── Stock deduction ────────────────────────────────────────────────────
+
+  /**
+   * Deduct sold quantities from variant stock for a local (offline) sale.
+   * Idempotent: a sale whose 'sale' movements already exist is not deducted again.
+   * Client-mode registers skip this — the store server owns shared stock.
+   * Online-platform orders are stocked by their platform.
+   */
+  private async deductStockForSale(orderId: string): Promise<void> {
+    if (instoreApiConfig.isClient) return;
+    const order = await this.orderRepo.findById(orderId);
+    if (!order || (order.platform && isOnlinePlatform(order.platform as ECommercePlatform))) return;
+    if (await stockMovementRepository.hasMovement('order', orderId, 'sale')) return;
+
+    const items = await this.orderItemRepo.findByOrderId(orderId);
+    const updates = items
+      .filter(item => item.quantity > 0)
+      .map(item => ({
+        productId: item.product_id,
+        variantId: item.variant_id ?? undefined,
+        quantity: -item.quantity,
+        adjustment: true,
+        reason: 'sale' as const,
+        referenceType: 'order' as const,
+        referenceId: orderId,
+        sku: item.sku ?? undefined,
+      }));
+    if (updates.length === 0) return;
+
+    const result = await InventoryServiceFactory.getInstance().getService().updateInventory(updates);
+    if (result.failed > 0) {
+      this.logger.warn({ message: `Stock deduction failed for ${result.failed} line(s) of order ${orderId}` });
+    }
   }
 
   // ── Reorder Point Integration ──────────────────────────────────────────

@@ -7,7 +7,7 @@ const logger = LoggerFactory.getInstance().createLogger('dbSchema');
  * Current database schema version.
  * Bump this number and add a migration block whenever the schema changes.
  */
-export const LATEST_DB_VERSION = 18;
+export const LATEST_DB_VERSION = 19;
 
 /**
  * Initialise (or migrate) the database schema.
@@ -1093,8 +1093,202 @@ async function migrateDatabase(db: SQLiteDatabase, fromVersion: number, toVersio
       logger.info('v18 applied.');
     }
 
+    // ── v19 – Single source of truth for variant stock ───────────────────
+    // Offline catalogue variants and the KV inventory ledger both held stock.
+    // product_variants becomes the only stock store. The table is rebuilt
+    // without its FK to `products`, because offline catalogue products live
+    // in the KV blob and never had a `products` row.
+    if (fromVersion < 19) {
+      logger.info('Applying v19: moving variant stock into product_variants…');
+      await db.runAsync(`
+        CREATE TABLE product_variants_v19 (
+          id                  TEXT PRIMARY KEY NOT NULL,
+          product_id          TEXT NOT NULL,
+          title               TEXT NOT NULL,
+          sku                 TEXT,
+          barcode             TEXT,
+          price               REAL NOT NULL,
+          compare_at_price    REAL,
+          cost_price          REAL,
+          inventory_quantity  INTEGER NOT NULL DEFAULT 0,
+          track_inventory     INTEGER NOT NULL DEFAULT 1,
+          allow_backorder     INTEGER NOT NULL DEFAULT 0,
+          weight              REAL,
+          weight_unit         TEXT NOT NULL DEFAULT 'g',
+          requires_shipping   INTEGER NOT NULL DEFAULT 1,
+          taxable             INTEGER NOT NULL DEFAULT 1,
+          tax_code            TEXT,
+          option_values       TEXT NOT NULL DEFAULT '[]',
+          image_id            TEXT,
+          is_available        INTEGER NOT NULL DEFAULT 1,
+          position            INTEGER NOT NULL DEFAULT 0,
+          created_at          INTEGER NOT NULL,
+          updated_at          INTEGER NOT NULL
+        );
+      `);
+      const hasVariants = await db.getFirstAsync<{ name: string }>(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'product_variants'"
+      );
+      if (hasVariants) {
+        await db.runAsync(`INSERT INTO product_variants_v19 SELECT * FROM product_variants;`);
+        await db.runAsync(`DROP TABLE product_variants;`);
+      }
+      await db.runAsync(`ALTER TABLE product_variants_v19 RENAME TO product_variants;`);
+      await db.runAsync(`CREATE INDEX IF NOT EXISTS idx_product_variants_product ON product_variants(product_id);`);
+      await db.runAsync(`CREATE INDEX IF NOT EXISTS idx_product_variants_sku     ON product_variants(sku);`);
+      await db.runAsync(`CREATE INDEX IF NOT EXISTS idx_product_variants_barcode ON product_variants(barcode);`);
+
+      const report = await migrateOfflineStockToVariants(db);
+      logger.info(
+        `v19 applied: ${report.variantsWritten} variant row(s) written, ${report.ledgerApplied} ledger quantity(ies) applied, ${report.orphanLedgerEntries} orphan ledger entr(ies).`
+      );
+    }
+
     // Stamp the version
     await db.runAsync(`PRAGMA user_version = ${toVersion}`);
     logger.info(`Database migration complete. Version is now ${toVersion}.`);
   });
+}
+
+// ---------------------------------------------------------------------------
+// v19 data migration: offline catalogue + inventory ledger → product_variants
+// ---------------------------------------------------------------------------
+
+/** Shape of a variant inside the legacy `offline_local_products` blob. */
+interface LegacyCatalogueVariant {
+  id?: string;
+  title?: string;
+  sku?: string | null;
+  barcode?: string | null;
+  price?: number | string;
+  compareAtPrice?: number | null;
+  costPrice?: number | null;
+  inventoryQuantity?: number | string;
+  trackInventory?: boolean;
+  taxable?: boolean;
+  imageId?: string | null;
+  isAvailable?: boolean;
+}
+
+interface LegacyCatalogueProduct {
+  id: string;
+  variants?: LegacyCatalogueVariant[];
+}
+
+const OFFLINE_PRODUCTS_KEY = 'offline_local_products';
+const OFFLINE_INVENTORY_KEY = 'offline_local_inventory';
+const INVENTORY_KEY_SEPARATOR = '::';
+
+export interface StockMigrationReport {
+  variantsWritten: number;
+  ledgerApplied: number;
+  orphanLedgerEntries: number;
+}
+
+/**
+ * Moves stock that lived outside SQLite into `product_variants`:
+ *  1. Every variant in the offline catalogue blob becomes a row (metadata + its
+ *     catalogue stock as a starting value).
+ *  2. The KV inventory ledger (`offline_local_inventory`) is applied on top.
+ *     The ledger wins because it is the value sales and returns have been
+ *     changing; a catalogue value is only a fallback.
+ *  3. The `inventoryQuantity` field is stripped from the catalogue blob and the
+ *     ledger key is removed, so stock has exactly one home afterwards.
+ * Idempotent: a second run finds no KV keys and does nothing.
+ */
+export async function migrateOfflineStockToVariants(db: SQLiteDatabase): Promise<StockMigrationReport> {
+  const now = Date.now();
+  const report: StockMigrationReport = { variantsWritten: 0, ledgerApplied: 0, orphanLedgerEntries: 0 };
+
+  // Hand-built or very old databases may lack the KV table; there is nothing to move then.
+  const hasKv = await db.getFirstAsync<{ name: string }>(
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'key_value_store'"
+  );
+  if (!hasKv) return report;
+
+  const productsRow = await db.getFirstAsync<{ value: string }>('SELECT value FROM key_value_store WHERE key = ?', [OFFLINE_PRODUCTS_KEY]);
+  const ledgerRow = await db.getFirstAsync<{ value: string }>('SELECT value FROM key_value_store WHERE key = ?', [OFFLINE_INVENTORY_KEY]);
+
+  if (productsRow) {
+    const products = JSON.parse(productsRow.value) as LegacyCatalogueProduct[];
+    for (const product of products) {
+      for (const [position, v] of (product.variants ?? []).entries()) {
+        if (!v?.id) continue;
+        await db.runAsync(
+          `INSERT INTO product_variants (
+             id, product_id, title, sku, barcode, price, compare_at_price, cost_price,
+             inventory_quantity, track_inventory, allow_backorder, weight, weight_unit,
+             requires_shipping, taxable, tax_code, option_values, image_id,
+             is_available, position, created_at, updated_at
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, 'g', 1, ?, NULL, '[]', ?, ?, ?, ?, ?)
+           ON CONFLICT(id) DO UPDATE SET
+             product_id = excluded.product_id, title = excluded.title, sku = excluded.sku,
+             barcode = excluded.barcode, price = excluded.price, compare_at_price = excluded.compare_at_price,
+             cost_price = excluded.cost_price, track_inventory = excluded.track_inventory,
+             is_available = excluded.is_available, position = excluded.position, updated_at = excluded.updated_at`,
+          [
+            v.id,
+            product.id,
+            v.title ?? 'Default',
+            v.sku || null,
+            v.barcode || null,
+            Number(v.price) || 0,
+            v.compareAtPrice ?? null,
+            v.costPrice ?? null,
+            Math.max(0, Math.trunc(Number(v.inventoryQuantity) || 0)),
+            v.trackInventory === false ? 0 : 1,
+            v.taxable === false ? 0 : 1,
+            v.imageId ?? null,
+            v.isAvailable === false ? 0 : 1,
+            position,
+            now,
+            now,
+          ]
+        );
+        report.variantsWritten++;
+      }
+    }
+
+    // Strip stock from the catalogue blob — variant rows are the only stock store.
+    const stripped = products.map(p => ({
+      ...p,
+      variants: (p.variants ?? []).map(({ inventoryQuantity: _ignored, ...rest }) => rest),
+    }));
+    await db.runAsync('UPDATE key_value_store SET value = ?, updated_at = ? WHERE key = ?', [
+      JSON.stringify(stripped),
+      now,
+      OFFLINE_PRODUCTS_KEY,
+    ]);
+  }
+
+  if (ledgerRow) {
+    const ledger = JSON.parse(ledgerRow.value) as Record<string, { quantity?: number }>;
+    for (const [key, entry] of Object.entries(ledger)) {
+      const sep = key.indexOf(INVENTORY_KEY_SEPARATOR);
+      const productId = sep === -1 ? key : key.slice(0, sep);
+      let variantId: string | null = sep === -1 ? null : key.slice(sep + INVENTORY_KEY_SEPARATOR.length);
+      if (!variantId) {
+        // Product-level (legacy) entry: applies to the product's first variant.
+        const first = await db.getFirstAsync<{ id: string }>(
+          'SELECT id FROM product_variants WHERE product_id = ? ORDER BY position ASC LIMIT 1',
+          [productId]
+        );
+        variantId = first?.id ?? null;
+      }
+      const quantity = Number.isFinite(entry?.quantity) ? Math.max(0, Math.trunc(entry.quantity as number)) : 0;
+      const result = variantId
+        ? await db.runAsync('UPDATE product_variants SET inventory_quantity = ?, updated_at = ? WHERE id = ? AND product_id = ?', [
+            quantity,
+            now,
+            variantId,
+            productId,
+          ])
+        : { changes: 0 };
+      if (result.changes > 0) report.ledgerApplied++;
+      else report.orphanLedgerEntries++;
+    }
+    await db.runAsync('DELETE FROM key_value_store WHERE key = ?', [OFFLINE_INVENTORY_KEY]);
+  }
+
+  return report;
 }

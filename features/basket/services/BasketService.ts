@@ -117,6 +117,21 @@ export class BasketService implements BasketServiceInterface {
     });
   }
 
+  async applyRedemptionDiscount(source: 'loyalty' | 'store_credit', amountDollars: number): Promise<Basket> {
+    return this.mutateBasket(async () => {
+      const basket = await this.getOrCreateBasket();
+      const requested = toCents(amountDollars);
+      const cents = Math.min(requested, toCents(basket.subtotal));
+      if (!Number.isFinite(requested) || requested <= 0 || cents <= 0) {
+        throw new Error('Nothing to redeem for this basket');
+      }
+      basket.discountCode = source === 'loyalty' ? 'REDEMPTION_LOYALTY' : 'REDEMPTION_CREDIT';
+      basket.discountAmount = toDollars(cents);
+      basket.updatedAt = new Date();
+      return this.recalculateAndSave(basket);
+    });
+  }
+
   async removeDiscount(): Promise<Basket> {
     return this.mutateBasket(async () => {
       const basket = await this.getOrCreateBasket();

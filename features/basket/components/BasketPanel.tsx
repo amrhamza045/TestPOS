@@ -49,8 +49,16 @@ const FLASH_MS = 1200;
 export const BasketPanel: React.FC<BasketPanelProps> = ({ platform, onCheckout, onTender, inputMode = 'touch' }) => {
   const currency = useCurrency();
   const { isLoading, basket, basketItems } = useBasketState();
-  const { incrementQuantity, decrementQuantity, removeFromBasket, setCustomer, setNote, setLineProperties, applyDiscount } =
-    useBasketActions();
+  const {
+    incrementQuantity,
+    decrementQuantity,
+    removeFromBasket,
+    setCustomer,
+    setNote,
+    setLineProperties,
+    applyDiscount,
+    applyRedemptionDiscount,
+  } = useBasketActions();
   const { unsyncedOrdersCount, syncAllPendingOrders } = useCheckoutContext();
   const { blockers, blockingBlockers, saleState, getAvailableForItem, checkout, openTender, loyalty } = useSale();
 
@@ -157,10 +165,13 @@ export const BasketPanel: React.FC<BasketPanelProps> = ({ platform, onCheckout, 
     return available !== undefined && item.quantity >= available;
   };
 
+  // Debit first, then apply the discount from the same amount. If the basket
+  // cannot take it, the debit is reversed so the points or credit are not lost.
   const handleRedeemLoyalty = async (points: number) => {
     try {
       const discount = await redeemLoyalty(points);
-      await applyDiscount(`LOYALTY_${discount.toFixed(2)}`);
+      const applied = await applyRedemptionDiscount('loyalty', discount);
+      if (!applied) await reverseActiveRedemption();
     } catch {
       // error shown via hook state
     }
@@ -169,7 +180,8 @@ export const BasketPanel: React.FC<BasketPanelProps> = ({ platform, onCheckout, 
   const handleRedeemStoreCredit = async (dollars: number) => {
     try {
       const result = await redeemStoreCredit(dollars);
-      await applyDiscount(`CREDIT_${result.toFixed(2)}`);
+      const applied = await applyRedemptionDiscount('store_credit', result);
+      if (!applied) await reverseActiveRedemption();
     } catch {
       // error shown via hook state
     }

@@ -13,6 +13,7 @@ import { AmountRefundForm } from '../components/AmountRefundForm';
 import { ReturnItemsForm, ReturnItemInput } from '../components/ReturnItemsForm';
 import { RefundHistoryList } from '../components/RefundHistoryList';
 import type { ReturnableItem } from '../components/ExchangeReturnItemsStep';
+import { useTranslate } from '../../../shared/hooks/useTranslate';
 
 interface ReturnsScreenProps {
   onGoBack?: () => void;
@@ -39,6 +40,7 @@ const RefundScreen: React.FC<ReturnsScreenProps> = ({ onGoBack }) => {
   const [refundHistory, setRefundHistory] = useState<RefundRecord[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const logger = useLogger('ReturnsScreen');
+  const { t } = useTranslate();
 
   // Return-specific state
   const [returnItems, setReturnItems] = useState<ReturnItemInput[]>([]);
@@ -170,6 +172,12 @@ const RefundScreen: React.FC<ReturnsScreenProps> = ({ onGoBack }) => {
         return;
       }
 
+      // Every line must be explicitly saleable or damaged — there is no default.
+      if (returnItems.some(item => typeof item.restock !== 'boolean')) {
+        setFormError(t('returns.restock.required'));
+        return;
+      }
+
       const result = await processReturn({
         orderId,
         items: returnItems,
@@ -206,9 +214,14 @@ const RefundScreen: React.FC<ReturnsScreenProps> = ({ onGoBack }) => {
         quantity: 1,
         refundAmount: refundableForQuantity(item, 1),
         reason: reason || undefined,
-        restock: true,
+        // No default: the cashier chooses saleable or damaged before processing.
+        restock: undefined,
       },
     ]);
+  };
+
+  const updateReturnItemRestock = (index: number, restock: boolean) => {
+    setReturnItems(returnItems.map((item, i) => (i === index ? { ...item, restock } : item)));
   };
 
   const removeReturnItem = (index: number) => {
@@ -296,6 +309,7 @@ const RefundScreen: React.FC<ReturnsScreenProps> = ({ onGoBack }) => {
               onAddItem={addReturnItem}
               onRemoveItem={removeReturnItem}
               onUpdateItemQuantity={updateReturnItemQuantity}
+              onUpdateItemRestock={updateReturnItemRestock}
               onIssueRefundChange={setIssueRefund}
               onReasonChange={setReason}
             />

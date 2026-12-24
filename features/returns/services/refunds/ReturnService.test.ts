@@ -189,7 +189,7 @@ describe('ReturnService.processReturn', () => {
 
     const result = await service.processReturn({
       ...baseInput,
-      items: [{ productId: 'prod-1', productName: 'Widget', quantity: 1, refundAmount: 500 }],
+      items: [{ productId: 'prod-1', productName: 'Widget', quantity: 1, restock: true, refundAmount: 500 }],
     });
 
     expect(result.success).toBe(false);
@@ -202,7 +202,7 @@ describe('ReturnService.processReturn', () => {
 
     const result = await service.processReturn({
       ...baseInput,
-      items: [{ productId: 'prod-1', productName: 'Widget', quantity: -1, refundAmount: 1 }],
+      items: [{ productId: 'prod-1', productName: 'Widget', quantity: -1, restock: true, refundAmount: 1 }],
     });
 
     expect(result.success).toBe(false);
@@ -216,8 +216,8 @@ describe('ReturnService.processReturn', () => {
     const input: ProcessReturnInput = {
       ...baseInput,
       items: [
-        { productId: 'p1', productName: 'A', quantity: 1, refundAmount: 5 },
-        { productId: 'p2', productName: 'B', quantity: 2, refundAmount: 15 },
+        { productId: 'p1', productName: 'A', quantity: 1, restock: true, refundAmount: 5 },
+        { productId: 'p2', productName: 'B', quantity: 2, restock: true, refundAmount: 15 },
       ],
     };
 
@@ -240,8 +240,8 @@ describe('ReturnService.processReturn', () => {
     const input: ProcessReturnInput = {
       ...baseInput,
       items: [
-        { productId: 'p1', productName: 'A', quantity: 1, refundAmount: 10.5 },
-        { productId: 'p2', productName: 'B', quantity: 1, refundAmount: 4.5 },
+        { productId: 'p1', productName: 'A', quantity: 1, restock: true, refundAmount: 10.5 },
+        { productId: 'p2', productName: 'B', quantity: 1, restock: true, refundAmount: 4.5 },
       ],
     };
 
@@ -255,8 +255,8 @@ describe('ReturnService.processReturn', () => {
     const input: ProcessReturnInput = {
       ...baseInput,
       items: [
-        { productId: 'p1', productName: 'A', quantity: 1, refundAmount: 0.1 },
-        { productId: 'p2', productName: 'B', quantity: 1, refundAmount: 0.2 },
+        { productId: 'p1', productName: 'A', quantity: 1, restock: true, refundAmount: 0.1 },
+        { productId: 'p2', productName: 'B', quantity: 1, restock: true, refundAmount: 0.2 },
       ],
     };
 
@@ -273,8 +273,8 @@ describe('ReturnService.processReturn', () => {
     const input: ProcessReturnInput = {
       ...baseInput,
       items: [
-        { productId: 'p1', productName: 'A', quantity: 1, refundAmount: 5 },
-        { productId: 'p2', productName: 'B', quantity: 1, refundAmount: 5 },
+        { productId: 'p1', productName: 'A', quantity: 1, restock: true, refundAmount: 5 },
+        { productId: 'p2', productName: 'B', quantity: 1, restock: true, refundAmount: 5 },
       ],
     };
 

@@ -18,6 +18,7 @@ import { db } from '../../../../../shared/utils/db';
 import { initializeSchema } from '../../../../../shared/utils/dbSchema';
 import { keyValueRepository } from '../../../../../shared/repositories/KeyValueRepository';
 import { OfflineProductService } from './OfflineProductService';
+import { productVariantRepository } from '../../../repositories/ProductVariantRepository';
 import type { Product } from '../ProductServiceInterface';
 
 const realDb = db as unknown as SQLiteDatabase;
@@ -43,6 +44,22 @@ beforeEach(async () => {
 
 async function serviceWith(products: Product[]): Promise<OfflineProductService> {
   await keyValueRepository.setItem('offline_local_products', JSON.stringify(products));
+  // Stock is read from product_variants (v19), so seed the variant rows too.
+  await db.runAsync('DELETE FROM product_variants');
+  for (const product of products) {
+    await productVariantRepository.upsertMany(
+      product.variants.map((v, position) => ({
+        id: v.id,
+        productId: product.id,
+        title: v.title ?? 'Default',
+        price: v.price,
+        inventoryQuantity: v.inventoryQuantity,
+        trackInventory: v.trackInventory,
+        isAvailable: v.isAvailable,
+        position,
+      }))
+    );
+  }
   const service = new OfflineProductService();
   await service.initialize();
   return service;

@@ -16,6 +16,12 @@ export interface BasketServiceInterface {
   removeItem(itemId: string): Promise<Basket>;
   clearBasket(): Promise<void>;
   applyDiscount(code: string, platform?: ECommercePlatform): Promise<Basket>;
+  /**
+   * Apply a loyalty-points or store-credit redemption as the basket discount.
+   * The amount comes from the redemption itself, never from a discount code,
+   * so the discount and the balance debit always match.
+   */
+  applyRedemptionDiscount(source: 'loyalty' | 'store_credit', amountDollars: number): Promise<Basket>;
   removeDiscount(): Promise<Basket>;
   setCustomer(email?: string, name?: string): Promise<Basket>;
   setNote(note: string): Promise<Basket>;

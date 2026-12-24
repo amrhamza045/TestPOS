@@ -17,6 +17,10 @@ import { CommercefullRefundService } from './platforms/CommercefullRefundService
 import { OfflineRefundService } from './platforms/OfflineRefundService';
 import { COUNTED_RETURN_STATUSES, computeLineRefundable, validateReturnRequest } from './returnValidation';
 import { addMoney, sumMoney, toCents } from '../../../../shared/utils/money';
+import { isOnlinePlatform } from '../../../../shared/utils/platforms';
+import { InventoryServiceFactory } from '../../../inventory/services/InventoryServiceFactory';
+import { instoreApiConfig } from '../../../multi-register/services/InstoreApiConfig';
+import type { InventoryUpdate } from '../../../inventory/services/InventoryServiceInterface';
 import { withKeyedLock } from '../../../../shared/utils/keyedLock';
 import { posConfig } from '../../../platform-clients/services/config/POSConfigService';
 import { getFiscalService } from '../../../fiscal/services/FiscalServiceFactory';
@@ -191,6 +195,9 @@ export class ReturnService {
 
         const returnIds: string[] = [];
         let totalRefund = 0;
+        const stockLines: InventoryUpdate[] = [];
+        // Local orders: the POS owns stock. Online orders are restocked by their platform.
+        const isLocalOrder = !order.platform || !isOnlinePlatform(order.platform as ECommercePlatform);
 
         for (const item of input.items) {
           const returnInput: CreateReturnInput = {
@@ -209,6 +216,38 @@ export class ReturnService {
           await this.returnRepo.updateStatus(id, 'completed', input.processedBy);
           returnIds.push(id);
           totalRefund = addMoney(totalRefund, item.refundAmount);
+
+          if (isLocalOrder && !instoreApiConfig.isClient) {
+            stockLines.push(
+              item.restock
+                ? {
+                    productId: item.productId,
+                    variantId: item.variantId ?? undefined,
+                    quantity: item.quantity,
+                    adjustment: true,
+                    reason: 'return',
+                    referenceType: 'return',
+                    referenceId: id,
+                  }
+                : {
+                    // Damaged: no saleable stock is added back, but the decision is audited.
+                    productId: item.productId,
+                    variantId: item.variantId ?? undefined,
+                    quantity: 0,
+                    adjustment: true,
+                    reason: 'damage',
+                    referenceType: 'return',
+                    referenceId: id,
+                  }
+            );
+          }
+        }
+
+        if (stockLines.length > 0) {
+          const stock = await InventoryServiceFactory.getInstance().getService().updateInventory(stockLines);
+          if (stock.failed > 0) {
+            this.logger.warn({ message: `Restock failed for ${stock.failed} line(s) of return on order ${input.orderId}` });
+          }
         }
 
         return { order, returnIds, totalRefund };

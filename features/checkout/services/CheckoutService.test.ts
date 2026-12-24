@@ -69,6 +69,7 @@ const mockBasket: Basket = {
 function createMockBasketService(): BasketServiceInterface {
   return {
     initialize: jest.fn(),
+    applyRedemptionDiscount: jest.fn(),
     getBasket: jest.fn().mockResolvedValue(mockBasket),
     addItem: jest.fn(),
     updateItemQuantity: jest.fn(),

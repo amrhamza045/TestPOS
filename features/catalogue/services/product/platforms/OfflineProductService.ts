@@ -3,6 +3,25 @@ import { Product, ProductQueryOptions, ProductResult, SyncResult } from '../Prod
 import { PlatformProductServiceInterface, PlatformConfigRequirements, PlatformProductConfig } from './PlatformProductServiceInterface';
 import { LoggerFactory } from '../../../../../shared/services/logger/LoggerFactory';
 import { keyValueRepository } from '../../../../../shared/repositories/KeyValueRepository';
+import { productVariantRepository, CreateProductVariantInput } from '../../../repositories/ProductVariantRepository';
+
+/** Variant stock lives in product_variants (v19). The catalogue blob keeps metadata only. */
+const toVariantRows = (product: Product): CreateProductVariantInput[] =>
+  product.variants.map((v, position) => ({
+    id: v.id,
+    productId: product.id,
+    title: v.title ?? 'Default',
+    sku: v.sku || null,
+    barcode: v.barcode || null,
+    price: v.price,
+    compareAtPrice: v.compareAtPrice ?? null,
+    costPrice: v.costPrice ?? null,
+    inventoryQuantity: v.inventoryQuantity ?? 0,
+    trackInventory: v.trackInventory ?? true,
+    taxable: v.taxable ?? true,
+    isAvailable: v.isAvailable ?? true,
+    position,
+  }));
 
 const PRODUCTS_STORAGE_KEY = 'offline_local_products';
 
@@ -24,7 +43,7 @@ export class OfflineProductService implements PlatformProductServiceInterface {
     try {
       const storedProducts = await keyValueRepository.getItem(PRODUCTS_STORAGE_KEY);
       if (storedProducts) {
-        this.products = JSON.parse(storedProducts);
+        this.products = (JSON.parse(storedProducts) as Product[]).map(stripStock);
         this.logger.info(`Loaded ${this.products.length} products from local storage`);
       }
 
@@ -67,7 +86,7 @@ export class OfflineProductService implements PlatformProductServiceInterface {
       await this.initialize();
     }
 
-    let filteredProducts = [...this.products];
+    let filteredProducts = await this.withStock(this.products);
 
     // Apply category filter
     if (options.category) {
@@ -124,7 +143,8 @@ export class OfflineProductService implements PlatformProductServiceInterface {
       await this.initialize();
     }
 
-    return this.products.find(p => p.id === productId) || null;
+    const product = this.products.find(p => p.id === productId);
+    return product ? (await this.withStock([product]))[0] : null;
   }
 
   /**
@@ -144,6 +164,7 @@ export class OfflineProductService implements PlatformProductServiceInterface {
 
     this.products.push(newProduct);
     await this.saveProductsToStorage();
+    await productVariantRepository.upsertMany(toVariantRows(newProduct), { preserveStock: true });
 
     this.logger.info(`Created local product: ${newProduct.title}`);
     return newProduct;
@@ -171,6 +192,7 @@ export class OfflineProductService implements PlatformProductServiceInterface {
 
     this.products[index] = updatedProduct;
     await this.saveProductsToStorage();
+    await productVariantRepository.upsertMany(toVariantRows(updatedProduct), { preserveStock: true });
 
     this.logger.info(`Updated local product: ${updatedProduct.title}`);
     return updatedProduct;
@@ -191,6 +213,7 @@ export class OfflineProductService implements PlatformProductServiceInterface {
 
     this.products.splice(index, 1);
     await this.saveProductsToStorage();
+    await productVariantRepository.deleteByProductId(productId);
 
     this.logger.info(`Deleted local product: ${productId}`);
     return true;
@@ -204,6 +227,13 @@ export class OfflineProductService implements PlatformProductServiceInterface {
     try {
       this.products = products;
       await this.saveProductsToStorage();
+      const keep = new Set(products.map(p => p.id));
+      for (const row of await productVariantRepository.findAll()) {
+        if (!keep.has(row.product_id)) await productVariantRepository.delete(row.id);
+      }
+      for (const product of products) {
+        await productVariantRepository.upsertMany(toVariantRows(product), { preserveStock: true });
+      }
 
       this.logger.info(`Synced ${products.length} products to local storage`);
 
@@ -230,7 +260,18 @@ export class OfflineProductService implements PlatformProductServiceInterface {
    * Save products to local storage
    */
   private async saveProductsToStorage(): Promise<void> {
-    await keyValueRepository.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(this.products));
+    await keyValueRepository.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(this.products.map(stripStock)));
+  }
+
+  /** Attach live stock from product_variants to each variant. */
+  private async withStock(products: Product[]): Promise<Product[]> {
+    if (products.length === 0) return [];
+    const rows = await productVariantRepository.findByProductIds(products.map(p => p.id));
+    const quantities = new Map(rows.map(r => [r.id, r.inventory_quantity]));
+    return products.map(p => ({
+      ...p,
+      variants: p.variants.map(v => ({ ...v, inventoryQuantity: quantities.get(v.id) ?? 0 })),
+    }));
   }
 
   /**
@@ -286,8 +327,17 @@ export class OfflineProductService implements PlatformProductServiceInterface {
   async clearLocalProducts(): Promise<void> {
     this.products = [];
     await keyValueRepository.removeItem(PRODUCTS_STORAGE_KEY);
+    await productVariantRepository.deleteAll();
     this.logger.info('Cleared all local products');
   }
 }
 
 export const offlineProductService = new OfflineProductService();
+
+/** Drop the stock field from a catalogue variant before it is stored as metadata. */
+function stripStock(product: Product): Product {
+  return {
+    ...product,
+    variants: product.variants.map(({ inventoryQuantity: _stock, ...rest }) => rest as Product['variants'][number]),
+  };
+}

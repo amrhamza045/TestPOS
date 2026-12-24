@@ -47,6 +47,8 @@ export interface BasketActionsContextType {
   /** Merge properties onto one basket line (line note, sale-mode marker, …) */
   setLineProperties: (itemId: string, properties: Record<string, string>) => Promise<void>;
   applyDiscount: (code: string) => Promise<void>;
+  /** Returns false (and sets the basket error) when the redemption could not be applied. */
+  applyRedemptionDiscount: (source: 'loyalty' | 'store_credit', amountDollars: number) => Promise<boolean>;
   removeDiscount: () => Promise<void>;
 
   // Refresh
@@ -287,6 +289,30 @@ export const BasketActionsProvider = ({ children }: Readonly<{ children: ReactNo
     [state]
   );
 
+  const applyRedemptionDiscount = useCallback(
+    async (source: 'loyalty' | 'store_credit', amountDollars: number): Promise<boolean> => {
+      if (!state._containerRef.current) return false;
+      if (!user?.id || !(await permissionService.can(user.id, 'discount:apply'))) {
+        state._setError('Permission denied: discount:apply');
+        return false;
+      }
+      try {
+        const newBasket = await state._containerRef.current.basketService.applyRedemptionDiscount(source, amountDollars);
+        if (state._mountedRef.current) {
+          state._setBasket(newBasket);
+          state._setError(null);
+        }
+        return true;
+      } catch (err) {
+        if (state._mountedRef.current) {
+          state._setError((err as Error).message);
+        }
+        return false;
+      }
+    },
+    [state, user]
+  );
+
   const applyDiscount = useCallback(
     async (code: string) => {
       if (!state._containerRef.current) return;
@@ -343,6 +369,7 @@ export const BasketActionsProvider = ({ children }: Readonly<{ children: ReactNo
       setSaleMode,
       setLineProperties,
       applyDiscount,
+      applyRedemptionDiscount,
       removeDiscount,
       refreshBasket,
     }),
@@ -358,6 +385,7 @@ export const BasketActionsProvider = ({ children }: Readonly<{ children: ReactNo
       setSaleMode,
       setLineProperties,
       applyDiscount,
+      applyRedemptionDiscount,
       removeDiscount,
       refreshBasket,
     ]

@@ -18,6 +18,8 @@ export interface ReturnLineInput {
   price: number;
   /** Amount actually paid for this returned quantity — discount/tax allocated. Never exceeds the paid line share (RET-03). */
   refundAmount: number;
+  /** true = saleable (restock), false = damaged. Exchange UI still defaults to saleable — see Phase 5. */
+  restock?: boolean;
 }
 
 export interface ExchangeSession {
@@ -178,7 +180,7 @@ export class ExchangeService {
           productName: i.productName,
           quantity: i.quantity,
           refundAmount: i.refundAmount,
-          restock: true,
+          restock: i.restock ?? true,
           issueRefund: false,
         })),
         processedBy: cashierId,

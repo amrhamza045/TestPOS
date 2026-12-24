@@ -1258,5 +1258,12 @@
         "discarded": "Discarded"
       }
     }
+  },
+  "returns": {
+    "restock": {
+      "saleable": "Saleable — back to stock",
+      "damaged": "Damaged — not restocked",
+      "required": "Choose saleable or damaged for each returned item"
+    }
   }
 }

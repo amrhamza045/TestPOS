@@ -7,6 +7,8 @@ export interface ReturnLineRequest {
   productId: string;
   quantity: number;
   refundAmount: number;
+  /** true = saleable (back to stock), false = damaged (not restocked). Required — no default. */
+  restock?: boolean;
 }
 
 export interface ReturnValidationContext {
@@ -83,6 +85,7 @@ export function validateReturnRequest(items: ReturnLineRequest[], ctx: ReturnVal
     if (!item || typeof item.productId !== 'string' || !item.productId) return 'Invalid return item';
     if (!Number.isInteger(item.quantity) || item.quantity <= 0) return 'Return quantity must be a positive whole number';
     if (!Number.isFinite(item.refundAmount) || item.refundAmount < 0) return 'Refund amount must be zero or greater';
+    if (typeof item.restock !== 'boolean') return 'Choose saleable or damaged for each returned item';
   }
 
   // Per-line quantity + refund limits (only when the original lines are available locally)
