@@ -10,19 +10,20 @@ import { posConfig } from '../services/config/POSConfigService';
  */
 export const useCurrency = () => {
   const { ecommerceSettings } = useEcommerceSettings();
+  const posSymbol = posConfig.values.currencySymbol;
 
   const currencyData = useMemo(() => {
-    const posCode = CURRENCIES.find(c => c.symbol === posConfig.values.currencySymbol)?.code;
+    const posCode = CURRENCIES.find(c => c.symbol === posSymbol)?.code;
     const code = ecommerceSettings?.offline?.currency || posCode || 'GBP';
     const info = getCurrencyInfo(code);
-    const symbol = info?.symbol || posConfig.values.currencySymbol || '£';
+    const symbol = info?.symbol || posSymbol || '£';
 
     return {
       code,
       symbol,
       info,
     };
-  }, [ecommerceSettings?.offline?.currency, posConfig.values.currencySymbol]);
+  }, [ecommerceSettings?.offline?.currency, posSymbol]);
 
   return currencyData;
 };

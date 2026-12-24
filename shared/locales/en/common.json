@@ -270,7 +270,13 @@
       "languageTitle": "Language Settings",
       "languageDescription": "Change the display language for the RetailPOS application",
       "dateTimeTitle": "Date & Time Format",
-      "dateTimeDescription": "Configure date and time display formats"
+      "dateTimeDescription": "Configure date and time display formats",
+      "dateFormatLabel": "Date format",
+      "timeFormatLabel": "Time format",
+      "timeFormat_12h": "12-hour (AM/PM)",
+      "timeFormat_24h": "24-hour",
+      "rtlRestartTitle": "Restart Required",
+      "rtlRestartMessage": "Please restart the app to fully apply the layout direction change."
     },
     "printer": {
       "title": "Printer Settings",
@@ -523,6 +529,46 @@
       "savedClient": "Client mode enabled. Test the connection below.",
       "savedStandalone": "Standalone mode — no networking.",
       "connectionFailedMessage": "Could not reach the server."
+    },
+    "theme": {
+      "title": "Choose a theme",
+      "description": "Align the POS colors with your brand. Changes apply immediately.",
+      "darkBadge": "Dark",
+      "customizeTitle": "Customize appearance",
+      "accentColorLabel": "Accent color",
+      "presetDefault": "Preset default",
+      "accentColors": {
+        "blue": "Blue",
+        "teal": "Teal",
+        "indigo": "Indigo",
+        "emerald": "Emerald",
+        "coral": "Coral",
+        "amber": "Amber",
+        "rose": "Rose",
+        "slate": "Slate"
+      },
+      "fontScaleLabel": "Text size",
+      "fontScale": {
+        "small": "Small",
+        "medium": "Medium",
+        "large": "Large"
+      },
+      "densityLabel": "Spacing density",
+      "density": {
+        "compact": "Compact",
+        "comfortable": "Comfortable",
+        "spacious": "Spacious"
+      },
+      "cornerStyleLabel": "Corner style",
+      "cornerStyle": {
+        "sharp": "Sharp",
+        "rounded": "Rounded",
+        "pill": "Pill"
+      },
+      "previewTitle": "Live Preview",
+      "previewBody": "This is how cards, text, and spacing will look across the app.",
+      "previewButton": "Primary Action",
+      "resetDefaults": "Reset to preset defaults"
     }
   },
   "variantPicker": {
@@ -772,7 +818,9 @@
       "deniedTitle": "Permission Required",
       "deniedMessage": "Manager approval is required to export reports.",
       "failedTitle": "Export Failed",
-      "failedMessage": "Could not export the report."
+      "failedMessage": "Could not export the report.",
+      "pdf": "PDF",
+      "generatedAt": "Generated"
     },
     "kpi": {
       "totalSales": "Total Sales",

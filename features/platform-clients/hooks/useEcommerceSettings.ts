@@ -161,7 +161,8 @@ export const useEcommerceSettings = () => {
         logger.info({ message: 'E-commerce settings loaded successfully' });
 
         // Fall back to settings.platform so offline/saved configs don't look unconfigured
-        const storedPlatform = (await keyValueRepository.getItem('ecommercePlatform')) || (settings.enabled && settings.platform ? settings.platform : null);
+        const storedPlatform =
+          (await keyValueRepository.getItem('ecommercePlatform')) || (settings.enabled && settings.platform ? settings.platform : null);
         if (storedPlatform) {
           setCurrentPlatform(storedPlatform as ECommercePlatform);
           setIsInitialized(true);

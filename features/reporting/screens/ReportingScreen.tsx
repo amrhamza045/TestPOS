@@ -16,11 +16,12 @@ import { SalesReportTab } from '../components/SalesReportTab';
 import { useReporting } from '../hooks/useReporting';
 import { buildReportFilename, getPresetDateRange } from '../services/reportDateRanges';
 import { deliverCsv } from '../services/reportCsvExporter';
+import { deliverPdfReport } from '../services/reportPdfExporter';
 import type { DateRangePreset, ReportDateRange, ReportFilters, ReportTabId } from '../services/reportTypes';
 
 const ReportingScreen: React.FC = () => {
   const { colors } = useTheme();
-  const { t } = useTranslate();
+  const { t, getCurrentLanguage, isRTL } = useTranslate();
   const { isDesktop, isWide } = useResponsive();
   const currency = useCurrency();
   const { currentPlatform } = useEcommerceSettings();
@@ -93,6 +94,52 @@ const ReportingScreen: React.FC = () => {
     }
   }, [activeTab, dateRange.from, dateRange.to, exportTabCsv, filters, t]);
 
+  const handleExportPdf = useCallback(async () => {
+    setIsExporting(true);
+    try {
+      const csv = await exportTabCsv(activeTab, dateRange.from, dateRange.to, filters);
+      const filename = buildReportFilename(activeTab, dateRange.from, dateRange.to);
+      const title = t(`reporting.tabs.${activeTab}`);
+      const subtitle = `${dateRange.startDate ?? ''} - ${dateRange.endDate ?? ''}`.replace(/^\s*-\s*|\s*-\s*$/g, '');
+      const result = await deliverPdfReport({
+        title,
+        subtitle: subtitle || undefined,
+        csv,
+        filename,
+        language: getCurrentLanguage?.() ?? 'en',
+        isRtl: isRTL?.() ?? false,
+        generatedLabel: t('reporting.export.generatedAt'),
+      });
+      if (result.cancelled) return;
+      if (result.method === 'download') {
+        Alert.alert(
+          t('reporting.export.successTitle'),
+          t('reporting.export.downloaded', { filename: filename.replace(/\.csv$/i, '.html') })
+        );
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : '';
+      if (message.includes('Permission denied')) {
+        Alert.alert(t('reporting.export.deniedTitle'), t('reporting.export.deniedMessage'));
+      } else {
+        Alert.alert(t('reporting.export.failedTitle'), t('reporting.export.failedMessage'));
+      }
+    } finally {
+      setIsExporting(false);
+    }
+  }, [
+    activeTab,
+    dateRange.endDate,
+    dateRange.from,
+    dateRange.startDate,
+    dateRange.to,
+    exportTabCsv,
+    filters,
+    getCurrentLanguage,
+    isRTL,
+    t,
+  ]);
+
   const currentTabLoaded =
     (activeTab === 'sales' && salesTabReport !== null) ||
     (activeTab === 'products' && productsTabReport !== null) ||
@@ -124,6 +171,7 @@ const ReportingScreen: React.FC = () => {
         selectedRegisterId={selectedRegisterId}
         onSelectRegister={setSelectedRegisterId}
         onExportCsv={handleExportCsv}
+        onExportPdf={handleExportPdf}
         isExporting={isExporting}
       />
 

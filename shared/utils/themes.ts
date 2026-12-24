@@ -271,3 +271,84 @@ export const THEME_ORDER: ThemeId[] = ['default', 'dark', 'ocean', 'forest', 'su
 export function getThemePreset(id: string | null | undefined): ThemePreset {
   return THEME_PRESETS[(id as ThemeId) ?? DEFAULT_THEME_ID] ?? THEME_PRESETS[DEFAULT_THEME_ID];
 }
+
+// ─── Expanded Theme Customizations ────────────────────────────────────────────
+
+export type ThemeFontScale = 'small' | 'medium' | 'large';
+export type ThemeDensity = 'compact' | 'comfortable' | 'spacious';
+export type ThemeCornerStyle = 'sharp' | 'rounded' | 'pill';
+
+export interface ThemeCustomizations {
+  /** Optional override for primary brand accent color (null = use preset primary) */
+  accentColor: string | null;
+  fontScale: ThemeFontScale;
+  density: ThemeDensity;
+  cornerStyle: ThemeCornerStyle;
+}
+
+export const DEFAULT_THEME_CUSTOMIZATIONS: ThemeCustomizations = {
+  accentColor: null,
+  fontScale: 'medium',
+  density: 'comfortable',
+  cornerStyle: 'rounded',
+};
+
+export interface AccentColorOption {
+  id: string;
+  labelKey: string;
+  hex: string;
+}
+
+export const ACCENT_COLOR_OPTIONS: AccentColorOption[] = [
+  { id: 'blue', labelKey: 'settings.theme.accentColors.blue', hex: '#2196F3' },
+  { id: 'teal', labelKey: 'settings.theme.accentColors.teal', hex: '#00897B' },
+  { id: 'indigo', labelKey: 'settings.theme.accentColors.indigo', hex: '#3949AB' },
+  { id: 'emerald', labelKey: 'settings.theme.accentColors.emerald', hex: '#2E7D32' },
+  { id: 'coral', labelKey: 'settings.theme.accentColors.coral', hex: '#E63946' },
+  { id: 'amber', labelKey: 'settings.theme.accentColors.amber', hex: '#D97706' },
+  { id: 'rose', labelKey: 'settings.theme.accentColors.rose', hex: '#BE185D' },
+  { id: 'slate', labelKey: 'settings.theme.accentColors.slate', hex: '#475569' },
+];
+
+export const FONT_SCALE_MULTIPLIERS: Record<ThemeFontScale, number> = {
+  small: 0.9,
+  medium: 1,
+  large: 1.15,
+};
+
+export const DENSITY_MULTIPLIERS: Record<ThemeDensity, number> = {
+  compact: 0.8,
+  comfortable: 1,
+  spacious: 1.25,
+};
+
+export const CORNER_RADIUS_VALUES: Record<ThemeCornerStyle, number> = {
+  sharp: 2,
+  rounded: 10,
+  pill: 20,
+};
+
+export interface ThemeMetrics {
+  fontScale: number;
+  densityScale: number;
+  cardRadius: number;
+}
+
+export function resolveThemeColors(preset: ThemePreset, customizations: ThemeCustomizations): ThemeColors {
+  if (!customizations.accentColor) {
+    return preset.colors;
+  }
+  return {
+    ...preset.colors,
+    primary: customizations.accentColor,
+    focus: customizations.accentColor,
+  };
+}
+
+export function resolveThemeMetrics(customizations: ThemeCustomizations): ThemeMetrics {
+  return {
+    fontScale: FONT_SCALE_MULTIPLIERS[customizations.fontScale] ?? 1,
+    densityScale: DENSITY_MULTIPLIERS[customizations.density] ?? 1,
+    cardRadius: CORNER_RADIUS_VALUES[customizations.cornerStyle] ?? 10,
+  };
+}

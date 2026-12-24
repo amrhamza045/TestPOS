@@ -573,6 +573,7 @@ export function useCheckout({ platform, onSuccess }: UseCheckoutOptions = {}) {
       markPaymentProcessing,
       processPayment,
       completePayment,
+      clearBasket,
       revertToDraft,
       recordPaymentAttempt,
       total,

@@ -1,6 +1,8 @@
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LoggerFactory } from '../services/logger/LoggerFactory';
+import { applyLanguageDirection, isRtlLanguage, LANGUAGE_STORAGE_KEY } from '../locales/i18n';
+import { keyValueRepository } from '../repositories/KeyValueRepository';
 
 /**
  * Custom hook that wraps i18next's useTranslation to provide enhanced translation
@@ -53,15 +55,24 @@ export const useTranslate = () => {
   };
 
   /**
-   * Change the current language
+   * Change the current language, apply RTL/LTR direction, and persist it
    *
    * @param language Language code to change to
-   * @returns Promise that resolves when language is changed
+   * @returns Promise resolving with whether a native restart is required for RTL mirroring
    */
   const changeLanguage = useCallback(
-    async (language: string): Promise<void> => {
+    async (language: string): Promise<{ needsRestart: boolean }> => {
       logger.info(`Changing language to: ${language}`);
       await i18n.changeLanguage(language);
+      const directionResult = applyLanguageDirection(language);
+      try {
+        await keyValueRepository.setItem(LANGUAGE_STORAGE_KEY, language);
+      } catch (err) {
+        logger.warn('Failed to persist language selection', {
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+      return directionResult;
     },
     [i18n, logger]
   );
@@ -72,12 +83,7 @@ export const useTranslate = () => {
    * @returns boolean indicating if current language is RTL
    */
   const isRTL = (): boolean => {
-    const language = i18n.language;
-    return (
-      language.startsWith('ar') || // Arabic
-      language.startsWith('he') || // Hebrew
-      language.startsWith('fa') // Farsi
-    );
+    return isRtlLanguage(i18n.language);
   };
 
   return {

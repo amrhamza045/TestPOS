@@ -165,7 +165,8 @@ describe('v18 — stock movements and purchase enhancements', () => {
       expect(row?.name).toBe(table);
     }
 
-    const colNames = async (table: string) => (await db.getAllAsync<{ name: string }>(`SELECT name FROM pragma_table_info('${table}')`)).map(c => c.name);
+    const colNames = async (table: string) =>
+      (await db.getAllAsync<{ name: string }>(`SELECT name FROM pragma_table_info('${table}')`)).map(c => c.name);
 
     expect(await colNames('stock_movements')).toEqual(
       expect.arrayContaining([
@@ -213,7 +214,18 @@ describe('v18 — stock movements and purchase enhancements', () => {
     );
     expect(await colNames('vendor_return_items')).toEqual(expect.arrayContaining(['unit_cost', 'line_credit']));
     expect(await colNames('purchase_payments')).toEqual(
-      expect.arrayContaining(['id', 'purchase_order_id', 'vendor_id', 'amount', 'method', 'reference', 'notes', 'paid_at', 'created_by', 'created_at'])
+      expect.arrayContaining([
+        'id',
+        'purchase_order_id',
+        'vendor_id',
+        'amount',
+        'method',
+        'reference',
+        'notes',
+        'paid_at',
+        'created_by',
+        'created_at',
+      ])
     );
   });
 
@@ -240,12 +252,8 @@ describe('v18 — stock movements and purchase enhancements', () => {
       )
     ).rejects.toThrow(/CHECK/i);
 
-    await db.runAsync(
-      `INSERT INTO purchase_orders (id, status, po_number, created_at, updated_at) VALUES ('po1', 'draft', NULL, 1, 1)`
-    );
-    await db.runAsync(
-      `INSERT INTO purchase_orders (id, status, po_number, created_at, updated_at) VALUES ('po2', 'draft', NULL, 2, 2)`
-    );
+    await db.runAsync(`INSERT INTO purchase_orders (id, status, po_number, created_at, updated_at) VALUES ('po1', 'draft', NULL, 1, 1)`);
+    await db.runAsync(`INSERT INTO purchase_orders (id, status, po_number, created_at, updated_at) VALUES ('po2', 'draft', NULL, 2, 2)`);
     await db.runAsync(
       `INSERT INTO purchase_orders (id, status, po_number, created_at, updated_at) VALUES ('po3', 'draft', 'PO-0001', 3, 3)`
     );

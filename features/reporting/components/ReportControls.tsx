@@ -23,6 +23,7 @@ interface ReportControlsProps {
   selectedRegisterId?: string;
   onSelectRegister: (registerId?: string) => void;
   onExportCsv: () => void;
+  onExportPdf?: () => void;
   isExporting: boolean;
 }
 
@@ -58,6 +59,7 @@ export const ReportControls: React.FC<ReportControlsProps> = ({
   selectedRegisterId,
   onSelectRegister,
   onExportCsv,
+  onExportPdf,
   isExporting,
 }) => {
   const { colors } = useTheme();
@@ -191,6 +193,18 @@ export const ReportControls: React.FC<ReportControlsProps> = ({
             <MaterialIcons name="file-download" size={16} color={colors.primary} />
             <Text style={[styles.exportText, { color: colors.primary }]}>{t('reporting.export.csv')}</Text>
           </TouchableOpacity>
+          {onExportPdf && (
+            <TouchableOpacity
+              style={[styles.exportButton, { borderColor: colors.primary, backgroundColor: colors.primary }]}
+              onPress={onExportPdf}
+              disabled={isExporting}
+              accessibilityRole="button"
+              accessibilityLabel={t('reporting.export.pdf')}
+            >
+              <MaterialIcons name="picture-as-pdf" size={16} color={colors.textOnPrimary} />
+              <Text style={[styles.exportText, { color: colors.textOnPrimary }]}>{t('reporting.export.pdf')}</Text>
+            </TouchableOpacity>
+          )}
         </View>
       </View>
 

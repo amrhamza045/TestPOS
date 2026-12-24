@@ -22,7 +22,14 @@ const ReceiptModal: React.FC<ReceiptModalProps> = ({ visible, order, onPrint, on
 
           <TouchableOpacity
             onPress={() => setGiftReceipt(g => !g)}
-            style={{ alignSelf: 'center', paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12, backgroundColor: giftReceipt ? lightColors.primary : lightColors.divider, marginBottom: 6 }}
+            style={{
+              alignSelf: 'center',
+              paddingHorizontal: 12,
+              paddingVertical: 4,
+              borderRadius: 12,
+              backgroundColor: giftReceipt ? lightColors.primary : lightColors.divider,
+              marginBottom: 6,
+            }}
           >
             <Text style={{ fontSize: 12, fontWeight: '600', color: giftReceipt ? lightColors.surface : lightColors.textPrimary }}>
               {giftReceipt ? 'Gift Receipt: ON (Prices Hidden)' : 'Gift Receipt: OFF'}

@@ -270,7 +270,13 @@
       "languageTitle": "إعدادات اللغة",
       "languageDescription": "تغيير لغة العرض لتطبيق RetailPOS",
       "dateTimeTitle": "تنسيق التاريخ والوقت",
-      "dateTimeDescription": "ضبط تنسيقات عرض التاريخ والوقت"
+      "dateTimeDescription": "ضبط تنسيقات عرض التاريخ والوقت",
+      "dateFormatLabel": "تنسيق التاريخ",
+      "timeFormatLabel": "تنسيق الوقت",
+      "timeFormat_12h": "12 ساعة (ص/م)",
+      "timeFormat_24h": "24 ساعة",
+      "rtlRestartTitle": "يلزم إعادة التشغيل",
+      "rtlRestartMessage": "يرجى إعادة تشغيل التطبيق لتطبيق اتجاه العرض الجديد بالكامل."
     },
     "printer": {
       "title": "إعدادات الطابعة",
@@ -523,6 +529,46 @@
       "savedClient": "تم تفعيل وضع العميل. اختبر الاتصال أدناه.",
       "savedStandalone": "الوضع المستقل — بدون شبكة.",
       "connectionFailedMessage": "تعذر الوصول إلى الخادم."
+    },
+    "theme": {
+      "title": "اختر السمة",
+      "description": "قم بمطابقة ألوان نقطة البيع مع علامتك التجارية. يتم تطبيق التغييرات فورًا.",
+      "darkBadge": "داكن",
+      "customizeTitle": "تخصيص المظهر",
+      "accentColorLabel": "اللون الرئيسي",
+      "presetDefault": "افتراضي السمة",
+      "accentColors": {
+        "blue": "أزرق",
+        "teal": "أزرق مخضر",
+        "indigo": "نيلي",
+        "emerald": "زمردي",
+        "coral": "مرجاني",
+        "amber": "كهرماني",
+        "rose": "وردي",
+        "slate": "رمادي مزرق"
+      },
+      "fontScaleLabel": "حجم الخط",
+      "fontScale": {
+        "small": "صغير",
+        "medium": "متوسط",
+        "large": "كبير"
+      },
+      "densityLabel": "كثافة التباعد",
+      "density": {
+        "compact": "مضغوط",
+        "comfortable": "مريح",
+        "spacious": "واسع"
+      },
+      "cornerStyleLabel": "نمط الزوايا",
+      "cornerStyle": {
+        "sharp": "حادة",
+        "rounded": "دائرية",
+        "pill": "بيضاوية"
+      },
+      "previewTitle": "معاينة مباشرة",
+      "previewBody": "هكذا ستظهر البطاقات والنصوص والمسافات في التطبيق.",
+      "previewButton": "إجراء رئيسي",
+      "resetDefaults": "إعادة تعيين للافتراضي"
     }
   },
   "variantPicker": {
@@ -772,7 +818,9 @@
       "deniedTitle": "يلزم تصريح",
       "deniedMessage": "تتطلب عملية تصدير التقارير موافقة المدير.",
       "failedTitle": "فشل التصدير",
-      "failedMessage": "تعذر تصدير التقرير."
+      "failedMessage": "تعذر تصدير التقرير.",
+      "pdf": "PDF",
+      "generatedAt": "تاريخ الإنشاء"
     },
     "kpi": {
       "totalSales": "إجمالي المبيعات",
