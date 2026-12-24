@@ -6,6 +6,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Modal, View, Text, TextInput, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { lightColors, spacing, typography, borderRadius } from '../../../shared/utils/theme';
 import { useTranslate } from '../../../shared/hooks/useTranslate';
+import { translateServiceError } from '../services/serviceErrorMessages';
 import { layawayService, LayawayService, Layaway } from '../services/LayawayService';
 import { salespersonService } from '../services/SalespersonService';
 import type { BasketItem as StateBasketItem } from '../../basket/contexts/BasketStateProvider';
@@ -47,7 +48,8 @@ export const LayawayModal: React.FC<LayawayModalProps> = ({
     if (visible) void reload();
   }, [visible, reload]);
 
-  const fail = (key: string, err?: unknown) => setMessage(`${t(key)}${err instanceof Error ? ` ${err.message}` : ''}`);
+  const fail = (key: string, err?: unknown) =>
+    setMessage(`${t(key)}${translateServiceError(err, t) ? ` ${translateServiceError(err, t)}` : ''}`);
   const selected = open.find(l => l.id === selectedId) ?? null;
 
   const create = async () => {

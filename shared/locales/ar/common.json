@@ -1368,6 +1368,32 @@
     },
     "receipt": {
       "salespersonLabel": "البائع"
+    },
+    "errors": {
+      "lineNotFound": "لم يتم العثور على البند في السلة",
+      "alterationNote": "يجب كتابة ملاحظة توضح التعديل المطلوب",
+      "alterationFee": "لا يمكن أن تكون رسوم التعديل سالبة",
+      "alterationOrder": "يجب ربط التعديل بطلب",
+      "alterationNotFound": "طلب التعديل غير موجود",
+      "holdName": "يجب إدخال اسم للبيع المعلّق",
+      "holdEmpty": "لا يوجد شيء للتعليق — السلة فارغة",
+      "holdQuantity": "يجب أن تكون كمية البنود المعلّقة أكبر من صفر",
+      "heldNotFound": "البيع المعلّق غير موجود",
+      "layawayItems": "يجب أن يحتوي الحجز على صنف واحد على الأقل",
+      "layawayDeposit": "يجب أن يكون العربون أكبر من صفر",
+      "layawayDepositTooHigh": "لا يمكن أن يتجاوز العربون الإجمالي",
+      "dueDate": "يجب أن يكون تاريخ الاستحقاق في المستقبل",
+      "layawayNotFound": "الحجز غير موجود",
+      "paymentZero": "يجب أن تكون الدفعة أكبر من صفر",
+      "paymentTooHigh": "الدفعة أكبر من الرصيد المستحق",
+      "layawayBalance": "ما زال على الحجز رصيد مستحق",
+      "salespersonName": "يجب إدخال اسم البائع",
+      "salespersonDuplicate": "يوجد بائع بهذا الاسم بالفعل",
+      "salespersonNotFound": "البائع غير موجود",
+      "salespersonInactive": "البائع غير نشط",
+      "basketNotEmpty": "السلة الحالية تحتوي على بنود. علّقها أو أفرغها قبل الاستئناف.",
+      "heldEmpty": "البيع المعلّق لا يحتوي على بنود",
+      "nothingToRedeem": "لا يوجد ما يمكن استبداله لهذه السلة"
     }
   },
   "returns": {

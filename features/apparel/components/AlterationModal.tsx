@@ -7,6 +7,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Modal, View, Text, TextInput, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { lightColors, spacing, typography, borderRadius } from '../../../shared/utils/theme';
 import { useTranslate } from '../../../shared/hooks/useTranslate';
+import { translateServiceError } from '../services/serviceErrorMessages';
 import { alterationService, AlterationService, Alteration, AlterationStatus } from '../services/AlterationService';
 import type { LocalOrder } from '../../orders-sync/services/order/order';
 
@@ -68,7 +69,7 @@ export const AlterationModal: React.FC<AlterationModalProps> = ({ visible, onClo
       setMessage(null);
       await reload();
     } catch (err) {
-      setMessage(`${t('apparel.alteration.errors.create')}${err instanceof Error ? ` ${err.message}` : ''}`);
+      setMessage(`${t('apparel.alteration.errors.create')}${translateServiceError(err, t) ? ` ${translateServiceError(err, t)}` : ''}`);
     }
   };
 
@@ -78,7 +79,7 @@ export const AlterationModal: React.FC<AlterationModalProps> = ({ visible, onClo
       setMessage(null);
       await reload();
     } catch (err) {
-      setMessage(`${t('apparel.alteration.errors.status')}${err instanceof Error ? ` ${err.message}` : ''}`);
+      setMessage(`${t('apparel.alteration.errors.status')}${translateServiceError(err, t) ? ` ${translateServiceError(err, t)}` : ''}`);
     }
   };
 

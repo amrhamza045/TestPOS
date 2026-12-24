@@ -1375,6 +1375,32 @@
     },
     "receipt": {
       "salespersonLabel": "Salesperson"
+    },
+    "errors": {
+      "lineNotFound": "Cart line not found",
+      "alterationNote": "An alteration needs a note describing the work",
+      "alterationFee": "The alteration fee cannot be negative",
+      "alterationOrder": "An alteration must be linked to an order",
+      "alterationNotFound": "Alteration not found",
+      "holdName": "A held sale needs a name",
+      "holdEmpty": "Nothing to hold — the basket is empty",
+      "holdQuantity": "Held lines must have a positive quantity",
+      "heldNotFound": "Held sale not found",
+      "layawayItems": "A layaway needs at least one item",
+      "layawayDeposit": "A deposit greater than zero is required",
+      "layawayDepositTooHigh": "The deposit cannot be more than the total",
+      "dueDate": "The due date must be in the future",
+      "layawayNotFound": "Layaway not found",
+      "paymentZero": "Payment must be greater than zero",
+      "paymentTooHigh": "Payment is more than the balance due",
+      "layawayBalance": "Layaway still has a balance due",
+      "salespersonName": "A salesperson needs a name",
+      "salespersonDuplicate": "A salesperson with this name already exists",
+      "salespersonNotFound": "Salesperson not found",
+      "salespersonInactive": "Salesperson is not active",
+      "basketNotEmpty": "The current sale has items. Hold or clear it before resuming.",
+      "heldEmpty": "The held sale has no items",
+      "nothingToRedeem": "Nothing to redeem for this basket"
     }
   }
 }

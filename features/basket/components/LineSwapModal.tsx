@@ -7,6 +7,7 @@ import React, { useEffect, useState } from 'react';
 import { Modal, View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { lightColors, spacing, typography, borderRadius } from '../../../shared/utils/theme';
 import { useTranslate } from '../../../shared/hooks/useTranslate';
+import { translateServiceError } from '../../apparel/services/serviceErrorMessages';
 import { ECommercePlatform } from '../../../shared/utils/platforms';
 import { ProductServiceFactory } from '../../catalogue/services/product/ProductServiceFactory';
 import type { Product, ProductVariant } from '../../catalogue/services/product/ProductServiceInterface';
@@ -68,7 +69,7 @@ export const LineSwapModal: React.FC<LineSwapModalProps> = ({ visible, onClose, 
       });
       onClose();
     } catch (err) {
-      setMessage(`${t('apparel.swap.errors.failed')}${err instanceof Error ? ` ${err.message}` : ''}`);
+      setMessage(`${t('apparel.swap.errors.failed')}${translateServiceError(err, t) ? ` ${translateServiceError(err, t)}` : ''}`);
     }
   };
 

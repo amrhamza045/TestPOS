@@ -6,6 +6,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Modal, View, Text, TextInput, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { lightColors, spacing, typography, borderRadius } from '../../../shared/utils/theme';
 import { useTranslate } from '../../../shared/hooks/useTranslate';
+import { translateServiceError } from '../services/serviceErrorMessages';
 import { heldSaleService, HeldSaleService, HeldSale } from '../services/HeldSaleService';
 import type { BasketItem as StateBasketItem } from '../../basket/contexts/BasketStateProvider';
 import type { BasketItem as ServiceBasketItem } from '../../basket/services/basket';
@@ -61,7 +62,7 @@ export const HeldSalesModal: React.FC<HeldSalesModalProps> = ({
       setMessage(null);
       onClose();
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : t('apparel.hold.basketNotEmpty'));
+      setMessage(translateServiceError(err, t) ?? t('apparel.hold.basketNotEmpty'));
     }
   };
 
