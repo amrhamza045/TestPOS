@@ -16,6 +16,7 @@ import ShiftModal from '../components/ShiftModal';
 import ReportModal from '../components/ReportModal';
 import ReceiptModal from '../components/ReceiptModal';
 import { AlterationModal } from '../../apparel/components/AlterationModal';
+import { PromotionEditorModal } from '../../pricing/components/PromotionEditorModal';
 import { OrderHistoryHeader } from '../components/OrderHistoryHeader';
 import { SyncQueueBanner } from '../components/SyncQueueBanner';
 import { OrderHistoryListItem } from '../components/OrderHistoryListItem';
@@ -75,6 +76,7 @@ const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = () => {
   const [selectedOrder, setSelectedOrder] = useState<LocalOrder | null>(null);
   const [showReceiptModal, setShowReceiptModal] = useState(false);
   const [showAlterationModal, setShowAlterationModal] = useState(false);
+  const [showPromotionModal, setShowPromotionModal] = useState(false);
   const { requestApproval } = useManagerApproval();
 
   const handlePrintReceipt = useCallback((order: LocalOrder) => {
@@ -279,7 +281,14 @@ const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = () => {
         onCloseShift={handleCloseShift}
         onViewReport={handleGenerateReport}
         onAlterations={() => setShowAlterationModal(true)}
+        onPromotions={async () => {
+          // Editing promotions changes prices for every sale, so a manager signs off first.
+          const approved = await requestApproval('discount:manual');
+          if (approved) setShowPromotionModal(true);
+        }}
       />
+
+      <PromotionEditorModal visible={showPromotionModal} onClose={() => setShowPromotionModal(false)} />
 
       <AlterationModal visible={showAlterationModal} onClose={() => setShowAlterationModal(false)} orders={orders} />
 

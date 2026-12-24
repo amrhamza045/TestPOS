@@ -19,6 +19,8 @@ interface OrderHistoryHeaderProps {
   onViewReport: () => void;
   /** Opens alteration requests for sold items. */
   onAlterations?: () => void;
+  /** Opens the promotions editor (manager only; the screen asks for approval first). */
+  onPromotions?: () => void;
 }
 
 /** Order history header — title, shift badge, date navigation, shift/report actions. */
@@ -35,6 +37,7 @@ export const OrderHistoryHeader: React.FC<OrderHistoryHeaderProps> = ({
   onCloseShift,
   onViewReport,
   onAlterations,
+  onPromotions,
 }) => {
   const { t } = useTranslate();
   return (
@@ -84,6 +87,13 @@ export const OrderHistoryHeader: React.FC<OrderHistoryHeaderProps> = ({
           <TouchableOpacity style={styles.reportButton} onPress={onAlterations} accessibilityRole="button">
             <MaterialIcons name="checkroom" size={18} color={lightColors.primary} />
             <Text style={styles.reportButtonText}>{t('apparel.alteration.button')}</Text>
+          </TouchableOpacity>
+        ) : null}
+
+        {onPromotions ? (
+          <TouchableOpacity style={styles.reportButton} onPress={onPromotions} accessibilityRole="button">
+            <MaterialIcons name="local-offer" size={18} color={lightColors.primary} />
+            <Text style={styles.reportButtonText}>{t('pricing.promotions.button')}</Text>
           </TouchableOpacity>
         ) : null}
 

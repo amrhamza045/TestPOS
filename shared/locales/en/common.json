@@ -1447,6 +1447,56 @@
         "afterPayment": "A coupon cannot be added after a payment has been taken",
         "locked": "This sale can no longer change. Start a new checkout"
       }
+    },
+    "promotions": {
+      "button": "Promotions",
+      "title": "Promotions",
+      "new": "New promotion",
+      "empty": "No promotions yet",
+      "edit": "Edit",
+      "save": "Save promotion",
+      "on": "On",
+      "off": "Off",
+      "name": "Promotion name",
+      "kindLabel": "Type",
+      "scopeLabel": "Applies to",
+      "kind": {
+        "season_sale": "Season sale",
+        "second_piece": "Second piece %",
+        "buy_x_get_y": "Buy X get Y",
+        "bundle": "Bundle"
+      },
+      "scope": {
+        "category": "Category",
+        "brand": "Brand",
+        "season": "Season"
+      },
+      "bundleItem": "Item {{n}}",
+      "bundlePrice": "Bundle price (e.g. 39.90)",
+      "percentOff": "Percent off (e.g. 30)",
+      "buyQty": "Buy (X)",
+      "getQty": "Get free (Y)",
+      "startsOn": "Starts (YYYY-MM-DD)",
+      "endsOn": "Ends (YYYY-MM-DD)",
+      "priority": "Priority (lower runs first)",
+      "flag": {
+        "stackable": "Stacks with other promotions",
+        "allowManualDiscount": "Allows manual discounts",
+        "active": "Active"
+      },
+      "errors": {
+        "name": "Enter a promotion name",
+        "priority": "Priority must be a whole number",
+        "dates": "The end date must be on or after the start date",
+        "date": "Use the date format YYYY-MM-DD",
+        "percent": "Percent off must be above 0 and at most 100",
+        "scope": "Choose a category, brand or season",
+        "buyGet": "Buy and get must be whole numbers of at least 1",
+        "bundleSlots": "Each bundle item needs a category, brand or season",
+        "bundlePrice": "Enter a bundle price above zero",
+        "kind": "Choose a promotion type",
+        "generic": "The promotion could not be saved"
+      }
     }
   }
 }
