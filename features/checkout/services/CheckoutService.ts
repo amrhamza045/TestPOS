@@ -1,7 +1,7 @@
 import { ECommercePlatform, isOnlinePlatform, PLATFORM_DISPLAY_NAMES } from '../../../shared/utils/platforms';
 import { toPlatformProductId, toPlatformVariantId } from '../../../shared/utils/platformIds';
 import { applyTaxQuote } from './taxQuote';
-import { BasketItem } from '../../basket/services/basket';
+import { Basket, BasketItem } from '../../basket/services/basket';
 import { LocalOrder, LocalOrderStatus, CheckoutResult, PaymentLine } from '../../orders-sync/services/order/order';
 import { BasketServiceInterface } from '../../basket/services/BasketServiceInterface';
 import { CheckoutServiceInterface } from './CheckoutServiceInterface';
@@ -11,7 +11,7 @@ import { OrderItemRepository } from '../../orders-sync/repositories/OrderItemRep
 import { LoggerInterface } from '../../../shared/services/logger/LoggerInterface';
 import { posConfig } from '../../platform-clients/services/config/POSConfigService';
 import { generateUUID } from '../../../shared/utils/uuid';
-import { multiplyMoney, roundMoney, sumMoney } from '../../../shared/utils/money';
+import { multiplyMoney, roundMoney, sumMoney, toCents } from '../../../shared/utils/money';
 import { auditLogService } from '../../../shared/services/audit/AuditLogService';
 import { OrderServiceFactory } from '../../orders-sync/services/order/OrderServiceFactory';
 import { getPlatformCapabilities, getBasketMode } from '../../../shared/utils/platformCapabilities';
@@ -105,7 +105,7 @@ export class CheckoutService implements CheckoutServiceInterface {
           platformTaxRates = basket.items.map((_, i) => draftOrder.lineItems[i]?.taxRate);
         } else {
           const quote = await orderService.quoteTax(platformOrder);
-          ({ subtotal, tax, total } = applyTaxQuote(basket.subtotal, basket.discountAmount ?? 0, quote));
+          ({ subtotal, tax, total } = applyTaxQuote(basket.subtotal, basketDiscountTotal(basket), quote));
         }
       } catch (err) {
         if (isRetryableTransportError(err)) {
@@ -139,8 +139,12 @@ export class CheckoutService implements CheckoutServiceInterface {
       subtotal,
       tax,
       total,
-      discountAmount: basket.discountAmount,
+      discountAmount: basketDiscountTotal(basket),
       discountCode: basket.discountCode,
+      lineDiscountTotal: basket.lineDiscountTotal,
+      promotionDiscountTotal: basket.promotionDiscountTotal,
+      cartDiscountReason: basket.cartDiscount?.reason,
+      cartDiscountApprovedBy: basket.cartDiscount?.approvedBy,
       customerEmail: basket.customerEmail,
       customerName: basket.customerName,
       note: basket.note,
@@ -204,6 +208,10 @@ export class CheckoutService implements CheckoutServiceInterface {
     total: number;
     discountAmount?: number;
     discountCode?: string;
+    lineDiscountTotal?: number;
+    promotionDiscountTotal?: number;
+    cartDiscountReason?: string;
+    cartDiscountApprovedBy?: string;
     customerEmail?: string;
     customerName?: string;
     note?: string;
@@ -256,6 +264,10 @@ export class CheckoutService implements CheckoutServiceInterface {
       total,
       discountAmount: params.discountAmount ?? null,
       discountCode: params.discountCode ?? null,
+      lineDiscountTotal: params.lineDiscountTotal || null,
+      promotionDiscountTotal: params.promotionDiscountTotal || null,
+      cartDiscountReason: params.cartDiscountReason ?? null,
+      cartDiscountApprovedBy: params.cartDiscountApprovedBy ?? null,
       customerEmail: params.customerEmail ?? null,
       customerName: params.customerName ?? null,
       note: params.note ?? null,
@@ -292,6 +304,12 @@ export class CheckoutService implements CheckoutServiceInterface {
       // A line's own salesperson overrides the sale-level one.
       salespersonId: item.salespersonId ?? params.salespersonId ?? null,
       salespersonName: item.salespersonName ?? params.salespersonName ?? null,
+      // Discounts stay on the line, so receipts and refunds can show what was really paid.
+      lineDiscount: item.pricing?.lineDiscountAmount || null,
+      lineDiscountReason: item.lineDiscount?.reason ?? null,
+      lineDiscountApprovedBy: item.lineDiscount?.approvedBy ?? null,
+      promotionDiscount: item.pricing?.promotionAmount || null,
+      promotionLabels: item.pricing?.promotions.map(p => p.name).join(', ') || null,
     }));
 
     await this.orderRepo.createWithItems(orderInput, itemInputs);
@@ -614,6 +632,19 @@ export class CheckoutService implements CheckoutServiceInterface {
       isEcommerceProduct: ir.is_ecommerce_product === 1,
       originalId: ir.original_id ?? undefined,
       properties: ir.properties ? JSON.parse(ir.properties) : undefined,
+      optionSummary: ir.option_summary ?? undefined,
+      lineDiscount:
+        ir.line_discount && ir.line_discount > 0
+          ? { kind: 'amount', value: toCents(ir.line_discount), reason: ir.line_discount_reason ?? '' }
+          : undefined,
+      pricing: {
+        promotions: ir.promotion_labels ? [{ promotionId: '', name: ir.promotion_labels, amount: ir.promotion_discount ?? 0 }] : [],
+        promotionAmount: ir.promotion_discount ?? 0,
+        lineDiscountAmount: ir.line_discount ?? 0,
+        cartDiscountAmount: 0,
+        net: 0,
+        tax: 0,
+      },
     }));
 
     return {
@@ -717,4 +748,9 @@ export class CheckoutService implements CheckoutServiceInterface {
       );
     }
   }
+}
+
+/** Every discount on the basket: cart-level, line-level and promotions. Major units. */
+function basketDiscountTotal(basket: Basket): number {
+  return sumMoney([basket.discountAmount ?? 0, basket.lineDiscountTotal ?? 0, basket.promotionDiscountTotal ?? 0]);
 }

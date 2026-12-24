@@ -1,5 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import { receiptDetailLines } from '../../apparel/domain/receiptLines';
+import { receiptDiscountLines } from '../../pricing/domain/receiptPricing';
+import { useTranslate } from '../../../shared/hooks/useTranslate';
 import { View, Text, Alert, RefreshControl, Platform } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
@@ -41,6 +43,7 @@ const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = () => {
   const { currentShift, openShift, closeShift, generateReport, getReportLines } = useDailyReport();
   const logger = useLogger('OrderHistoryScreen');
   const currency = useCurrency();
+  const { t } = useTranslate();
 
   const {
     orders,
@@ -120,7 +123,7 @@ const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = () => {
           name: item.name,
           quantity: item.quantity,
           price: item.price,
-          details: receiptDetailLines(item),
+          details: [...receiptDetailLines(item), ...receiptDiscountLines(item, currency.symbol, t)],
         })),
         subtotal: selectedOrder.subtotal,
         tax: selectedOrder.tax,
@@ -144,7 +147,7 @@ const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = () => {
       logger.error({ message: 'Failed to print receipt' }, err instanceof Error ? err : new Error(String(err)));
       Alert.alert('Print Error', err instanceof Error ? err.message : 'Failed to print receipt.');
     }
-  }, [selectedOrder, currency.symbol, logger]);
+  }, [selectedOrder, currency.symbol, logger, t]);
 
   // ============ Shift Actions ============
 

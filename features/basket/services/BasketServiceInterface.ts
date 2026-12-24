@@ -4,6 +4,7 @@ export type { BasketItem, Basket } from './basket';
 export type { LocalOrder, LocalOrderStatus, CheckoutResult, SyncResult } from '../../orders-sync/services/order/order';
 
 import type { Basket, BasketItem } from './basket';
+import type { ManualDiscount } from '../../pricing/domain/pricing';
 import type { ECommercePlatform } from '../../../shared/utils/platforms';
 
 /**
@@ -33,4 +34,9 @@ export interface BasketServiceInterface {
   swapItemVariant(itemId: string, target: SwapTarget): Promise<Basket>;
   /** Resume a held sale: lines go into an empty basket only. */
   restoreItems(lines: Omit<BasketItem, 'id'>[]): Promise<Basket>;
+  /** Manual discount on one line. Above the cashier limit, pass the approving manager's id. */
+  applyLineDiscount(itemId: string, discount: ManualDiscount, approverId?: string): Promise<Basket>;
+  clearLineDiscount(itemId: string): Promise<Basket>;
+  /** Manual discount on the whole sale; replaces any coupon or redemption. */
+  applyCartDiscount(discount: ManualDiscount, approverId?: string): Promise<Basket>;
 }

@@ -291,6 +291,7 @@ export class OfflineProductService implements PlatformProductServiceInterface {
       description: item.description || '',
       vendor: item.vendor || item.brand || '',
       productType: item.category || item.productType || item.type || '',
+      season: item.season || undefined,
       tags: item.tags || [],
       options: item.options || [],
       variants: item.variants || [

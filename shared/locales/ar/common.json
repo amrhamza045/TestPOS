@@ -1402,5 +1402,38 @@
       "damaged": "تالف — لا يُعاد إلى المخزون",
       "required": "اختر صالح للبيع أو تالف لكل صنف مرتجع"
     }
+  },
+  "pricing": {
+    "receipt": {
+      "was": "السعر الأصلي {{amount}}",
+      "promotion": "{{name}}: {{amount}}",
+      "discount": "الخصم: {{amount}}",
+      "discountReason": "الخصم ({{reason}}): {{amount}}"
+    },
+    "discount": {
+      "percent": "نسبة مئوية",
+      "amount": "مبلغ ({{symbol}})",
+      "valuePlaceholderPercent": "نسبة الخصم % (مثال: 10)",
+      "valuePlaceholderAmount": "مبلغ الخصم",
+      "valueLabel": "قيمة الخصم",
+      "reasonPlaceholder": "السبب (مطلوب، مثال: تغليف تالف)",
+      "reasonLabel": "سبب الخصم",
+      "apply": "تطبيق",
+      "clear": "إزالة الخصم",
+      "cartTitle": "خصم على البيع",
+      "errors": {
+        "value": "أدخل خصمًا أكبر من صفر (النسبة حتى 100)",
+        "reason": "أدخل سببًا للخصم",
+        "approvalRefused": "يجب أن يوافق المدير على الخصومات التي تتجاوز الحد",
+        "generic": "تعذّر تطبيق الخصم"
+      }
+    },
+    "lineDiscount": {
+      "title": "خصم على الصنف",
+      "open": "خصم على {{name}}",
+      "was": "السعر الأصلي {{amount}}",
+      "wasLabel": "السعر الأصلي {{amount}}",
+      "saved": "وفّرت {{amount}}"
+    }
   }
 }

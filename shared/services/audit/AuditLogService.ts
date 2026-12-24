@@ -27,6 +27,7 @@ export type AuditAction =
   | 'shift:closed'
   | 'drawer:opened'
   | 'drawer:closed'
+  | 'discount:approved'
   | 'sync:started'
   | 'sync:completed'
   | 'sync:failed'

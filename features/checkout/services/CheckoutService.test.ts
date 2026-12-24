@@ -83,6 +83,9 @@ function createMockBasketService(): BasketServiceInterface {
     updateItemProperties: jest.fn(),
     swapItemVariant: jest.fn(),
     restoreItems: jest.fn(),
+    applyLineDiscount: jest.fn(),
+    clearLineDiscount: jest.fn(),
+    applyCartDiscount: jest.fn(),
   };
 }
 

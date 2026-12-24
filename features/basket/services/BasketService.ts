@@ -3,12 +3,35 @@ import { BasketServiceInterface } from './BasketServiceInterface';
 import { Basket, BasketItem } from './basket';
 import { BasketRepository, BasketRow } from '../repositories/BasketRepository';
 import { LoggerInterface } from '../../../shared/services/logger/LoggerInterface';
-import { multiplyMoney, sumMoney, roundMoney, toCents, toDollars } from '../../../shared/utils/money';
+import { sumMoney, toCents, toDollars } from '../../../shared/utils/money';
 import { generateUUID } from '../../../shared/utils/uuid';
 import { localCustomerService } from '../../customers/services/customer/LocalCustomerService';
 import { DiscountServiceFactory } from '../../discounts/services/DiscountServiceFactory';
 import { ECommercePlatform } from '../../../shared/utils/platforms';
 import { withKeyedLock } from '../../../shared/utils/keyedLock';
+import {
+  CartDiscount,
+  DiscountApprovalRequiredError,
+  ManualDiscount,
+  LinePricing,
+  PricingLine,
+  PricingResult,
+  needsManagerApproval,
+  priceBasket,
+  validateManualDiscount,
+} from '../../pricing/domain/pricing';
+import { promotionService } from '../../pricing/services/PromotionService';
+import type { PromotionServiceInterface } from '../../pricing/services/PromotionServiceInterface';
+import { permissionService } from '../../authentication/services/permissions/PermissionService';
+import { auditLogService } from '../../../shared/services/audit/AuditLogService';
+import type { LinePricingSnapshot } from './basket';
+
+/** Collaborators that tests (and later modules) can replace. */
+export interface BasketServiceDeps {
+  promotions?: PromotionServiceInterface;
+  /** Checks that a user holds a permission (used for manager approval of discounts). */
+  canApprove?: (userId: string, action: string) => Promise<boolean>;
+}
 
 /**
  * Basket service — cart CRUD only.
@@ -19,7 +42,8 @@ export class BasketService implements BasketServiceInterface {
 
   constructor(
     private basketRepo: BasketRepository,
-    private logger: LoggerInterface
+    private logger: LoggerInterface,
+    private deps: BasketServiceDeps = {}
   ) {}
 
   async initialize(): Promise<void> {
@@ -112,12 +136,17 @@ export class BasketService implements BasketServiceInterface {
           throw new Error(validation.error || 'Invalid discount code');
         }
 
-        // Apply validated discount
+        // Keep the coupon's definition, so a percentage coupon follows the basket as it changes.
         basket.discountCode = code;
-        basket.discountAmount = toDollars(validation.discountAmount);
+        basket.cartDiscount = {
+          kind: validation.discountType === 'percentage' ? 'percent' : 'amount',
+          value: validation.discountValue,
+          reason: `Coupon ${code}`,
+          source: 'coupon',
+          code,
+        };
         basket.updatedAt = new Date();
 
-        // Recalculate totals with discount applied
         await this.recalculateAndSave(basket);
 
         this.logger.info({
@@ -143,7 +172,12 @@ export class BasketService implements BasketServiceInterface {
         throw new Error('Nothing to redeem for this basket');
       }
       basket.discountCode = source === 'loyalty' ? 'REDEMPTION_LOYALTY' : 'REDEMPTION_CREDIT';
-      basket.discountAmount = toDollars(cents);
+      basket.cartDiscount = {
+        kind: 'amount',
+        value: cents,
+        reason: source === 'loyalty' ? 'Loyalty points' : 'Store credit',
+        source: 'redemption',
+      };
       basket.updatedAt = new Date();
       return this.recalculateAndSave(basket);
     });
@@ -154,6 +188,7 @@ export class BasketService implements BasketServiceInterface {
       const basket = await this.getOrCreateBasket();
       basket.discountCode = undefined;
       basket.discountAmount = undefined;
+      basket.cartDiscount = undefined;
       return this.recalculateAndSave(basket);
     });
   }
@@ -227,6 +262,68 @@ export class BasketService implements BasketServiceInterface {
     });
   }
 
+  // ── Discounts and promotions ────────────────────────────────────────
+
+  /**
+   * Manual discount on one line. Limit is measured on the line's list value.
+   * Above the cashier limit, pass the approving manager's id.
+   */
+  async applyLineDiscount(itemId: string, discount: ManualDiscount, approverId?: string): Promise<Basket> {
+    return this.mutateBasket(async () => {
+      const basket = await this.getOrCreateBasket();
+      const item = basket.items.find(i => i.id === itemId);
+      if (!item) throw new Error('Cart line not found');
+      validateManualDiscount(discount);
+
+      const grossCents = toCents(item.price) * item.quantity;
+      item.lineDiscount = await this.approveIfNeeded(discount, grossCents, approverId);
+
+      const result = await this.priceLines(basket, true);
+      const line = result.lines.find(l => l.id === itemId);
+      if (line && !line.manualDiscountAllowed) {
+        throw new Error('This item is on a promotion that does not allow manual discounts');
+      }
+      this.applyPricing(basket, result);
+      await this.updateBasketInDb(basket);
+      return basket;
+    });
+  }
+
+  async clearLineDiscount(itemId: string): Promise<Basket> {
+    return this.mutateBasket(async () => {
+      const basket = await this.getOrCreateBasket();
+      const item = basket.items.find(i => i.id === itemId);
+      if (!item) throw new Error('Cart line not found');
+      delete item.lineDiscount;
+      this.applyPricing(basket, await this.priceLines(basket, true));
+      await this.updateBasketInDb(basket);
+      return basket;
+    });
+  }
+
+  /**
+   * Manual discount on the whole sale. It replaces any coupon or redemption, since
+   * only one cart-level discount applies at a time. Above the cashier limit, pass
+   * the approving manager's id.
+   */
+  async applyCartDiscount(discount: ManualDiscount, approverId?: string): Promise<Basket> {
+    return this.mutateBasket(async () => {
+      const basket = await this.getOrCreateBasket();
+      if (basket.items.length === 0) throw new Error('Nothing to discount: the basket is empty');
+      validateManualDiscount(discount);
+
+      const beforeCart = await this.priceLines(basket, false);
+      const baseCents = beforeCart.subtotalCents - beforeCart.promotionCents - beforeCart.lineDiscountCents;
+      const approved = await this.approveIfNeeded(discount, baseCents, approverId);
+
+      basket.cartDiscount = { ...approved, source: 'manual' };
+      basket.discountCode = undefined;
+      this.applyPricing(basket, await this.priceLines(basket, true));
+      await this.updateBasketInDb(basket);
+      return basket;
+    });
+  }
+
   // ── Private helpers ─────────────────────────────────────────────────
 
   /**
@@ -260,14 +357,18 @@ export class BasketService implements BasketServiceInterface {
   }
 
   private mapRow(row: BasketRow): Basket {
+    const items = JSON.parse(row.items) as BasketItem[];
     return {
       id: row.id,
-      items: JSON.parse(row.items) as BasketItem[],
+      items,
       subtotal: row.subtotal,
       tax: row.tax,
       total: row.total,
       discountAmount: row.discount_amount ?? undefined,
       discountCode: row.discount_code ?? undefined,
+      cartDiscount: row.cart_discount_json ? (JSON.parse(row.cart_discount_json) as CartDiscount) : undefined,
+      lineDiscountTotal: sumMoney(items.map(i => i.pricing?.lineDiscountAmount ?? 0)),
+      promotionDiscountTotal: sumMoney(items.map(i => i.pricing?.promotionAmount ?? 0)),
       customerEmail: row.customer_email ?? undefined,
       customerName: row.customer_name ?? undefined,
       note: row.note ?? undefined,
@@ -277,36 +378,75 @@ export class BasketService implements BasketServiceInterface {
     };
   }
 
-  private calculateTotals(items: BasketItem[], discountAmount: number = 0) {
-    const lineTotals = items.map(item => multiplyMoney(item.price, item.quantity));
-    const subtotal = sumMoney(lineTotals);
+  /**
+   * The cart-level discount in force. Baskets saved before cart discounts had a
+   * definition only have an amount; it is treated as a fixed cart discount.
+   */
+  private cartFor(basket: Basket): CartDiscount | undefined {
+    if (basket.cartDiscount) return basket.cartDiscount;
+    if (basket.discountAmount && basket.discountAmount > 0) {
+      return {
+        kind: 'amount',
+        value: toCents(basket.discountAmount),
+        reason: basket.discountCode ? `Discount ${basket.discountCode}` : 'Discount',
+        source: basket.discountCode?.startsWith('REDEMPTION_') ? 'redemption' : 'coupon',
+        code: basket.discountCode,
+      };
+    }
+    return undefined;
+  }
 
-    // Spec requirement 1.4: Calculate tax per-item using stored taxRate
-    // Tax uses only the rate stored on the item when it was added. An item without a rate (platform
-    // gave none) contributes no local tax; the platform's own calculation is used at checkout.
-    const taxAmounts = items.map(item => {
-      if (item.taxable === false || item.taxRate === undefined) return 0;
-
-      const lineTotal = multiplyMoney(item.price, item.quantity);
-      return multiplyMoney(lineTotal, item.taxRate);
+  /** Prices the basket with the active promotions. Pure apart from loading promotions. */
+  private async priceLines(basket: Basket, includeCart: boolean): Promise<PricingResult> {
+    const now = Date.now();
+    const promotions = await (this.deps.promotions ?? promotionService).listActive(now);
+    return priceBasket(basket.items.map(toPricingLine), {
+      promotions,
+      cartDiscount: includeCart ? this.cartFor(basket) : undefined,
+      now,
     });
+  }
 
-    const tax = sumMoney(taxAmounts);
-
-    // Spec requirement 1.5: total = max(0, roundMoney(subtotal + tax - discountAmount))
-    const total = Math.max(0, roundMoney(subtotal + tax - discountAmount));
-
-    return { subtotal, tax, total };
+  /** Writes the priced figures onto the basket and its lines. Does not save. */
+  private applyPricing(basket: Basket, result: PricingResult): void {
+    basket.items = basket.items.map((item, i) => ({ ...item, pricing: toPricingSnapshot(result.lines[i]) }));
+    basket.subtotal = toDollars(result.subtotalCents);
+    basket.tax = toDollars(result.taxCents); // Tax is on the net amount after every discount
+    basket.total = toDollars(result.totalCents);
+    basket.lineDiscountTotal = toDollars(result.lineDiscountCents);
+    basket.promotionDiscountTotal = toDollars(result.promotionCents);
+    basket.discountAmount = this.cartFor(basket) ? toDollars(result.cartDiscountCents) : undefined;
+    basket.updatedAt = new Date();
   }
 
   private async recalculateAndSave(basket: Basket): Promise<Basket> {
-    const totals = this.calculateTotals(basket.items, basket.discountAmount);
-    basket.subtotal = totals.subtotal;
-    basket.tax = totals.tax; // Spec requirement 1.2: Update tax after every operation
-    basket.total = totals.total;
-    basket.updatedAt = new Date();
+    this.applyPricing(basket, await this.priceLines(basket, true));
     await this.updateBasketInDb(basket);
     return basket;
+  }
+
+  /**
+   * Returns the discount with its approver recorded. A discount above the cashier
+   * limit needs a manager with discount:manual. The service checks this itself,
+   * so a caller cannot skip it.
+   */
+  private async approveIfNeeded(discount: ManualDiscount, baseCents: number, approverId?: string): Promise<ManualDiscount> {
+    if (!needsManagerApproval(discount, baseCents)) {
+      return { ...discount, approvedBy: undefined };
+    }
+    if (!approverId) throw new DiscountApprovalRequiredError();
+    const allowed = await this.canApprove(approverId, 'discount:manual');
+    if (!allowed) throw new DiscountApprovalRequiredError('That user cannot approve discounts');
+
+    await auditLogService.log('discount:approved', {
+      userId: approverId,
+      details: `${discount.kind === 'percent' ? `${discount.value}%` : `${discount.value} cents`}: ${discount.reason}`,
+    });
+    return { ...discount, approvedBy: approverId };
+  }
+
+  private canApprove(userId: string, action: string): Promise<boolean> {
+    return this.deps.canApprove ? this.deps.canApprove(userId, action) : permissionService.can(userId, action);
   }
 
   private async updateBasketInDb(basket: Basket): Promise<void> {
@@ -317,10 +457,39 @@ export class BasketService implements BasketServiceInterface {
       total: basket.total,
       discountAmount: basket.discountAmount ?? null,
       discountCode: basket.discountCode ?? null,
+      cartDiscountJson: basket.cartDiscount ? JSON.stringify(basket.cartDiscount) : null,
       customerEmail: basket.customerEmail ?? null,
       customerName: basket.customerName ?? null,
       note: basket.note ?? null,
       saleMode: basket.saleMode ?? null,
     });
   }
+}
+
+/** Maps a basket line to the pricing engine's input. */
+function toPricingLine(item: BasketItem): PricingLine {
+  return {
+    id: item.id,
+    productId: item.productId,
+    category: item.category,
+    brand: item.brand,
+    season: item.season,
+    priceCents: toCents(item.price),
+    quantity: item.quantity,
+    // Same rule as before: no rate, or marked non-taxable, means no local tax on the line.
+    taxable: item.taxable !== false && item.taxRate !== undefined,
+    taxRate: item.taxRate ?? 0,
+    lineDiscount: item.lineDiscount,
+  };
+}
+
+function toPricingSnapshot(line: LinePricing): LinePricingSnapshot {
+  return {
+    promotions: line.promotions.map(p => ({ promotionId: p.promotionId, name: p.name, amount: toDollars(p.cents) })),
+    promotionAmount: toDollars(line.promotionCents),
+    lineDiscountAmount: toDollars(line.lineDiscountCents),
+    cartDiscountAmount: toDollars(line.cartDiscountCents),
+    net: toDollars(line.netCents),
+    tax: toDollars(line.taxCents),
+  };
 }

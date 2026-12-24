@@ -9,6 +9,7 @@ export interface BasketRow {
   total: number;
   discount_amount: number | null;
   discount_code: string | null;
+  cart_discount_json: string | null;
   customer_email: string | null;
   customer_name: string | null;
   note: string | null;
@@ -32,6 +33,7 @@ export interface UpdateBasketInput {
   total: number;
   discountAmount: number | null;
   discountCode: string | null;
+  cartDiscountJson: string | null;
   customerEmail: string | null;
   customerName: string | null;
   note: string | null;
@@ -57,7 +59,7 @@ export class BasketRepository {
     await db.runAsync(
       `UPDATE baskets SET
         items = ?, subtotal = ?, tax = ?, total = ?,
-        discount_amount = ?, discount_code = ?,
+        discount_amount = ?, discount_code = ?, cart_discount_json = ?,
         customer_email = ?, customer_name = ?, note = ?, sale_mode = ?,
         updated_at = ?
        WHERE id = ?`,
@@ -68,6 +70,7 @@ export class BasketRepository {
         input.total,
         input.discountAmount,
         input.discountCode,
+        input.cartDiscountJson,
         input.customerEmail,
         input.customerName,
         input.note,

@@ -13,7 +13,7 @@
  */
 
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { View, Text, FlatList, ActivityIndicator, TextInput, Pressable, Alert } from 'react-native';
+import { View, Text, FlatList, ActivityIndicator, TextInput, Pressable } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { lightColors, hitTarget } from '../../../shared/utils/theme';
 import { BasketBlockers } from './BasketBlockers';
@@ -36,6 +36,7 @@ import { HeldSalesModal } from '../../apparel/components/HeldSalesModal';
 import { LayawayModal } from '../../apparel/components/LayawayModal';
 import { settleLayawayAsSale } from '../../apparel/services/layawaySettlement';
 import { LineSwapModal } from './LineSwapModal';
+import { ManualDiscountModal } from '../../pricing/components/ManualDiscountModal';
 import { useAuthContext } from '../../authentication/contexts/AuthProvider';
 import { SalespersonPicker } from '../../apparel/components/SalespersonPicker';
 import { useTranslate } from '../../../shared/hooks/useTranslate';
@@ -63,11 +64,14 @@ export const BasketPanel: React.FC<BasketPanelProps> = ({ platform, onCheckout, 
     setCustomer,
     setNote,
     setLineProperties,
-    applyDiscount,
     applyRedemptionDiscount,
     clearBasket,
     restoreBasketItems,
     swapLineVariant,
+    applyLineDiscount,
+    clearLineDiscount,
+    applyCartDiscount,
+    removeDiscount,
   } = useBasketActions();
   const { user } = useAuthContext();
   const { t } = useTranslate();
@@ -84,13 +88,17 @@ export const BasketPanel: React.FC<BasketPanelProps> = ({ platform, onCheckout, 
   const [noteEditLineId, setNoteEditLineId] = useState<string | null>(null);
   const [orderNoteVisible, setOrderNoteVisible] = useState(false);
   const [discountVisible, setDiscountVisible] = useState(false);
-  const [discountMode, setDiscountMode] = useState<'pct' | 'fixed'>('pct');
-  const [discountInput, setDiscountInput] = useState('');
   const [customerModalVisible, setCustomerModalVisible] = useState(false);
   const [holdVisible, setHoldVisible] = useState(false);
   const [layawayVisible, setLayawayVisible] = useState(false);
   const [swapVisible, setSwapVisible] = useState(false);
-  const { requestApproval } = useManagerApproval();
+  const { requestApproval, requestApprovalDetailed } = useManagerApproval();
+  const [discountLineId, setDiscountLineId] = useState<string | null>(null);
+  /** Asks a manager for a discount above the cashier limit. Resolves with the approver's id, or null. */
+  const managerApprovalId = useCallback(async (): Promise<string | null> => {
+    const result = await requestApprovalDetailed('discount:manual');
+    return result.approved ? (result.approvingUserId ?? null) : null;
+  }, [requestApprovalDetailed]);
   const [isSyncing, setIsSyncing] = useState(false);
   const [flashLineId, setFlashLineId] = useState<string | null>(null);
 
@@ -238,6 +246,7 @@ export const BasketPanel: React.FC<BasketPanelProps> = ({ platform, onCheckout, 
         void setLineProperties(id, { note: chip });
         setNoteEditLineId(null);
       }}
+      onDiscount={id => setDiscountLineId(id)}
       onNoteSubmit={(id, note) => {
         void setLineProperties(id, { note });
         setNoteEditLineId(null);
@@ -310,39 +319,27 @@ export const BasketPanel: React.FC<BasketPanelProps> = ({ platform, onCheckout, 
         }}
       />
 
-      {discountVisible && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 }}>
-          <Pressable
-            onPress={() => setDiscountMode(m => (m === 'pct' ? 'fixed' : 'pct'))}
-            style={[styles.metaButton, styles.metaButtonActive]}
-            accessibilityRole="button"
-          >
-            <Text style={{ color: lightColors.primary, fontWeight: '600' }}>{discountMode === 'pct' ? '%' : currency.symbol}</Text>
-          </Pressable>
-          <TextInput
-            style={[styles.orderNoteInput, { flex: 1, marginBottom: 0 }]}
-            placeholder={discountMode === 'pct' ? 'Discount % (e.g. 10)' : `Amount (${currency.symbol})`}
-            placeholderTextColor={lightColors.textHint}
-            value={discountInput}
-            onChangeText={setDiscountInput}
-            keyboardType="decimal-pad"
-          />
-          <Pressable
-            onPress={() => {
-              const val = parseFloat(discountInput);
-              if (!Number.isFinite(val) || val <= 0) return;
-              const code = discountMode === 'pct' ? `MANUAL_PCT_${val}` : `MANUAL_AMT_${Math.round(val * 100)}`;
-              void applyDiscount(code)
-                .then(() => setDiscountVisible(false))
-                .catch(err => Alert.alert('Discount Error', err instanceof Error ? err.message : 'Invalid discount'));
-            }}
-            style={[styles.metaButton, styles.metaButtonActive]}
-            accessibilityRole="button"
-          >
-            <Text style={{ color: lightColors.primary, fontWeight: '600' }}>Apply</Text>
-          </Pressable>
-        </View>
-      )}
+      <ManualDiscountModal
+        visible={discountVisible}
+        title={t('pricing.discount.cartTitle')}
+        currencySymbol={currency.symbol}
+        existing={basket?.cartDiscount}
+        onClose={() => setDiscountVisible(false)}
+        apply={(discount, approverId) => applyCartDiscount(discount, approverId)}
+        requestManagerApproval={managerApprovalId}
+        onClear={() => removeDiscount()}
+      />
+
+      <ManualDiscountModal
+        visible={discountLineId !== null}
+        title={t('pricing.lineDiscount.title')}
+        currencySymbol={currency.symbol}
+        existing={basketItems.find(i => i.id === discountLineId)?.lineDiscount}
+        onClose={() => setDiscountLineId(null)}
+        apply={(discount, approverId) => applyLineDiscount(discountLineId ?? '', discount, approverId)}
+        requestManagerApproval={managerApprovalId}
+        onClear={() => clearLineDiscount(discountLineId ?? '')}
+      />
 
       {orderNoteVisible && (
         <TextInput

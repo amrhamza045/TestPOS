@@ -7,7 +7,7 @@ const logger = LoggerFactory.getInstance().createLogger('dbSchema');
  * Current database schema version.
  * Bump this number and add a migration block whenever the schema changes.
  */
-export const LATEST_DB_VERSION = 20;
+export const LATEST_DB_VERSION = 21;
 
 /**
  * Initialise (or migrate) the database schema.
@@ -1227,6 +1227,58 @@ async function migrateDatabase(db: SQLiteDatabase, fromVersion: number, toVersio
       `);
       await db.runAsync(`CREATE INDEX IF NOT EXISTS idx_alterations_order ON alteration_requests(order_id);`);
       await db.runAsync(`CREATE INDEX IF NOT EXISTS idx_alterations_status ON alteration_requests(status, due_date);`);
+    }
+
+    // ── v21 – Pricing: line/cart discounts with reasons, promotions, sale-price snapshots ──
+    if (fromVersion < 21) {
+      logger.info('Applying v21: pricing and promotions…');
+      if (await tableExists(db, 'baskets')) {
+        await addColumnIfMissing(db, 'baskets', 'cart_discount_json', `ALTER TABLE baskets ADD COLUMN cart_discount_json TEXT`);
+      }
+      if (await tableExists(db, 'orders')) {
+        await addColumnIfMissing(db, 'orders', 'line_discount_total', `ALTER TABLE orders ADD COLUMN line_discount_total REAL`);
+        await addColumnIfMissing(db, 'orders', 'promotion_discount_total', `ALTER TABLE orders ADD COLUMN promotion_discount_total REAL`);
+        await addColumnIfMissing(db, 'orders', 'cart_discount_reason', `ALTER TABLE orders ADD COLUMN cart_discount_reason TEXT`);
+        await addColumnIfMissing(db, 'orders', 'cart_discount_approved_by', `ALTER TABLE orders ADD COLUMN cart_discount_approved_by TEXT`);
+      }
+      if (await tableExists(db, 'order_items')) {
+        await addColumnIfMissing(db, 'order_items', 'line_discount', `ALTER TABLE order_items ADD COLUMN line_discount REAL`);
+        await addColumnIfMissing(db, 'order_items', 'line_discount_reason', `ALTER TABLE order_items ADD COLUMN line_discount_reason TEXT`);
+        await addColumnIfMissing(
+          db,
+          'order_items',
+          'line_discount_approved_by',
+          `ALTER TABLE order_items ADD COLUMN line_discount_approved_by TEXT`
+        );
+        await addColumnIfMissing(db, 'order_items', 'promotion_discount', `ALTER TABLE order_items ADD COLUMN promotion_discount REAL`);
+        await addColumnIfMissing(db, 'order_items', 'promotion_labels', `ALTER TABLE order_items ADD COLUMN promotion_labels TEXT`);
+      }
+
+      // Automatic promotions. Scope, bundle slots and parameters are JSON or plain columns;
+      // money is stored in cents to match the pricing engine.
+      await db.runAsync(`
+        CREATE TABLE IF NOT EXISTS promotions (
+          id                    TEXT PRIMARY KEY NOT NULL,
+          name                  TEXT NOT NULL,
+          kind                  TEXT NOT NULL
+                                  CHECK(kind IN ('season_sale', 'second_piece', 'buy_x_get_y', 'bundle')),
+          scope_json            TEXT NOT NULL DEFAULT '{}',
+          percent_off           REAL,
+          buy_qty               INTEGER,
+          get_qty               INTEGER,
+          bundle_scopes_json    TEXT,
+          bundle_price_cents    INTEGER,
+          stackable             INTEGER NOT NULL DEFAULT 1 CHECK(stackable IN (0, 1)),
+          allow_manual_discount INTEGER NOT NULL DEFAULT 1 CHECK(allow_manual_discount IN (0, 1)),
+          priority              INTEGER NOT NULL DEFAULT 100,
+          starts_at             INTEGER,
+          ends_at               INTEGER,
+          active                INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0, 1)),
+          created_at            INTEGER NOT NULL,
+          updated_at            INTEGER NOT NULL
+        );
+      `);
+      await db.runAsync(`CREATE INDEX IF NOT EXISTS idx_promotions_active ON promotions(active, priority);`);
     }
 
     // Stamp the version

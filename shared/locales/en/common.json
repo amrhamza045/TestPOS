@@ -1402,5 +1402,38 @@
       "heldEmpty": "The held sale has no items",
       "nothingToRedeem": "Nothing to redeem for this basket"
     }
+  },
+  "pricing": {
+    "receipt": {
+      "was": "Was {{amount}}",
+      "promotion": "{{name}}: {{amount}}",
+      "discount": "Discount: {{amount}}",
+      "discountReason": "Discount ({{reason}}): {{amount}}"
+    },
+    "discount": {
+      "percent": "Percent",
+      "amount": "Amount ({{symbol}})",
+      "valuePlaceholderPercent": "Discount % (e.g. 10)",
+      "valuePlaceholderAmount": "Amount off",
+      "valueLabel": "Discount value",
+      "reasonPlaceholder": "Reason (required, e.g. damaged packaging)",
+      "reasonLabel": "Discount reason",
+      "apply": "Apply",
+      "clear": "Remove discount",
+      "cartTitle": "Sale discount",
+      "errors": {
+        "value": "Enter a discount above zero (percent up to 100)",
+        "reason": "Enter a reason for the discount",
+        "approvalRefused": "A manager must approve discounts above the limit",
+        "generic": "The discount could not be applied"
+      }
+    },
+    "lineDiscount": {
+      "title": "Item discount",
+      "open": "Discount for {{name}}",
+      "was": "Was {{amount}}",
+      "wasLabel": "Original price {{amount}}",
+      "saved": "Saved {{amount}}"
+    }
   }
 }

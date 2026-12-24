@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { LocalOrder } from '../../basket/services/BasketServiceInterface';
 import { lightColors, spacing, typography, borderRadius } from '../../../shared/utils/theme';
-import { multiplyMoney } from '../../../shared/utils/money';
+import { receiptDiscountLines, receiptLineAmounts } from '../../pricing/domain/receiptPricing';
 import { receiptDetailLines } from '../../apparel/domain/receiptLines';
 import { useTranslate } from '../../../shared/hooks/useTranslate';
 
@@ -84,7 +84,8 @@ const ReceiptTemplate: React.FC<ReceiptTemplateProps> = ({
       {/* ===== ITEMS ===== */}
       <View style={styles.itemsSection}>
         {order.items.map((item, index) => {
-          const itemTotal = multiplyMoney(item.price, item.quantity);
+          // What the line costs after its discounts; the list value is shown above it.
+          const itemTotal = receiptLineAmounts(item).net;
           return (
             <View key={index} style={styles.itemRow}>
               <View style={styles.itemInfo}>
@@ -94,6 +95,13 @@ const ReceiptTemplate: React.FC<ReceiptTemplateProps> = ({
                     {line}
                   </Text>
                 ))}
+                {/* Gift receipts hide prices, and discount lines would show them */}
+                {!hidePrices &&
+                  receiptDiscountLines(item, cs, t).map(line => (
+                    <Text key={line} style={styles.itemQty}>
+                      {line}
+                    </Text>
+                  ))}
                 {!hidePrices && item.quantity > 1 && (
                   <Text style={styles.itemQty}>
                     {item.quantity} x {cs}

@@ -76,6 +76,8 @@ export interface UnifiedProduct {
   description?: string;
   vendor?: string;
   productType?: string;
+  /** Apparel season, e.g. "SS27" — used by promotions and search */
+  season?: string;
   categoryIds: string[];
   tags: string[];
   options: UnifiedProductOption[];

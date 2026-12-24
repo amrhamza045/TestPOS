@@ -16,8 +16,9 @@ export class OfflineOrderRepository implements OrderRepository {
         discount_amount, discount_code, customer_email, customer_name, note, sale_mode,
         cashier_id, cashier_name, register_id,
         status, sync_status, payments_json, tax_estimated, created_at, updated_at,
-        salesperson_id, salesperson_name
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        salesperson_id, salesperson_name,
+        line_discount_total, promotion_discount_total, cart_discount_reason, cart_discount_approved_by
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         input.id,
         input.platform,
@@ -42,6 +43,10 @@ export class OfflineOrderRepository implements OrderRepository {
         now,
         input.salespersonId ?? null,
         input.salespersonName ?? null,
+        input.lineDiscountTotal ?? null,
+        input.promotionDiscountTotal ?? null,
+        input.cartDiscountReason ?? null,
+        input.cartDiscountApprovedBy ?? null,
       ]
     );
   }

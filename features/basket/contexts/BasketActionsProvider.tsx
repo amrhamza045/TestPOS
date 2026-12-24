@@ -2,6 +2,7 @@ import React, { ReactNode, createContext, useContext, useMemo, useCallback } fro
 import { ImageSourcePropType } from 'react-native';
 import type { BasketItem } from '../services/basket';
 import type { SwapTarget } from '../../apparel/domain/lineSwap';
+import type { ManualDiscount } from '../../pricing/domain/pricing';
 import { ECommercePlatform } from '../../../shared/utils/platforms';
 import { useBasketState } from './BasketStateProvider';
 import { useAuthContext } from '../../authentication/contexts/AuthProvider';
@@ -31,6 +32,9 @@ export interface BasketProduct {
   taxCode?: string;
   platformId?: string;
   platform?: ECommercePlatform;
+  brand?: string;
+  category?: string;
+  season?: string;
 }
 
 export interface BasketActionsContextType {
@@ -45,6 +49,11 @@ export interface BasketActionsContextType {
   restoreBasketItems: (lines: Omit<BasketItem, 'id'>[]) => Promise<void>;
   /** Change a line's size/colour in place (merges into an existing line for the same variant). */
   swapLineVariant: (itemId: string, target: SwapTarget) => Promise<void>;
+  /** Manual discount on one line. Above the cashier limit, pass the approving manager's id. Throws on refusal. */
+  applyLineDiscount: (itemId: string, discount: ManualDiscount, approverId?: string) => Promise<void>;
+  clearLineDiscount: (itemId: string) => Promise<void>;
+  /** Manual discount on the whole sale. Throws on refusal. */
+  applyCartDiscount: (discount: ManualDiscount, approverId?: string) => Promise<void>;
 
   // Customer and discount
   setCustomer: (email?: string, name?: string) => Promise<void>;
@@ -135,6 +144,9 @@ export const BasketActionsProvider = ({ children }: Readonly<{ children: ReactNo
           taxRate: resolvedTaxRate,
           taxable: product.taxable ?? true,
           inventoryPolicy: 'deny',
+          brand: product.brand,
+          category: product.category,
+          season: product.season,
         });
         if (state._mountedRef.current) {
           state._setBasket(newBasket);
@@ -235,6 +247,35 @@ export const BasketActionsProvider = ({ children }: Readonly<{ children: ReactNo
         }
         throw err;
       }
+    },
+    [state, refreshBasket]
+  );
+
+  // Discount refusals are thrown (not only shown) so the discount modal can explain them
+  // and ask for a manager when the discount is above the cashier limit.
+  const applyLineDiscount = useCallback(
+    async (itemId: string, discount: ManualDiscount, approverId?: string) => {
+      if (!state._containerRef.current) return;
+      await state._containerRef.current.basketService.applyLineDiscount(itemId, discount, approverId);
+      await refreshBasket();
+    },
+    [state, refreshBasket]
+  );
+
+  const clearLineDiscount = useCallback(
+    async (itemId: string) => {
+      if (!state._containerRef.current) return;
+      await state._containerRef.current.basketService.clearLineDiscount(itemId);
+      await refreshBasket();
+    },
+    [state, refreshBasket]
+  );
+
+  const applyCartDiscount = useCallback(
+    async (discount: ManualDiscount, approverId?: string) => {
+      if (!state._containerRef.current) return;
+      await state._containerRef.current.basketService.applyCartDiscount(discount, approverId);
+      await refreshBasket();
     },
     [state, refreshBasket]
   );
@@ -404,6 +445,9 @@ export const BasketActionsProvider = ({ children }: Readonly<{ children: ReactNo
       clearBasket,
       restoreBasketItems,
       swapLineVariant,
+      applyLineDiscount,
+      clearLineDiscount,
+      applyCartDiscount,
       setCustomer,
       setNote,
       setSaleMode,
@@ -422,6 +466,9 @@ export const BasketActionsProvider = ({ children }: Readonly<{ children: ReactNo
       clearBasket,
       restoreBasketItems,
       swapLineVariant,
+      applyLineDiscount,
+      clearLineDiscount,
+      applyCartDiscount,
       setCustomer,
       setNote,
       setSaleMode,

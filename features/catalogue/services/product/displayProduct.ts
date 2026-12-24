@@ -52,6 +52,10 @@ export interface DisplayProduct {
   taxCode?: string;
   /** Whether the default variant is taxable */
   taxable?: boolean;
+  /** Promotion and search attributes */
+  brand?: string;
+  category?: string;
+  season?: string;
 }
 
 export const toDisplayProduct = (product: UnifiedProduct): DisplayProduct => {
@@ -80,5 +84,8 @@ export const toDisplayProduct = (product: UnifiedProduct): DisplayProduct => {
     taxProfileId: product.taxProfileId,
     taxCode: product.taxCode ?? defaultVariant?.taxCode,
     taxable: defaultVariant?.taxable,
+    brand: product.vendor || undefined,
+    category: product.productType || undefined,
+    season: product.season,
   };
 };

@@ -59,6 +59,11 @@ export interface CreateOrderInput {
   /** Salesperson who sold the sale (separate from the cashier). */
   salespersonId?: string | null;
   salespersonName?: string | null;
+  /** Discount breakdown (major units); discountAmount is the total of everything. */
+  lineDiscountTotal?: number | null;
+  promotionDiscountTotal?: number | null;
+  cartDiscountReason?: string | null;
+  cartDiscountApprovedBy?: string | null;
   platformOrderId?: string | null;
   status?: string;
   paymentsJson?: string | null;
