@@ -5,6 +5,7 @@ import { lightColors, spacing, typography, borderRadius, elevation } from '../..
 import { formatMoney } from '../../../shared/utils/money';
 import { LocalOrder } from '../../basket/services/BasketServiceInterface';
 import { useCurrency } from '../../platform-clients/hooks/useCurrency';
+import { useDateTimeFormat } from '../../../shared/hooks/useDateTimeFormat';
 
 interface OrderCardProps {
   order: LocalOrder;
@@ -28,6 +29,7 @@ const getOrderStatusText = (order: LocalOrder) => {
 
 export const OrderCard: React.FC<OrderCardProps> = ({ order, isSyncing, onResync, onPrintReceipt, onExchange }) => {
   const currency = useCurrency();
+  const { formatTime } = useDateTimeFormat();
   const statusColor = getOrderStatusColor(order);
 
   return (
@@ -35,7 +37,7 @@ export const OrderCard: React.FC<OrderCardProps> = ({ order, isSyncing, onResync
       <View style={styles.orderHeader}>
         <View style={styles.orderInfo}>
           <Text style={styles.orderId}>Order #{order.id.slice(-8)}</Text>
-          <Text style={styles.orderTime}>{order.createdAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
+          <Text style={styles.orderTime}>{formatTime(order.createdAt)}</Text>
         </View>
         <View style={[styles.statusBadge, { backgroundColor: statusColor + '20' }]}>
           <Text style={[styles.statusText, { color: statusColor }]}>{getOrderStatusText(order)}</Text>

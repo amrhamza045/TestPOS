@@ -3,6 +3,7 @@ import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-nativ
 import { lightColors, spacing, borderRadius } from '../../../shared/utils/theme';
 import { Button } from '../../../shared/components/Button';
 import { useTranslate } from '../../../shared/hooks/useTranslate';
+import { useDateTimeFormat } from '../../../shared/hooks/useDateTimeFormat';
 import { formatMoney } from '../../../shared/utils/money';
 import { getOrderRepository } from '../../orders-sync/repositories/OrderRepository';
 import type { OrderRow } from '../../orders-sync/repositories/OrderRepository';
@@ -17,6 +18,7 @@ interface SaleFindPanelProps {
 /** Find a sale by receipt barcode / order number, phone or date (YYYY-MM-DD). */
 export const SaleFindPanel: React.FC<SaleFindPanelProps> = ({ currencyCode, onSelect }) => {
   const { t } = useTranslate();
+  const { formatDateTime } = useDateTimeFormat();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<OrderRow[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -53,7 +55,7 @@ export const SaleFindPanel: React.FC<SaleFindPanelProps> = ({ currencyCode, onSe
             #{orderNumberOf(order.id)} · {formatMoney(order.total, currencyCode)}
           </Text>
           <Text style={styles.resultMeta}>
-            {new Date(order.created_at).toLocaleString()} · {order.status}
+            {formatDateTime(order.created_at)} · {order.status}
           </Text>
         </TouchableOpacity>
       ))}
