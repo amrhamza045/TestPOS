@@ -5,6 +5,7 @@ import { lightColors, spacing, typography, borderRadius, elevation } from '../..
 import { formatMoney } from '../../../shared/utils/money';
 import { LocalOrder } from '../../basket/services/BasketServiceInterface';
 import { useCurrency } from '../../platform-clients/hooks/useCurrency';
+import { useEcommerceSettings } from '../../platform-clients/hooks/useEcommerceSettings';
 import { useDateTimeFormat } from '../../../shared/hooks/useDateTimeFormat';
 
 interface OrderCardProps {
@@ -29,6 +30,8 @@ const getOrderStatusText = (order: LocalOrder) => {
 
 export const OrderCard: React.FC<OrderCardProps> = ({ order, isSyncing, onResync, onPrintReceipt, onExchange }) => {
   const currency = useCurrency();
+  const { ecommerceSettings } = useEcommerceSettings();
+  const isOffline = !ecommerceSettings?.platform || ecommerceSettings.platform.toLowerCase() === 'offline';
   const { formatTime } = useDateTimeFormat();
   const statusColor = getOrderStatusColor(order);
 
@@ -81,7 +84,7 @@ export const OrderCard: React.FC<OrderCardProps> = ({ order, isSyncing, onResync
           </TouchableOpacity>
         )}
 
-        {order.syncStatus !== 'synced' && (
+        {!isOffline && order.syncStatus !== 'synced' && (
           <TouchableOpacity
             style={[styles.resyncButton, isSyncing && styles.resyncButtonDisabled]}
             onPress={() => onResync(order.id)}

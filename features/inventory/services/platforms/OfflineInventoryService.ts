@@ -4,6 +4,7 @@ import { withKeyedLock } from '../../../../shared/utils/keyedLock';
 import { productVariantRepository, ProductVariantRow } from '../../../catalogue/repositories/ProductVariantRepository';
 import { keyValueRepository } from '../../../../shared/repositories/KeyValueRepository';
 import { stockMovementRepository } from '../StockMovementRepository';
+import { syncEventBus } from '../../../multi-register/services/sync/SyncEventBus';
 
 type StockItem = InventoryResult['items'][number];
 
@@ -39,11 +40,29 @@ export class OfflineInventoryService implements InventoryServiceInterface {
     if (!this.initialized) {
       await this.initialize();
     }
-    const rows = await productVariantRepository.findByProductIds(productIds);
-    const seen = new Set(rows.map(r => r.product_id));
+    const rawIds = productIds.map(id => (id.startsWith('offline-') ? id.slice('offline-'.length) : id));
+    const uniqueLookupIds = Array.from(new Set([...productIds, ...rawIds]));
+    const rows = await productVariantRepository.findByProductIds(uniqueLookupIds);
     const items: StockItem[] = rows.map(toStockItem);
+    const seen = new Set(rows.map(r => r.product_id));
+
     for (const productId of productIds) {
-      if (!seen.has(productId)) items.push({ productId, quantity: 0 });
+      const rawId = productId.startsWith('offline-') ? productId.slice('offline-'.length) : productId;
+      if (rawId !== productId) {
+        const matchingRows = rows.filter(r => r.product_id === rawId);
+        for (const r of matchingRows) {
+          items.push({
+            productId,
+            variantId: `${productId}-${r.id}`,
+            quantity: r.inventory_quantity,
+            sku: r.sku || undefined,
+            updatedAt: new Date(r.updated_at),
+          });
+        }
+        if (matchingRows.length === 0) items.push({ productId, quantity: 0 });
+      } else if (!seen.has(productId)) {
+        items.push({ productId, quantity: 0 });
+      }
     }
     return { items };
   }
@@ -104,6 +123,7 @@ export class OfflineInventoryService implements InventoryServiceInterface {
           }
 
           result.successful++;
+          syncEventBus.emit('inventory:updated', { productId: update.productId, variantId: variant.id, quantity: after });
           this.logger.info(`Updated inventory for ${variant.id}: ${before} -> ${after}`);
         } catch (error) {
           result.failed++;
