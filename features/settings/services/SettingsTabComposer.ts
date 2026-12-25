@@ -128,9 +128,13 @@ export interface SettingsTabComposerInput {
  *
  * Spec requirement 2.1.4: All settings tabs are gated by 'settings:view' permission.
  */
+/** Settings tabs hidden in single-branch offline mode (kept in code, not deleted). */
+const OFFLINE_HIDDEN_TABS = new Set<SettingsTabKey>(['ecommerce', 'multiregister']);
+
 export function composeSettingsTabs(input: SettingsTabComposerInput): ComposedSettingsTab[] {
   const { userRole, platform, capabilities, adapterReadiness = {} } = input;
   const platformName = getPlatformDisplayName(platform);
+  const isOffline = String(platform).toLowerCase() === 'offline';
 
   // Spec requirement 2.1.4: Check settings:view permission (synchronous role-based check)
   const hasSettingsViewPermission = permissionService.canByRole(userRole, 'settings:view');
@@ -142,6 +146,7 @@ export function composeSettingsTabs(input: SettingsTabComposerInput): ComposedSe
   const tabs: ComposedSettingsTab[] = [];
 
   for (const key of TAB_ORDER) {
+    if (isOffline && OFFLINE_HIDDEN_TABS.has(key)) continue;
     const def = TAB_DEFINITIONS[key];
 
     // Credential-bearing tabs (payment keys, platform tokens, auth methods,

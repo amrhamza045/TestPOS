@@ -24,8 +24,16 @@ describe('composeSettingsTabs', () => {
     expect(keys).toContain('generic');
   });
 
-  it('shows credential-bearing tabs to admins', () => {
+  it('shows admin tabs to admins while hiding ecommerce and multi-register in offline mode', () => {
     const keys = composeSettingsTabs({ userRole: 'admin', platform: ECommercePlatform.OFFLINE, capabilities }).map(t => t.key);
-    expect(keys).toEqual(expect.arrayContaining(['auth', 'payment', 'ecommerce']));
+    expect(keys).toEqual(expect.arrayContaining(['auth', 'payment', 'generic', 'pos', 'receipt', 'theme']));
+    expect(keys).not.toContain('ecommerce');
+    expect(keys).not.toContain('multiregister');
+  });
+
+  it('keeps ecommerce tab visible for online platforms', () => {
+    const shopifyCaps = getPlatformCapabilities(ECommercePlatform.SHOPIFY);
+    const keys = composeSettingsTabs({ userRole: 'admin', platform: ECommercePlatform.SHOPIFY, capabilities: shopifyCaps }).map(t => t.key);
+    expect(keys).toContain('ecommerce');
   });
 });
