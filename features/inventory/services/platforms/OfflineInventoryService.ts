@@ -177,16 +177,27 @@ export class OfflineInventoryService implements InventoryServiceInterface {
 
   /**
    * Variant for an update: the named variant, or the product's first variant.
-   * If a legacy offline product has no product_variants row yet, backfills it
-   * from offline_local_products so stock updates succeed without manual repair.
+   * Accepts both raw SQLite IDs (`local-...`, `var-...`) and mapper-prefixed
+   * IDs (`offline-local-...`, `offline-local-...-var-...`). Also backfills a
+   * missing product_variants row from `offline_local_products` when present.
    */
   private async resolveVariant(productId: string, variantId?: string): Promise<ProductVariantRow | null> {
-    if (variantId) {
-      const row = await productVariantRepository.findById(variantId);
-      if (row && row.product_id === productId) return row;
-    } else {
-      const rows = await productVariantRepository.findByProductIds([productId]);
-      if (rows[0]) return rows[0];
+    const rawProductId = productId.startsWith('offline-') ? productId.slice('offline-'.length) : productId;
+    const rawVariantId = variantId && variantId.startsWith(`${productId}-`) ? variantId.slice(productId.length + 1) : variantId;
+
+    const candidatePairs: Array<{ pid: string; vid?: string }> = [{ pid: productId, vid: variantId }];
+    if (rawProductId !== productId || rawVariantId !== variantId) {
+      candidatePairs.push({ pid: rawProductId, vid: rawVariantId });
+    }
+
+    for (const pair of candidatePairs) {
+      if (pair.vid) {
+        const row = await productVariantRepository.findById(pair.vid);
+        if (row && row.product_id === pair.pid) return row;
+      } else {
+        const rows = await productVariantRepository.findByProductIds([pair.pid]);
+        if (rows[0]) return rows[0];
+      }
     }
 
     const raw = await keyValueRepository.getItem('offline_local_products');
@@ -195,15 +206,16 @@ export class OfflineInventoryService implements InventoryServiceInterface {
         id: string;
         variants?: Array<{ id?: string; title?: string; sku?: string; barcode?: string; price?: number; trackInventory?: boolean }>;
       }>;
-      const product = products.find(p => p.id === productId);
-      const match = variantId ? product?.variants?.find(v => v.id === variantId) : product?.variants?.[0];
+      const product = products.find(p => p.id === productId || p.id === rawProductId);
+      const match =
+        rawVariantId || variantId ? product?.variants?.find(v => v.id === variantId || v.id === rawVariantId) : product?.variants?.[0];
       if (product && match) {
-        const idToInsert = match.id || variantId || `${productId}-default`;
+        const idToInsert = match.id || rawVariantId || variantId || `${product.id}-default`;
         await productVariantRepository.upsertMany(
           [
             {
               id: idToInsert,
-              productId,
+              productId: product.id,
               title: match.title ?? 'Default',
               sku: match.sku || null,
               barcode: match.barcode || null,
