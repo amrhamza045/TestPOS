@@ -220,7 +220,7 @@ const InventoryScreen: React.FC<InventoryScreenProps> = ({ onGoBack }) => {
         )
       );
     } else {
-      setInlineError(t('inventory.updateFailed'));
+      setInlineError(error || t('inventory.updateFailed'));
     }
   };
 
@@ -245,7 +245,7 @@ const InventoryScreen: React.FC<InventoryScreenProps> = ({ onGoBack }) => {
       setEditQuantity('');
       setInlineError(null);
     } else {
-      setInlineError(t('inventory.updateFailed'));
+      setInlineError(error || t('inventory.updateFailed'));
     }
   };
 
@@ -273,7 +273,7 @@ const InventoryScreen: React.FC<InventoryScreenProps> = ({ onGoBack }) => {
       );
       setQuickAdjustItem(null);
     } else {
-      setInlineError(t('inventory.updateFailed'));
+      setInlineError(error || t('inventory.updateFailed'));
     }
   };
 

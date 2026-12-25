@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
 import { lightColors, spacing, borderRadius } from '../../../shared/utils/theme';
 import { Button } from '../../../shared/components/Button';
@@ -15,23 +15,51 @@ interface SaleFindPanelProps {
   onSelect: (orderId: string) => void;
 }
 
-/** Find a sale by receipt barcode / order number, phone or date (YYYY-MM-DD). */
+const AUTOCOMPLETE_DEBOUNCE_MS = 200;
+
+/**
+ * Find a sale by receipt barcode / order number (partial match), phone,
+ * or date (DD-MM-YYYY, DD/MM/YYYY, or YYYY-MM-DD) with live autocomplete.
+ */
 export const SaleFindPanel: React.FC<SaleFindPanelProps> = ({ currencyCode, onSelect }) => {
   const { t } = useTranslate();
   const { formatDateTime } = useDateTimeFormat();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<OrderRow[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const requestIdRef = useRef(0);
 
-  const search = async () => {
+  const search = useCallback(async (text: string) => {
+    const trimmed = text.trim();
+    if (!trimmed) {
+      setResults(null);
+      return;
+    }
+    const requestId = ++requestIdRef.current;
     setBusy(true);
     try {
-      const found = await findSales(parseSaleQuery(query), sqliteSaleLookupSource(getOrderRepository()));
-      setResults(found);
+      const found = await findSales(parseSaleQuery(trimmed), sqliteSaleLookupSource(getOrderRepository()));
+      if (requestId === requestIdRef.current) {
+        setResults(found);
+      }
     } finally {
-      setBusy(false);
+      if (requestId === requestIdRef.current) {
+        setBusy(false);
+      }
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (!trimmed) {
+      setResults(null);
+      return undefined;
+    }
+    const timer = setTimeout(() => {
+      void search(trimmed);
+    }, AUTOCOMPLETE_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [query, search]);
 
   return (
     <View style={styles.container}>
@@ -43,10 +71,15 @@ export const SaleFindPanel: React.FC<SaleFindPanelProps> = ({ currencyCode, onSe
           onChangeText={setQuery}
           placeholder={t('returns.find.placeholder')}
           accessibilityLabel={t('returns.find.title')}
-          onSubmitEditing={search}
+          onSubmitEditing={() => void search(query)}
           returnKeyType="search"
         />
-        <Button title={t('returns.find.search')} variant="secondary" onPress={search} disabled={busy || query.trim() === ''} />
+        <Button
+          title={t('returns.find.search')}
+          variant="secondary"
+          onPress={() => void search(query)}
+          disabled={busy || query.trim() === ''}
+        />
       </View>
       {results !== null && results.length === 0 && <Text style={styles.empty}>{t('returns.find.empty')}</Text>}
       {results?.map(order => (
@@ -75,12 +108,13 @@ const styles = StyleSheet.create({
     padding: spacing.sm,
     color: lightColors.textPrimary,
   },
-  empty: { fontSize: 13, color: lightColors.textSecondary },
+  empty: { fontSize: 13, color: lightColors.textSecondary, paddingVertical: spacing.xs },
   result: {
     padding: spacing.sm,
-    borderRadius: borderRadius.sm,
     borderWidth: 1,
     borderColor: lightColors.divider,
+    borderRadius: borderRadius.sm,
+    backgroundColor: lightColors.surface,
   },
   resultTitle: { fontSize: 14, fontWeight: '600', color: lightColors.textPrimary },
   resultMeta: { fontSize: 12, color: lightColors.textSecondary },

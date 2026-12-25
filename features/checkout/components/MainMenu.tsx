@@ -6,6 +6,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { lightColors, spacing, borderRadius, typography, elevation, interactionStyle } from '../../../shared/utils/theme';
 import { composeMoreMenu } from '../../../app/navigation/MoreMenuComposer';
+import { pushBackEntry } from '../../../app/navigation/backStack';
 import { getPlatformCapabilities } from '../../../shared/utils/platformCapabilities';
 import { useEcommerceSettings } from '../../platform-clients/hooks/useEcommerceSettings';
 import { canAccessTab } from '../../../shared/utils/roleAccess';
@@ -58,11 +59,15 @@ export const MainMenu: React.FC<MainMenuProps> = ({
 
   const goTo = (route: keyof MoreStackParamList) => {
     onClose();
+    pushBackEntry({ tab: 'Sale' });
+    pushBackEntry({ tab: 'More', screen: route });
     navigation.navigate('More', { screen: route } as never);
   };
 
   const goToTab = (tab: Exclude<keyof MainTabParamList, 'More'>) => {
     onClose();
+    pushBackEntry({ tab: 'Sale' });
+    pushBackEntry({ tab });
     navigation.navigate(tab);
   };
 
@@ -127,7 +132,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             {/* Quick actions — real handlers only, never dead items */}
             {quickAction('reprint', 'print', t('menu.reprintReceipt'), onReprintReceipt)}
             {quickAction('shift', 'assessment', t('menu.shiftReport'), onShiftReport)}
-            {quickAction('sync', 'sync', t('menu.syncOrders'), onSyncPress, unsyncedCount)}
+            {platform !== 'offline' && quickAction('sync', 'sync', t('menu.syncOrders'), onSyncPress, unsyncedCount)}
 
             {canAccessTab(userRole, 'Inventory') && (
               <Pressable

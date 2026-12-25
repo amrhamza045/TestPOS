@@ -268,11 +268,38 @@ export class OfflineProductService implements PlatformProductServiceInterface {
     await keyValueRepository.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(this.products.map(stripStock)));
   }
 
-  /** Attach live stock from product_variants to each variant. */
+  /**
+   * Attach live stock from product_variants to each variant.
+   * Self-heals legacy products stored in KeyValue without product_variants rows
+   * so InventoryScreen can adjust their stock instead of failing with "Variant not found".
+   */
   private async withStock(products: Product[]): Promise<Product[]> {
     if (products.length === 0) return [];
     const rows = await productVariantRepository.findByProductIds(products.map(p => p.id));
     const quantities = new Map(rows.map(r => [r.id, r.inventory_quantity]));
+
+    const missingRows: CreateProductVariantInput[] = [];
+    for (const product of products) {
+      const missingVariants = product.variants.filter(v => !quantities.has(v.id));
+      if (missingVariants.length > 0) {
+        missingRows.push(...toVariantRows({ ...product, variants: missingVariants }));
+      }
+    }
+
+    if (missingRows.length > 0) {
+      try {
+        await productVariantRepository.upsertMany(missingRows, { preserveStock: true });
+        for (const row of missingRows) {
+          if (row.id) quantities.set(row.id, row.inventoryQuantity ?? 0);
+        }
+      } catch (err) {
+        this.logger.warn(
+          { message: `Failed to backfill ${missingRows.length} missing product_variants row(s)` },
+          err instanceof Error ? err : new Error(String(err))
+        );
+      }
+    }
+
     return products.map(p => ({
       ...p,
       variants: p.variants.map(v => ({ ...v, inventoryQuantity: quantities.get(v.id) ?? 0 })),

@@ -40,7 +40,7 @@ const RefundScreen: React.FC<ReturnsScreenProps> = ({ onGoBack }) => {
   } = useRefund();
   const { requestApproval, requestApprovalDetailed, isApproving } = useManagerApproval();
   const { user } = useAuthContext();
-  const [refundType, setRefundType] = useState<'payment' | 'ecommerce' | 'return'>('payment');
+  const [refundType, setRefundType] = useState<'payment' | 'ecommerce' | 'return'>('return');
   const [orderId, setOrderId] = useState('');
   const [transactionId, setTransactionId] = useState('');
   const [amount, setAmount] = useState('');
@@ -327,9 +327,9 @@ const RefundScreen: React.FC<ReturnsScreenProps> = ({ onGoBack }) => {
 
       <View style={styles.refundTypeSelector}>
         <Button
-          title="Payment Refund"
-          variant={refundType === 'payment' ? 'primary' : 'outline'}
-          onPress={() => setRefundType('payment')}
+          title="Return with Refund"
+          variant={refundType === 'return' ? 'primary' : 'outline'}
+          onPress={() => setRefundType('return')}
           style={styles.typeButton}
         />
         <Button
@@ -339,9 +339,9 @@ const RefundScreen: React.FC<ReturnsScreenProps> = ({ onGoBack }) => {
           style={styles.typeButton}
         />
         <Button
-          title="Return with Refund"
-          variant={refundType === 'return' ? 'primary' : 'outline'}
-          onPress={() => setRefundType('return')}
+          title="Payment Refund"
+          variant={refundType === 'payment' ? 'primary' : 'outline'}
+          onPress={() => setRefundType('payment')}
           style={styles.typeButton}
         />
       </View>

@@ -1,7 +1,8 @@
 /**
  * Works out what the cashier typed or scanned when looking for a sale. A scanner reads the
- * receipt barcode, which carries the full order id. A typed order number is the last eight
- * characters shown on the receipt. A phone number is six or more digits. A date is YYYY-MM-DD.
+ * receipt barcode, which carries the full order id. A typed order number is part or all of the
+ * last eight characters shown on the receipt. A phone number is six or more digits.
+ * Dates accept YYYY-MM-DD, YYYY/MM/DD, DD-MM-YYYY, or DD/MM/YYYY.
  */
 
 export type SaleQuery =
@@ -12,19 +13,31 @@ export type SaleQuery =
   | { kind: 'invalid' };
 
 const ORDER_NUMBER_LENGTH = 8;
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const ISO_DATE_PATTERN = /^(\d{4})[-/](\d{2})[-/](\d{2})$/;
+const DMY_DATE_PATTERN = /^(\d{2})[-/](\d{2})[-/](\d{4})$/;
+
+function toValidIsoDate(year: number, month: number, day: number): string | null {
+  const check = new Date(Date.UTC(year, month - 1, day));
+  if (check.getUTCFullYear() === year && check.getUTCMonth() === month - 1 && check.getUTCDate() === day) {
+    return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  }
+  return null;
+}
 
 export function parseSaleQuery(raw: string): SaleQuery {
   const text = raw.trim();
   if (!text) return { kind: 'invalid' };
 
-  if (DATE_PATTERN.test(text)) {
-    const [y, m, d] = text.split('-').map(Number);
-    const check = new Date(Date.UTC(y, m - 1, d));
-    if (check.getUTCFullYear() === y && check.getUTCMonth() === m - 1 && check.getUTCDate() === d) {
-      return { kind: 'date', day: text };
-    }
-    return { kind: 'invalid' };
+  const isoMatch = ISO_DATE_PATTERN.exec(text);
+  if (isoMatch) {
+    const day = toValidIsoDate(Number(isoMatch[1]), Number(isoMatch[2]), Number(isoMatch[3]));
+    return day ? { kind: 'date', day } : { kind: 'invalid' };
+  }
+
+  const dmyMatch = DMY_DATE_PATTERN.exec(text);
+  if (dmyMatch) {
+    const day = toValidIsoDate(Number(dmyMatch[3]), Number(dmyMatch[2]), Number(dmyMatch[1]));
+    return day ? { kind: 'date', day } : { kind: 'invalid' };
   }
 
   // A receipt barcode is the full order id: a UUID, or a long code that mixes letters and digits.

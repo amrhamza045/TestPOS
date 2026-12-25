@@ -7,6 +7,7 @@ import type { MoreStackParamList, MoreStackScreenProps } from './types';
 import { spacing, typography, borderRadius, elevation } from '../../shared/utils/theme';
 import type { UserRole } from '../../features/authentication/repositories/UserRepository';
 import { composeMoreMenu } from './MoreMenuComposer';
+import { popBackEntry, pushBackEntry } from './backStack';
 import { getPlatformCapabilities } from '../../shared/utils/platformCapabilities';
 import { useEcommerceSettings } from '../../features/platform-clients/hooks/useEcommerceSettings';
 import { setupProgressService } from '../../features/onboarding/services/SetupProgressService';
@@ -70,6 +71,7 @@ const MoreMenuScreen: React.FC<MoreMenuScreenProps> = ({ userRole, onLogout }) =
   const composedItems = useMemo(() => composeMoreMenu({ userRole, platform, capabilities }), [userRole, platform, capabilities]);
 
   const handleNavigate = (route: keyof MoreStackParamList) => {
+    pushBackEntry({ tab: 'More', screen: route });
     if (route === 'PaymentTerminal') {
       navigation.navigate('PaymentTerminal', {});
     } else if (route === 'Exchange') {
@@ -189,12 +191,38 @@ export const MoreNavigator: React.FC<MoreNavigatorProps> = ({ userRole, onLogout
   return (
     <Stack.Navigator
       id="MoreStack"
-      screenOptions={{
+      screenOptions={({ navigation }) => ({
         headerShown: true,
         headerStyle: { backgroundColor: colors.surface },
         headerTintColor: colors.textPrimary,
         headerTitleStyle: { fontWeight: '600' },
-      }}
+        headerLeft: ({ tintColor }) => (
+          <TouchableOpacity
+            onPress={() => {
+              const previous = popBackEntry();
+              if (previous) {
+                if (previous.tab === 'More' && previous.screen) {
+                  navigation.navigate(previous.screen as never);
+                } else {
+                  navigation.getParent()?.navigate(previous.tab as never);
+                }
+                return;
+              }
+              if (navigation.canGoBack()) {
+                navigation.goBack();
+                return;
+              }
+              navigation.getParent()?.navigate('Sale' as never);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={t('common.back')}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            style={{ marginRight: spacing.sm }}
+          >
+            <MaterialIcons name="arrow-back" size={24} color={tintColor ?? colors.textPrimary} />
+          </TouchableOpacity>
+        ),
+      })}
     >
       <Stack.Screen name="MoreMenu" options={{ headerShown: false }}>
         {props => <MoreMenuScreen {...props} userRole={userRole} onLogout={onLogout} />}

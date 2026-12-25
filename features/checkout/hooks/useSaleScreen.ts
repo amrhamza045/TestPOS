@@ -16,6 +16,7 @@ import { useSaleScanner } from '../../scanning/hooks/useSaleScanner';
 import { useCheckout } from './useCheckout';
 import { useLoyaltyBasket } from '../../basket/hooks/useLoyaltyBasket';
 import { useCashDrawerStatus } from '../../hardware/hooks/useCashDrawerStatus';
+import { useEcommerceSettings } from '../../platform-clients/hooks/useEcommerceSettings';
 import { cashDrawerServiceFactory } from '../../hardware/services/drawer/CashDrawerServiceFactory';
 import { posConfig } from '../../platform-clients/services/config/POSConfigService';
 import { getSaleLayout } from '../../../shared/utils/responsive.utils';
@@ -41,6 +42,8 @@ const resolveInputMode = (): SaleInputMode => {
 export function useSaleScreen() {
   const { basketItems, basketItemsMap, itemCount, total, basket } = useBasketState();
   const { currentOrder, unsyncedOrdersCount, isProcessing, syncAllPendingOrders, isSyncing } = useCheckoutContext();
+  const { ecommerceSettings } = useEcommerceSettings();
+  const isOffline = !ecommerceSettings?.platform || ecommerceSettings.platform.toLowerCase() === 'offline';
   const { clear: clearCategory } = useCategoryContext();
 
   const catalog = useSaleCatalog();
@@ -115,8 +118,9 @@ export function useSaleScreen() {
       }
     });
 
-    // Info only: unsynced orders never prevent a sale (offline-first)
-    if (unsyncedOrdersCount > 0) {
+    // Info only: unsynced orders never prevent a sale (offline-first).
+    // Hide in offline mode where there is no online store to sync to.
+    if (!isOffline && unsyncedOrdersCount > 0) {
       result.push({
         code: 'unsynced-orders',
         type: 'info',
@@ -126,7 +130,7 @@ export function useSaleScreen() {
     }
 
     return result;
-  }, [basket, basketItems, catalog.products, unsyncedOrdersCount, syncAllPendingOrders]);
+  }, [basket, basketItems, catalog.products, isOffline, unsyncedOrdersCount, syncAllPendingOrders]);
 
   // Only warnings and errors stop checkout; info-level blockers are shown but do not change the sale state
   const blockingBlockers = useMemo(() => blockers.filter(b => b.type !== 'info'), [blockers]);

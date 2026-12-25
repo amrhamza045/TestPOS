@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, Modal, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, Pressable, Modal, ScrollView, StyleSheet } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { lightColors, spacing, typography, borderRadius } from '../../../shared/utils/theme';
 import { formatMoney } from '../../../shared/utils/money';
@@ -28,8 +28,9 @@ export const ReportModal: React.FC<ReportModalProps> = ({ visible, report, onClo
   const paymentEntries = report ? Object.entries(report.summary.paymentBreakdown) : [];
 
   return (
-    <Modal visible={visible} animationType="slide" transparent>
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.modalOverlay}>
+        <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
         <View style={styles.reportModalContent}>
           <Text style={styles.modalTitle}>Shift Report</Text>
           {report && <Text style={styles.modalDate}>{formatDate(report.date)}</Text>}
@@ -120,6 +121,9 @@ const styles = StyleSheet.create({
     backgroundColor: lightColors.overlay,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  backdrop: {
+    ...StyleSheet.absoluteFill,
   },
   reportModalContent: {
     backgroundColor: lightColors.surface,

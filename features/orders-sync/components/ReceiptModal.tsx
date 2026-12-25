@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, Modal, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, Pressable, Modal, ScrollView, StyleSheet } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { lightColors, spacing, typography, borderRadius } from '../../../shared/utils/theme';
 import { LocalOrder } from '../../basket/services/BasketServiceInterface';
+import { useCurrency } from '../../platform-clients/hooks/useCurrency';
 import ReceiptTemplate from './ReceiptTemplate';
 import { useTranslate } from '../../../shared/hooks/useTranslate';
 
@@ -17,9 +18,11 @@ interface ReceiptModalProps {
 const ReceiptModal: React.FC<ReceiptModalProps> = ({ visible, order, onPrint, onClose }) => {
   const [giftReceipt, setGiftReceipt] = useState(false);
   const { t } = useTranslate();
+  const currency = useCurrency();
   return (
-    <Modal visible={visible} animationType="slide" transparent>
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.modalOverlay}>
+        <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={t('receipt.close')} />
         <View style={styles.modalContent}>
           <Text style={styles.modalTitle}>{t('receipt.title')}</Text>
 
@@ -40,7 +43,7 @@ const ReceiptModal: React.FC<ReceiptModalProps> = ({ visible, order, onPrint, on
           </TouchableOpacity>
 
           <ScrollView style={styles.receiptScroll} showsVerticalScrollIndicator={false}>
-            {order && <ReceiptTemplate order={order} hidePrices={giftReceipt} />}
+            {order && <ReceiptTemplate order={order} currencySymbol={currency.symbol} hidePrices={giftReceipt} />}
           </ScrollView>
 
           <View style={styles.modalButtons}>
@@ -64,6 +67,9 @@ const styles = StyleSheet.create({
     backgroundColor: lightColors.overlay,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  backdrop: {
+    ...StyleSheet.absoluteFill,
   },
   modalContent: {
     backgroundColor: lightColors.surface,
