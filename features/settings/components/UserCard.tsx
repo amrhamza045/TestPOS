@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { User } from '../../authentication/hooks/useUsers';
 import { userSettingsStyles as styles } from './userSettingsStyles';
-import { USER_ROLES } from '../utils/userFormData';
+import { getRoleLabel } from '../utils/userFormData';
 
 interface UserCardProps {
   user: User;
@@ -16,7 +16,7 @@ export const UserCard: React.FC<UserCardProps> = ({ user, onEdit, onChangePin, o
   <View style={[styles.userCard, !user.is_active && styles.userCardInactive]}>
     <View style={styles.userInfo}>
       <Text style={styles.userName}>{user.name}</Text>
-      <Text style={styles.userRole}>{USER_ROLES.find(r => r.value === user.role)?.label || user.role}</Text>
+      <Text style={styles.userRole}>{getRoleLabel(user.role)}</Text>
       {user.email && <Text style={styles.userEmail}>{user.email}</Text>}
       {!user.is_active && <Text style={styles.inactiveLabel}>Inactive</Text>}
     </View>

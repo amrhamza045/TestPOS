@@ -5,7 +5,7 @@ import { UserRole } from '../../features/authentication/repositories/UserReposit
  *
  * Admin   – full access
  * Manager – everything except User Management
- * Cashier – Order, Scan, Search, Daily Orders, Printer, Payment Terminal
+ * Cashier – Order, Scan, Search, Order History, Customers (lookup), Printer, Payment Terminal
  */
 
 type TabName = 'Sale' | 'Inventory' | 'More';
@@ -54,7 +54,7 @@ const MORE_MENU_ACCESS: Record<UserRole, MoreMenuItem[]> = {
     'Customers',
     'Procurement',
   ],
-  cashier: ['OrderHistory', 'Printer', 'PaymentTerminal'],
+  cashier: ['OrderHistory', 'Customers', 'Printer', 'PaymentTerminal'],
 };
 
 export const canAccessTab = (role: UserRole | undefined, tab: TabName): boolean => {
