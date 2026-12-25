@@ -5,6 +5,7 @@ import { lightColors, spacing, typography, borderRadius } from '../../../shared/
 import { receiptDiscountLines, receiptLineAmounts } from '../../pricing/domain/receiptPricing';
 import { receiptDetailLines } from '../../apparel/domain/receiptLines';
 import { useTranslate } from '../../../shared/hooks/useTranslate';
+import { useDateTimeFormat } from '../../../shared/hooks/useDateTimeFormat';
 
 interface ReceiptTemplateProps {
   order: LocalOrder;
@@ -28,6 +29,7 @@ const ReceiptTemplate: React.FC<ReceiptTemplateProps> = ({
   hidePrices = false,
 }) => {
   const { t } = useTranslate();
+  const { formatDate, formatTime } = useDateTimeFormat();
   const cs = currencySymbol;
   const subtotal = order.subtotal;
   const tax = order.tax || 0;
@@ -53,11 +55,11 @@ const ReceiptTemplate: React.FC<ReceiptTemplateProps> = ({
         </View>
         <View style={styles.infoRow}>
           <Text style={styles.infoLabel}>Date</Text>
-          <Text style={styles.infoValue}>{order.createdAt.toLocaleDateString()}</Text>
+          <Text style={styles.infoValue}>{formatDate(order.createdAt)}</Text>
         </View>
         <View style={styles.infoRow}>
           <Text style={styles.infoLabel}>Time</Text>
-          <Text style={styles.infoValue}>{order.createdAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
+          <Text style={styles.infoValue}>{formatTime(order.createdAt)}</Text>
         </View>
         {order.cashierName && (
           <View style={styles.infoRow}>
