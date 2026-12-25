@@ -170,6 +170,7 @@ const OnboardingScreen: React.FC = () => {
     await posConfig.updateAll({
       storeName: config.storeName.trim(),
       storeAddress: config.storeAddress.trim(),
+      currencyCode: config.currency,
       currencySymbol: getCurrencySymbol(config.currency),
     });
     // Seed the offline catalogue so the categories/products entered here

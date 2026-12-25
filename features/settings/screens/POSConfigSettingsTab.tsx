@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Switch, Alert, ActivityIndicator } from 'react-native';
 import { posConfig, DEFAULT_AUTO_LOCK_MINUTES } from '../../platform-clients/services/config/POSConfigService';
 import { lightColors, spacing, typography, borderRadius, elevation } from '../../../shared/utils/theme';
-import { getCurrencyOptions } from '../../../shared/utils/currency';
+import { CURRENCIES, getCurrencyOptions, getCurrencySymbol } from '../../../shared/utils/currency';
 import { useTranslate } from '../../../shared/hooks/useTranslate';
 import { loyaltyService } from '../../customers/services/loyalty/LoyaltyService';
 import { storeCreditService } from '../../customers/services/customer/StoreCreditService';
@@ -15,7 +15,7 @@ const POSConfigSettingsTab: React.FC = () => {
   const [storeAddress, setStoreAddress] = useState('');
   const [storePhone, setStorePhone] = useState('');
   const [taxRate, setTaxRate] = useState('');
-  const [currencySymbol, setCurrencySymbol] = useState('£');
+  const [currencyCode, setCurrencyCode] = useState('GBP');
   const [maxSyncRetries, setMaxSyncRetries] = useState('3');
   const [returnWindowDays, setReturnWindowDays] = useState('30');
   const [drawerOpenOnCash, setDrawerOpenOnCash] = useState(true);
@@ -42,7 +42,12 @@ const POSConfigSettingsTab: React.FC = () => {
     if (cfg.storeAddress) setStoreAddress(cfg.storeAddress);
     if (cfg.storePhone) setStorePhone(cfg.storePhone);
     if (cfg.taxRate !== undefined) setTaxRate(String(Math.round(cfg.taxRate * 10000) / 100));
-    if (cfg.currencySymbol) setCurrencySymbol(cfg.currencySymbol);
+    if (cfg.currencyCode && CURRENCIES.some(c => c.code === cfg.currencyCode?.toUpperCase())) {
+      setCurrencyCode(cfg.currencyCode.toUpperCase());
+    } else if (cfg.currencySymbol) {
+      const matched = CURRENCIES.find(c => c.symbol === cfg.currencySymbol);
+      if (matched) setCurrencyCode(matched.code);
+    }
     if (cfg.maxSyncRetries !== undefined) setMaxSyncRetries(String(cfg.maxSyncRetries));
     if (cfg.returnWindowDays !== undefined) setReturnWindowDays(String(cfg.returnWindowDays));
     if (cfg.drawerOpenOnCash !== undefined) setDrawerOpenOnCash(cfg.drawerOpenOnCash);
@@ -135,7 +140,8 @@ const POSConfigSettingsTab: React.FC = () => {
         storeAddress: storeAddress.trim(),
         storePhone: storePhone.trim(),
         taxRate: rate / 100,
-        currencySymbol,
+        currencyCode,
+        currencySymbol: getCurrencySymbol(currencyCode),
         maxSyncRetries: parseInt(maxSyncRetries, 10) || 3,
         returnWindowDays: resolveReturnWindowDays(parseInt(returnWindowDays, 10)),
         drawerOpenOnCash,
@@ -215,14 +221,14 @@ const POSConfigSettingsTab: React.FC = () => {
         <View style={styles.currencyGrid}>
           {getCurrencyOptions().map(opt => (
             <TouchableOpacity
-              key={opt.label}
-              style={[styles.currencyOption, currencySymbol === opt.symbol && styles.currencyOptionActive]}
+              key={opt.code}
+              style={[styles.currencyOption, currencyCode === opt.code && styles.currencyOptionActive]}
               onPress={() => {
-                setCurrencySymbol(opt.symbol);
+                setCurrencyCode(opt.code);
                 setDirty(true);
               }}
             >
-              <Text style={[styles.currencyText, currencySymbol === opt.symbol && styles.currencyTextActive]}>{opt.label}</Text>
+              <Text style={[styles.currencyText, currencyCode === opt.code && styles.currencyTextActive]}>{opt.label}</Text>
             </TouchableOpacity>
           ))}
         </View>
