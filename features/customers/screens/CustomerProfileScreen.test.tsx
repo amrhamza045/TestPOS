@@ -2,8 +2,9 @@ import React from 'react';
 import { renderUi, hasText, pressByText } from '../../../tests/testUtils';
 import CustomerProfileScreen from './CustomerProfileScreen';
 
+const mockUseAuthContext = jest.fn(() => ({ user: { id: 'u1', role: 'admin' } }));
 jest.mock('../../authentication/contexts/AuthProvider', () => ({
-  useAuthContext: () => ({ user: { id: 'u1', role: 'admin' } }),
+  useAuthContext: () => mockUseAuthContext(),
 }));
 
 jest.mock('../../platform-clients/hooks/useCurrency', () => ({
@@ -66,5 +67,14 @@ describe('CustomerProfileScreen', () => {
 
     await pressByText(tree, 'Edit profile');
     expect(hasText(tree, 'Save')).toBe(true);
+  });
+
+  it('hides edit, loyalty adjust, and store credit issue actions for cashiers', async () => {
+    mockUseAuthContext.mockReturnValueOnce({ user: { id: 'u2', role: 'cashier' } });
+    const tree = await renderUi(<CustomerProfileScreen />);
+    expect(hasText(tree, 'Alice Smith')).toBe(true);
+    expect(hasText(tree, 'Edit profile')).toBe(false);
+    expect(hasText(tree, 'Adjust')).toBe(false);
+    expect(hasText(tree, 'Issue')).toBe(false);
   });
 });
