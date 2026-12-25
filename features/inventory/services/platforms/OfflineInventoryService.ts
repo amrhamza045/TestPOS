@@ -2,6 +2,7 @@ import { InventoryServiceInterface, InventoryResult, InventoryUpdate, InventoryU
 import { LoggerFactory } from '../../../../shared/services/logger/LoggerFactory';
 import { withKeyedLock } from '../../../../shared/utils/keyedLock';
 import { productVariantRepository, ProductVariantRow } from '../../../catalogue/repositories/ProductVariantRepository';
+import { keyValueRepository } from '../../../../shared/repositories/KeyValueRepository';
 import { stockMovementRepository } from '../StockMovementRepository';
 
 type StockItem = InventoryResult['items'][number];
@@ -174,14 +175,53 @@ export class OfflineInventoryService implements InventoryServiceInterface {
     };
   }
 
-  /** Variant for an update: the named variant, or the product's first variant. */
+  /**
+   * Variant for an update: the named variant, or the product's first variant.
+   * If a legacy offline product has no product_variants row yet, backfills it
+   * from offline_local_products so stock updates succeed without manual repair.
+   */
   private async resolveVariant(productId: string, variantId?: string): Promise<ProductVariantRow | null> {
     if (variantId) {
       const row = await productVariantRepository.findById(variantId);
-      return row && row.product_id === productId ? row : null;
+      if (row && row.product_id === productId) return row;
+    } else {
+      const rows = await productVariantRepository.findByProductIds([productId]);
+      if (rows[0]) return rows[0];
     }
-    const rows = await productVariantRepository.findByProductIds([productId]);
-    return rows[0] ?? null;
+
+    const raw = await keyValueRepository.getItem('offline_local_products');
+    if (raw) {
+      const products = JSON.parse(raw) as Array<{
+        id: string;
+        variants?: Array<{ id?: string; title?: string; sku?: string; barcode?: string; price?: number; trackInventory?: boolean }>;
+      }>;
+      const product = products.find(p => p.id === productId);
+      const match = variantId ? product?.variants?.find(v => v.id === variantId) : product?.variants?.[0];
+      if (product && match) {
+        const idToInsert = match.id || variantId || `${productId}-default`;
+        await productVariantRepository.upsertMany(
+          [
+            {
+              id: idToInsert,
+              productId,
+              title: match.title ?? 'Default',
+              sku: match.sku || null,
+              barcode: match.barcode || null,
+              price: Number(match.price) || 0,
+              inventoryQuantity: 0,
+              trackInventory: match.trackInventory ?? true,
+              taxable: true,
+              isAvailable: true,
+              position: 0,
+            },
+          ],
+          { preserveStock: true }
+        );
+        return await productVariantRepository.findById(idToInsert);
+      }
+    }
+
+    return null;
   }
 }
 

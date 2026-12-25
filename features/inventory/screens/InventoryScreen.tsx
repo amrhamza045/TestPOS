@@ -421,7 +421,7 @@ const InventoryScreen: React.FC<InventoryScreenProps> = ({ onGoBack }) => {
       {error || inlineError ? (
         <View style={styles.errorContainer}>
           <MaterialIcons name="error-outline" size={16} color={colors.error} />
-          <Text style={styles.errorText}>{inlineError || error}</Text>
+          <Text style={styles.errorText}>{error || inlineError}</Text>
           <TouchableOpacity onPress={() => setInlineError(null)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
             <MaterialIcons name="close" size={16} color={colors.error} />
           </TouchableOpacity>
