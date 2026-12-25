@@ -1,262 +1,280 @@
-# Graph Report - NewRetail (2026-12-24)
+# Graph Report - NewRetail (2026-12-25)
 
 ## Corpus Check
 
-- Large corpus: 1084 files · ~542,478 words. Semantic extraction will be expensive (many Claude tokens). Consider running on a subfolder.
+- 723 files · ~424,992 words
+- Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
 
-- 6277 nodes · 19230 edges · 221 communities (151 shown, 70 thin omitted)
-- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 330 edges (avg confidence: 0.85)
+- 6799 nodes · 20923 edges · 238 communities (168 shown, 70 thin omitted)
+- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 356 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Community Hubs (Navigation)
 
-- Basket & Onboarding UI
-- Auth Context & Procurement Screens
-- Navigation, Basket & Catalogue UI
-- Settings Screens & Theme Tokens
-- Settings & Auth Components
-- Shared Search Services
-- Customer Services & Search
-- Orders Sync Repositories & API
-- Refund Services
-- Checkout & Orders Sync Services
-- Procurement Services & Repos
-- Hardware Services
-- Hardware (Services)
-- Multi Register (Services)
-- Inventory (Screens)
-- Basket (Contexts)
-- Audit, Notifications & Approvals
-- Returns & Customer Profile UI
-- Package Dependencies
-- Catalogue & Customer Repos
-- Discounts Services & Repos
-- Reporting Tab Components
-- Instore API Client
-- More Navigator & Routes
-- Platform Product Services
-- Base Product Service & Offline
-- Base API Client
-- Printer Service Base
-- Electron IPC & Bridges
-- Reporting Builders & Analytics
-- Browser Secrets Service
-- Checkout Modal & Tender UI
-- Onboarding Flow & Context
-- Customer Display Factory
-- Package Dev Dependencies
-- Token Service
-- Auth Attempt Limiter
-- Daily Report & Tab Props
-- Procurement Repository
-- Base Inventory Service
-- Catalogue (Services)
-- Multi Register (Services)
-- Returns (Repositories)
-- Procurement (Utils)
-- Hardware (Services)
-- Authentication (Repositories)
-- Returns (Services)
-- Authentication (Components)
-- Authentication (Services)
-- Hardware (Services)
-- Returns (Services)
-- Platform Clients (Services)
-- Payments (Services)
-- Authentication (Repositories)
-- Orders Sync (Services)
-- Hardware (Services)
-- Orders Sync (Services)
-- Platform Clients (Services)
-- Fiscal (Services)
-- Shared Repositories
-- App.Json
-- Customers (Repositories)
-- Platform Clients (Services)
-- Payments (Services)
-- Shared Services
-- Shared Services
-- Orders Sync (Components)
-- Basket (Services)
-- Reporting (Services)
-- Hardware (Services)
-- .Github
-- Fiscal (Services)
-- Orders Sync (Services)
-- Payments (Services)
-- .Github
-- Shared Utils
-- Authentication (Services)
-- Catalogue (Services)
-- Catalogue (Services)
-- Catalogue (Services)
-- Hardware (Utils)
-- Onboarding (Screens)
-- Shared Locales
-- Orders Sync (Services)
-- Platform Clients (Services)
-- .Github
-- Package.Json
-- Orders Sync (Services)
-- Orders Sync (Hooks)
-- Payments (Services)
-- Customers (Repositories)
-- Hardware (Services)
-- Inventory (Services)
-- Multi Register (Services)
-- Catalogue (Services)
-- Reporting (Services)
-- Orders Sync (Services)
-- Platform Clients (Services)
-- Basket (Services)
-- Catalogue (Services)
-- Catalogue (Services)
-- Fiscal (Services)
-- Hardware (Hooks)
-- Orders Sync (Services)
-- Package.Json
-- Multi Register (Services)
-- Catalogue (Services)
-- Settings (Screens)
-- Hardware (Services)
-- Package.Json
-- Authentication (Repositories)
-- Fiscal (Repositories)
-- Fiscal (Services)
-- Inventory (Services)
-- Shared Utils
-- Catalogue (Services)
-- Catalogue (Services)
-- Fiscal (Services)
-- Inventory (Services)
-- Inventory (Services)
-- Procurement (Services)
-- Shared Services
-- Shared Services
-- Catalogue (Services)
-- Inventory (Services)
-- Inventory (Services)
-- Multi Register (Services)
-- Catalogue (Utils)
-- Catalogue (Services)
-- Customers (Services)
-- Platform Clients (Services)
-- Hardware (Services)
-- Payments (Services)
-- Reporting (Services)
-- App
-- Authentication (Repositories)
-- Fiscal (Services)
-- Inventory (Services)
-- Multi Register (Services)
-- Orders Sync (Services)
-- Orders Sync (Services)
-- Orders Sync (Services)
-- Shared Utils
-- Catalogue (Services)
-- Multi Register (Services)
-- Multi Register (Services)
-- Orders Sync (Services)
-- Orders Sync (Services)
-- Settings (Utils)
-- Platform Clients (Services)
-- Shared Utils
-- Catalogue (Repositories)
-- Hardware (Services)
-- Onboarding (Screens)
-- Catalogue (Services)
-- Hardware (Services)
-- Orders Sync (Services)
-- Orders Sync (Services)
-- Orders Sync (Services)
-- Payments (Services)
-- Platform Clients (Services)
-- Authentication (Services)
-- Catalogue (Services)
-- Catalogue (Services)
-- Shared Services
-- Orders Sync (Services)
-- Payments (Services)
-- Settings (Screens)
-- Settings (Screens)
-- Authentication (Services)
-- Inventory (Services)
-- Inventory (Services)
-- Onboarding (Screens)
-- Orders Sync (Services)
-- Orders Sync (Services)
-- Orders Sync (Services)
-- Reporting (Services)
-- Settings (Contexts)
-- Shared Services
-- Orders Sync (Services)
-- Orders Sync (Services)
-- Orders Sync (Services)
-- Returns (Services)
-- Authentication (Services)
-- Customers (Services)
-- Platform Clients (Services)
-- Platform Clients (Services)
-- Package.Json
-- Metro.Config.Js
-- Inventory (Services)
-- Multi Register (Services)
-- Onboarding (Screens)
-- Platform Clients (Services)
-- Platform Clients (Services)
-- Platform Clients (Services)
-- Settings (Screens)
-- Settings (Services)
-- Tsconfig.Json
-- Customers (Components)
-- Hardware (Services)
-- Platform Clients (Services)
-- Platform Clients (Services)
-- Shared Components
-- Shared Components
-- Inventory (Services)
-- Orders Sync (Screens)
-- Electron
-- Authentication (Services)
-- Package.Json
-- Package.Json
-- Catalogue (Components)
-- Catalogue (Services)
-- Env.D.Ts
-- Env.D.Ts
-- Env.D.Ts
-- Env.D.Ts
-- Env.D.Ts
-- Env.D.Ts
-- Env.D.Ts
+- Community 0
+- Community 1
+- Community 2
+- Community 3
+- Community 4
+- Community 5
+- Community 6
+- Community 7
+- Community 8
+- Community 9
+- Community 10
+- Community 11
+- Community 12
+- Community 13
+- Community 14
+- Community 15
+- Community 16
+- Community 17
+- Community 18
+- Community 19
+- Community 20
+- Community 21
+- Community 22
+- Community 23
+- Community 24
+- Community 25
+- Community 26
+- Community 27
+- Community 28
+- Community 29
+- Community 30
+- Community 31
+- Community 32
+- Community 33
+- Community 34
+- Community 35
+- Community 36
+- Community 37
+- Community 38
+- Community 39
+- Community 40
+- Community 41
+- Community 42
+- Community 43
+- Community 44
+- Community 45
+- Community 46
+- Community 47
+- Community 48
+- Community 49
+- Community 50
+- Community 51
+- Community 52
+- Community 53
+- Community 54
+- Community 55
+- Community 56
+- Community 57
+- Community 58
+- Community 59
+- Community 60
+- Community 61
+- Community 62
+- Community 63
+- Community 64
+- Community 65
+- Community 66
+- Community 67
+- Community 68
+- Community 69
+- Community 70
+- Community 71
+- Community 72
+- Community 73
+- Community 74
+- Community 75
+- Community 76
+- Community 77
+- Community 78
+- Community 79
+- Community 80
+- Community 81
+- Community 82
+- Community 83
+- Community 84
+- Community 85
+- Community 86
+- Community 87
+- Community 88
+- Community 89
+- Community 90
+- Community 91
+- Community 92
+- Community 93
+- Community 94
+- Community 95
+- Community 96
+- Community 97
+- Community 98
+- Community 99
+- Community 100
+- Community 101
+- Community 102
+- Community 103
+- Community 104
+- Community 105
+- Community 106
+- Community 107
+- Community 108
+- Community 109
+- Community 110
+- Community 111
+- Community 112
+- Community 113
+- Community 114
+- Community 115
+- Community 116
+- Community 117
+- Community 118
+- Community 119
+- Community 120
+- Community 121
+- Community 122
+- Community 123
+- Community 124
+- Community 125
+- Community 126
+- Community 127
+- Community 128
+- Community 129
+- Community 130
+- Community 131
+- Community 132
+- Community 133
+- Community 134
+- Community 135
+- Community 136
+- Community 137
+- Community 138
+- Community 139
+- Community 140
+- Community 141
+- Community 142
+- Community 143
+- Community 144
+- Community 145
+- Community 146
+- Community 147
+- Community 148
+- Community 149
+- Community 150
+- Community 151
+- Community 152
+- Community 153
+- Community 154
+- Community 155
+- Community 156
+- Community 157
+- Community 158
+- Community 159
+- Community 160
+- Community 161
+- Community 162
+- Community 163
+- Community 164
+- Community 165
+- Community 166
+- Community 167
+- Community 168
+- Community 169
+- Community 170
+- Community 171
+- Community 172
+- Community 173
+- Community 174
+- Community 175
+- Community 176
+- Community 177
+- Community 178
+- Community 179
+- Community 180
+- Community 181
+- Community 182
+- Community 183
+- Community 184
+- Community 185
+- Community 186
+- Community 187
+- Community 188
+- Community 189
+- Community 190
+- Community 191
+- Community 192
+- Community 193
+- Community 194
+- Community 195
+- Community 196
+- Community 197
+- Community 198
+- Community 199
+- Community 200
+- Community 201
+- Community 202
+- Community 203
+- Community 204
+- Community 205
+- Community 206
+- Community 207
+- Community 208
+- Community 209
+- Community 210
+- Community 211
+- Community 212
+- Community 213
+- Community 214
+- Community 215
+- Community 216
+- Community 217
+- Community 218
+- Community 219
+- Community 220
+- Community 221
+- Community 222
+- Community 223
+- Community 224
+- Community 225
+- Community 226
+- Community 227
+- Community 228
+- Community 229
+- Community 232
+- Community 233
+- Community 234
+- Community 235
+- Community 236
+- Community 237
 
 ## God Nodes (most connected - your core abstractions)
 
-1. `react` - 246 edges
-2. `react-native` - 225 edges
-3. `LoggerFactory` - 196 edges
-4. `useTranslate()` - 194 edges
+1. `react` - 262 edges
+2. `useTranslate()` - 245 edges
+3. `react-native` - 241 edges
+4. `LoggerFactory` - 196 edges
 5. `ECommercePlatform` - 192 edges
-6. `spacing` - 123 edges
-7. `Product` - 112 edges
-8. `typography` - 111 edges
-9. `useTheme()` - 110 edges
-10. `lightColors` - 109 edges
+6. `spacing` - 138 edges
+7. `lightColors` - 124 edges
+8. `typography` - 119 edges
+9. `Product` - 114 edges
+10. `borderRadius` - 114 edges
 
 ## Surprising Connections (you probably didn't know these)
 
-- `AuthNavigatorProps` --references--> `User` [EXTRACTED]
-  app/navigation/AuthNavigator.tsx → features/authentication/repositories/UserRepository.ts
+- `OrderHistoryScreenProps` --inherits--> `MoreStackScreenProps` [EXTRACTED]
+  features/orders-sync/screens/OrderHistoryScreen.tsx → app/navigation/types.ts
 - `ActionDefinition` --references--> `UserRole` [EXTRACTED]
   shared/utils/actionRegistry.ts → features/authentication/repositories/UserRepository.ts
-- `renderItem()` --calls--> `formatMoney()` [EXTRACTED]
-  features/customers/screens/CustomersScreen.tsx → shared/utils/money.ts
+- `quickAction()` --calls--> `interactionStyle()` [EXTRACTED]
+  features/checkout/components/MainMenu.tsx → shared/utils/theme.ts
 - `PlatformTokenWarmupResult` --references--> `ECommercePlatform` [EXTRACTED]
   features/platform-clients/services/token/TokenUtils.ts → shared/utils/platforms.ts
-- `fmt()` --calls--> `roundMoney()` [EXTRACTED]
-  features/procurement/utils/purchasePricing.ts → shared/utils/money.ts
+- `fmt()` --calls--> `formatMoney()` [EXTRACTED]
+  features/reporting/components/FinanceOpsReportTab.tsx → shared/utils/money.ts
 
 ## Import Cycles
 
@@ -277,788 +295,873 @@
 - 2-file cycle: `features/orders-sync/repositories/OfflineOrderRepository.ts -> features/orders-sync/repositories/OrderRepository.ts -> features/orders-sync/repositories/OfflineOrderRepository.ts`
 - 2-file cycle: `features/returns/repositories/InstoreApiReturnRepository.ts -> features/returns/repositories/ReturnRepository.ts -> features/returns/repositories/InstoreApiReturnRepository.ts`
 - 2-file cycle: `features/returns/repositories/OfflineReturnRepository.ts -> features/returns/repositories/ReturnRepository.ts -> features/returns/repositories/OfflineReturnRepository.ts`
-- 3-file cycle: `features/multi-register/services/offline/PendingOrderStore.ts -> features/orders-sync/repositories/OrderItemRepository.ts -> features/orders-sync/repositories/InstoreApiOrderItemRepository.ts -> features/multi-register/services/offline/PendingOrderStore.ts`
-- 3-file cycle: `features/multi-register/services/offline/PendingOrderStore.ts -> features/orders-sync/repositories/OrderRepository.ts -> features/orders-sync/repositories/InstoreApiOrderRepository.ts -> features/multi-register/services/offline/PendingOrderStore.ts`
 - 3-file cycle: `features/platform-clients/services/clients/instoreapi/InstoreApiClient.ts -> features/returns/repositories/ReturnRepository.ts -> features/returns/repositories/InstoreApiReturnRepository.ts -> features/platform-clients/services/clients/instoreapi/InstoreApiClient.ts`
+- 3-file cycle: `features/multi-register/services/offline/PendingOrderStore.ts -> features/orders-sync/repositories/OrderItemRepository.ts -> features/orders-sync/repositories/InstoreApiOrderItemRepository.ts -> features/multi-register/services/offline/PendingOrderStore.ts`
+- 3-file cycle: `features/orders-sync/repositories/InstoreApiOrderItemRepository.ts -> features/platform-clients/services/clients/instoreapi/InstoreApiClient.ts -> features/orders-sync/repositories/OrderItemRepository.ts -> features/orders-sync/repositories/InstoreApiOrderItemRepository.ts`
 
-## Communities (221 total, 70 thin omitted)
+## Communities (238 total, 70 thin omitted)
 
-### Community 0 - "Basket & Onboarding UI"
-
-Cohesion: 0.03
-Nodes (140): PermissionSet, BasketBlockersProps, BlockerType, styles, styles, CategoryButtonProps, styles, styles (+132 more)
-
-### Community 1 - "Auth Context & Procurement Screens"
+### Community 0 - "Community 0"
 
 Cohesion: 0.03
-Nodes (72): AuthContext, AuthContextType, AuthUser, useAuthContext(), ProductWithConfig, DEFAULT_ECOMMERCE_SETTINGS, useEcommerceSettings(), PurchaseOrderDetailView() (+64 more)
+Nodes (163): styles, Service, styles, styles, BiometricAuthFormProps, CardSwipeAuthFormProps, loginScreenStyles, styles (+155 more)
 
-### Community 2 - "Navigation, Basket & Catalogue UI"
+### Community 1 - "Community 1"
 
 Cohesion: 0.03
-Nodes (84): AuthNavigator(), AuthNavigatorProps, Stack, InventoryScreen, LazyFallback(), MainTabNavigator(), styles, Tab (+76 more)
+Nodes (99): ProductWithConfig, flattenProducts(), PickedProductVariant, ProductVariantPickerModal(), PurchaseOrderDetailView(), PurchaseOrderDetailViewProps, POFormLine, POFormState (+91 more)
 
-### Community 3 - "Settings Screens & Theme Tokens"
+### Community 2 - "Community 2"
+
+Cohesion: 0.05
+Nodes (43): CustomerSearchModalProps, styles, useCustomerSearch(), UseCustomerSearchResult, CustomerServiceFactory, customerServiceFactory, CustomerSearchOptions, CustomerSearchResult (+35 more)
+
+### Community 3 - "Community 3"
 
 Cohesion: 0.04
-Nodes (84): FloatingSaveBar(), SettingsHeader(), SettingsHeaderProps, settingsScreenStyles, SettingsSideNav(), SettingsSideNavProps, SettingsTabBar(), SettingsTabBarProps (+76 more)
+Nodes (56): toPricingLine(), toPricingSnapshot(), applyTaxQuote(), QuotedTotals, handlePrintReceipt(), InventoryReportingService, handleConfirm(), itemEffectiveTotal() (+48 more)
 
-### Community 4 - "Settings & Auth Components"
-
-Cohesion: 0.05
-Nodes (71): AuthMethodSwitcher(), BiometricAuthForm(), BiometricAuthFormProps, CardSwipeAuthForm(), CardSwipeAuthFormProps, loginScreenStyles, PasswordAuthForm(), PasswordAuthFormProps (+63 more)
-
-### Community 5 - "Shared Search Services"
+### Community 4 - "Community 4"
 
 Cohesion: 0.05
-Nodes (19): SearchResultsProps, FilterPanelProps, ProductResultItemProps, BaseSearchService, BigCommerceSearchService, instoreApiSearchService, MagentoSearchService, offlineSearchService (+11 more)
+Nodes (25): getPlatformCredentials(), RefundHistoryListProps, useRefund(), ExchangeAuthorization, BaseRefundService, BigCommerceRefundService, MagentoRefundService, offlineRefundService (+17 more)
 
-### Community 6 - "Customer Services & Search"
+### Community 5 - "Community 5"
+
+Cohesion: 0.04
+Nodes (27): RFC-1918, AuthStrategy, BaseApiClient, BaseApiClientConfig, BigCommerceConfig, CommercefullConfig, MagentoApiClient, MagentoConfig (+19 more)
+
+### Community 6 - "Community 6"
+
+Cohesion: 0.05
+Nodes (61): MainTabScreenProps, useProductsForDisplay(), BarcodeLabelProductRow(), BarcodeLabelProductRowProps, createStyles(), ProductSelection, createStyles(), InventoryFilterTabs() (+53 more)
+
+### Community 7 - "Community 7"
 
 Cohesion: 0.06
-Nodes (33): CustomerSearchModalProps, useCustomerSearch(), UseCustomerSearchResult, CustomerServiceFactory, customerServiceFactory, CustomerSearchOptions, CustomerSearchResult, CustomerServiceInterface (+25 more)
+Nodes (54): ADR-0004, swapLineVariant(), SwappableLine, SwapTarget, salespersonService, LineSwapModalProps, BasketActionsContextType, BasketRepository (+46 more)
 
-### Community 7 - "Orders Sync Repositories & API"
-
-Cohesion: 0.04
-Nodes (24): isStoreApiUnavailable(), PENDING_UPLOAD, PendingOpKind, PendingOpRow, pendingOrderStore, storeApiHealthService, InstoreApiOrderItemRepository, InstoreApiOrderRepository (+16 more)
-
-### Community 8 - "Refund Services"
-
-Cohesion: 0.06
-Nodes (21): getPlatformCredentials(), mapSettingsToCredentials(), RefundHistoryListProps, BaseRefundService, BigCommerceRefundService, MagentoRefundService, offlineRefundService, PlatformCredentials (+13 more)
-
-### Community 9 - "Checkout & Orders Sync Services"
-
-Cohesion: 0.06
-Nodes (33): ADR-0004, basketRepository, BasketRow, CreateBasketInput, UpdateBasketInput, BasketItem, CheckoutContextValue, CheckoutService (+25 more)
-
-### Community 10 - "Procurement Services & Repos"
-
-Cohesion: 0.04
-Nodes (41): TransferOrderDetailViewProps, TransferOrdersListViewProps, VendorReturnDetailViewProps, VendorReturnsListViewProps, CountStatus, CreatePOInput, CreatePurchasePaymentInput, OpenPORow (+33 more)
-
-### Community 11 - "Hardware Services"
+### Community 8 - "Community 8"
 
 Cohesion: 0.05
-Nodes (23): HttpKdsService, DEFAULT_KDS_SETTINGS, KdsServiceFactory, kdsServiceFactory, KdsSettings, KdsType, KdsConnectionConfig, KdsDriverType (+15 more)
+Nodes (64): BiometricAuthForm(), CardSwipeAuthForm(), ManagerApprovalModal(), PasswordAuthForm(), PinAuthForm(), PinAuthFormProps, PinDisplay(), PinKeypad() (+56 more)
 
-### Community 12 - "Hardware (Services)"
+### Community 9 - "Community 9"
+
+Cohesion: 0.05
+Nodes (52): BasketServiceDeps, KINDS, PromotionEditorModal(), edit(), save(), startNew(), PromotionEditorModalProps, Service (+44 more)
+
+### Community 10 - "Community 10"
 
 Cohesion: 0.04
-Nodes (13): DEFAULT_SETTINGS, ScannerSettings, ScannerType, BluetoothScannerService, CameraScannerService, BluetoothScannerMockService, CameraScannerMockService, QRHardwareScannerMockService (+5 more)
+Nodes (12): SearchResultsProps, ProductResultItemProps, BaseSearchService, BigCommerceSearchService, MagentoSearchService, ShopifySearchService, SyliusSearchService, WixSearchService (+4 more)
 
-### Community 13 - "Multi Register (Services)"
-
-Cohesion: 0.05
-Nodes (38): App(), AppToast(), styles, DEFAULTS, InstoreApiConfig, instoreApiConfig, InstoreApiMode, InstoreApiSettings (+30 more)
-
-### Community 14 - "Inventory (Screens)"
+### Community 11 - "Community 11"
 
 Cohesion: 0.05
-Nodes (58): BarcodeLabelProductRow(), BarcodeLabelProductRowProps, createStyles(), ProductSelection, createStyles(), InventoryFilterTabs(), InventoryFilterTabsProps, createStyles() (+50 more)
+Nodes (41): RECEIPT_TITLES, ReceiptLayout, receiptLayout(), ReceiptTitle, AbstractPrinterService, ESC_POS_COMMANDS, stringToBytes(), CITIZEN_COMMANDS (+33 more)
 
-### Community 15 - "Basket (Contexts)"
-
-Cohesion: 0.06
-Nodes (61): AppContent(), BasketBlocker, BlockerCode, BasketLineItemProps, BasketActionsContext, BasketActionsContextType, BasketActionsProvider(), BasketProduct (+53 more)
-
-### Community 16 - "Audit, Notifications & Approvals"
+### Community 12 - "Community 12"
 
 Cohesion: 0.05
-Nodes (37): permissionRepository, ApprovalResult, managerApprovalService, PendingApproval, PermissionService, permissionService, LoyaltyActionsRowProps, ActiveRedemption (+29 more)
+Nodes (14): BluetoothScannerService, CameraScannerMockService, QRHardwareScannerMockService, USBScannerMockService, ScannerDriverType, ScannerServiceInterface, BLE_SCANNER_PRESETS, BleScannerPreset (+6 more)
 
-### Community 17 - "Returns & Customer Profile UI"
+### Community 13 - "Community 13"
 
 Cohesion: 0.05
-Nodes (50): useManagerApproval(), useProductsForDisplay(), useCustomerProfile(), CustomerProfileScreen(), PrinterDiscoveryModal(), handleTestConnection(), renderPrinterItem(), ReceiptPreview() (+42 more)
+Nodes (28): DEFAULTS, InstoreApiConfig, InstoreApiMode, InstoreApiSettings, settingsStore, ADR-0018, DiscoveredServer, instoreApiDiscovery (+20 more)
 
-### Community 18 - "Package Dependencies"
-
-Cohesion: 0.04
-Nodes (74): dependencies, @adyen/react-native@^2.15.0, card-react-native@1.0.9, eventemitter3@5.0.4, expo-build-properties@^58.0.12, expo-camera@~58.0.14, expo-file-system@~58.0.14, expo-font@~58.0.12 (+66 more)
-
-### Community 19 - "Catalogue & Customer Repos"
-
-Cohesion: 0.04
-Nodes (30): ApprovalLogRow, PermissionOverride, PermissionOverrideRow, PermissionSetRow, UserPermissionSetRow, Category, CATEGORY_UPDATE_COLUMNS, CategoryRepository (+22 more)
-
-### Community 20 - "Discounts Services & Repos"
-
-Cohesion: 0.07
-Nodes (13): DISCOUNT_UPDATE_COLUMNS, DiscountRepository, DiscountRow, BaseDiscountService, DiscountServiceFactory, DiscountCode, DiscountServiceInterface, DiscountValidationResult (+5 more)
-
-### Community 21 - "Reporting Tab Components"
+### Community 14 - "Community 14"
 
 Cohesion: 0.09
-Nodes (58): FinanceOpsReportTab(), fmt(), styles, InventoryReportTab(), fmt(), styles, ProductsReportTab(), fmt() (+50 more)
+Nodes (57): FinanceOpsReportTab(), fmt(), styles, InventoryReportTab(), fmt(), styles, ProductsReportTab(), fmt() (+49 more)
 
-### Community 22 - "Instore API Client"
+### Community 15 - "Community 15"
 
-Cohesion: 0.05
-Nodes (3): InstoreApiClient, ApiError, RequestTimeoutError
+Cohesion: 0.04
+Nodes (66): dependencies, card-react-native@1.0.9, eventemitter3@5.0.4, expo-build-properties@^58.0.12, expo-camera@~58.0.14, expo-file-system@~58.0.14, expo-font@~58.0.12, expo-image@~58.0.18 (+58 more)
 
-### Community 23 - "More Navigator & Routes"
-
-Cohesion: 0.05
-Nodes (51): BarcodeLabelScreen, CustomerProfileScreen, CustomersScreen, ExchangeScreen, InventoryCountScreen, LazyFallback(), MoreMenuScreen(), MoreNavigator() (+43 more)
-
-### Community 24 - "Platform Product Services"
-
-Cohesion: 0.08
-Nodes (11): UseOfflineProductsReturn, BigCommerceProductService, CommercefullProductService, MagentoProductService, SyliusProductService, WixProductService, Product, OfflineCatalogueAdapter (+3 more)
-
-### Community 25 - "Base Product Service & Offline"
-
-Cohesion: 0.12
-Nodes (20): BaseProductService, instoreApiProductService, offlineProductService, PlatformConfigRequirements, PlatformProductConfig, ProductImage, ProductQueryOptions, ProductResult (+12 more)
-
-### Community 26 - "Base API Client"
-
-Cohesion: 0.08
-Nodes (20): RFC-1918, AuthStrategy, BaseApiClient, BaseApiClientConfig, BigCommerceConfig, CommercefullConfig, MagentoConfig, PrestaShopConfig (+12 more)
-
-### Community 27 - "Printer Service Base"
+### Community 16 - "Community 16"
 
 Cohesion: 0.06
-Nodes (27): AbstractPrinterService, ESC_POS_COMMANDS, stringToBytes(), CITIZEN_COMMANDS, EPSON_COMMANDS, GENERIC_COMMANDS, getCommandSet(), getCommandSetForModel() (+19 more)
+Nodes (54): FloatingSaveBar(), SettingsHeader(), SettingsHeaderProps, settingsScreenStyles, SettingsSideNav(), SettingsSideNavProps, SettingsTabBar(), SettingsTabBarProps (+46 more)
 
-### Community 28 - "Electron IPC & Bridges"
+### Community 17 - "Community 17"
+
+Cohesion: 0.06
+Nodes (43): MainTabNavigatorProps, CapabilityFeatureKey, ComposedMenuItem, composeMoreMenu(), MENU_ORDER, MORE_MENU_DEFINITIONS, MoreMenuComposerInput, MoreMenuKey (+35 more)
+
+### Community 18 - "Community 18"
+
+Cohesion: 0.06
+Nodes (15): AlterationModalProps, BasketStateContextType, BasketServiceFactory, ServiceContainer, isGiftCardProductId(), basketDiscountTotal(), CheckoutService, CheckoutServiceInterface (+7 more)
+
+### Community 20 - "Community 20"
+
+Cohesion: 0.05
+Nodes (23): CreatePOInput, OpenPORow, POItemInput, POStatus, ProductInventoryConfigRow, ProductSpendRow, PurchaseSummary, ReceivedVsOrderedRow (+15 more)
+
+### Community 21 - "Community 21"
+
+Cohesion: 0.05
+Nodes (25): HeldSalesModalProps, LayawayModalProps, SalespersonPickerProps, HeldSaleRepository, heldSaleRepository, HeldSaleRow, HeldSaleStatus, LayawayPaymentRow (+17 more)
+
+### Community 22 - "Community 22"
+
+Cohesion: 0.06
+Nodes (19): isStoreApiUnavailable(), PENDING_UPLOAD, PendingOpKind, PendingOpRow, pendingOrderStore, InstoreApiOrderRepository, CreateOrderItemInput, orderItemRepository (+11 more)
+
+### Community 23 - "Community 23"
+
+Cohesion: 0.08
+Nodes (44): BasketBlocker, BlockerCode, BasketLineItemProps, BasketActionsContext, BasketActionsProvider(), BasketProduct, useBasketActions(), BasketItem (+36 more)
+
+### Community 24 - "Community 24"
+
+Cohesion: 0.05
+Nodes (17): ApprovalLogRow, PermissionOverride, PermissionOverrideRow, PermissionRepository, permissionRepository, PermissionSetRow, UserPermissionSetRow, ApprovalResult (+9 more)
+
+### Community 25 - "Community 25"
+
+Cohesion: 0.08
+Nodes (13): useStoreApiHealth(), InstoreApiPaymentConfig, TAP_TO_PAY_PROVIDERS, usePayment(), ADR-0015, PaymentService, paymentService, PaymentServiceFactory (+5 more)
+
+### Community 26 - "Community 26"
 
 Cohesion: 0.06
 Nodes (41): cancelPayment(), collectPayment(), connectReader(), disconnectReader(), discoverReaders(), https, initPayment(), discoverPrinters() (+33 more)
 
-### Community 29 - "Reporting Builders & Analytics"
-
-Cohesion: 0.10
-Nodes (44): loadPurchasingReportData(), buildFinanceOpsReport(), buildShiftsReport(), computeDiscountsReport(), computeProfitReport(), computeReturnsAndExchangesReport(), computeTaxBreakdown(), buildProductsReport() (+36 more)
-
-### Community 30 - "Browser Secrets Service"
+### Community 27 - "Community 27"
 
 Cohesion: 0.06
-Nodes (5): BrowserSecretsService, KeychainSecretsService, ReactNativeKeychain, MemorySecretsService, SecretsServiceInterface
+Nodes (43): popBackEntry(), BarcodeLabelScreen, CustomerProfileScreen, CustomersScreen, ExchangeScreen, InventoryCountScreen, LazyFallback(), MoreMenuScreen() (+35 more)
 
-### Community 31 - "Checkout Modal & Tender UI"
+### Community 28 - "Community 28"
 
 Cohesion: 0.09
-Nodes (34): CashTenderStep(), CashTenderStepProps, CheckoutModal(), CheckoutModalProps, ModalStep, PaymentMethod, CheckoutModalHeader(), CheckoutModalHeaderProps (+26 more)
+Nodes (27): InventoryAdjustmentMeta, InventoryUpdateResult, BaseInventoryService, BigCommerceInventoryService, BigCommerceProductInventory, BigCommerceProductInventoryResponse, BigCommerceVariantInventory, instoreApiInventoryService (+19 more)
 
-### Community 32 - "Onboarding Flow & Context"
-
-Cohesion: 0.07
-Nodes (23): logger, OnboardingContext, OnboardingContextType, OnboardingProvider(), useOnboardingContext(), getDeferredFeatures(), getLocalCategoryService(), getLocalProductService() (+15 more)
-
-### Community 33 - "Customer Display Factory"
+### Community 29 - "Community 29"
 
 Cohesion: 0.08
-Nodes (11): HardwareStatusScreenProps, CustomerDisplayServiceFactory, CustomerDisplaySettings, DEFAULT_DISPLAY_SETTINGS, DisplayType, CustomerDisplayServiceInterface, CustomerDisplayState, DisplayConnectionConfig (+3 more)
+Nodes (46): FinanceOpsReportTabProps, InventoryReportTabProps, ProductsReportTabProps, PurchasingReportTabProps, SalesReportTabProps, useReporting(), UseReportingResult, fetchUnitCostFallbackMap() (+38 more)
 
-### Community 34 - "Package Dev Dependencies"
+### Community 30 - "Community 30"
+
+Cohesion: 0.12
+Nodes (5): Basket, BasketService, BasketServiceInterface, PricingResult, validateManualDiscount()
+
+### Community 31 - "Community 31"
+
+Cohesion: 0.05
+Nodes (4): LoyaltyRepository, ProcurementRepository, formatDebitNoteSequence(), generateUUID()
+
+### Community 32 - "Community 32"
+
+Cohesion: 0.09
+Nodes (7): UseOfflineProductsReturn, BaseProductService, BigCommerceProductService, CommercefullProductService, ShopifyProductService, Product, ProductCardProps
+
+### Community 33 - "Community 33"
+
+Cohesion: 0.05
+Nodes (28): CreateProductVariantInput, ProductVariantRepository, productVariantRepository, ProductVariantRow, UpsertVariantOptions, QuickAdjustmentSubmission, CategoryValuationRow, inventoryReportingService (+20 more)
+
+### Community 34 - "Community 34"
+
+Cohesion: 0.07
+Nodes (33): PrinterDiscoveryModal(), handleTestConnection(), renderPrinterItem(), styles, AmountRefundForm(), AmountRefundFormProps, ExchangeReturnItemsStepProps, ReturnableItem (+25 more)
+
+### Community 35 - "Community 35"
+
+Cohesion: 0.08
+Nodes (27): ADR-0015, PaymentIntentClient, paymentIntentClient, ADR-0015, ACTIVE_STATES, CancelPaymentInput, CancelPaymentResult, InitiatePaymentInput (+19 more)
+
+### Community 36 - "Community 36"
+
+Cohesion: 0.21
+Nodes (13): getLocalProductService(), instoreApiProductService, offlineProductService, PlatformConfigRequirements, PlatformProductConfig, ProductQueryOptions, ProductResult, SyncResult (+5 more)
+
+### Community 37 - "Community 37"
+
+Cohesion: 0.11
+Nodes (41): loadPurchasingReportData(), buildCostLookup(), buildFinanceOpsReport(), buildShiftsReport(), computeDiscountsReport(), computeProfitReport(), computeReturnsAndExchangesReport(), computeTaxBreakdown() (+33 more)
+
+### Community 38 - "Community 38"
+
+Cohesion: 0.08
+Nodes (36): AuthNavigator(), Stack, BackStackEntry, isSameEntry(), pushBackEntry(), stack, InventoryScreen, LazyFallback() (+28 more)
+
+### Community 39 - "Community 39"
+
+Cohesion: 0.10
+Nodes (35): AdyenSettings, DEFAULT_PAYMENT_SETTINGS, InstoreApiSettings, PaymentSettings, SquareSettings, StripeNfcSettings, StripeSettings, TapPaymentsSettings (+27 more)
+
+### Community 40 - "Community 40"
 
 Cohesion: 0.04
 Nodes (45): devDependencies, @babel/core@^7.29.7, @commitlint/cli@^21.2.4, @commitlint/config-conventional@^21.2.4, concurrently@^10.0.7, electron-builder@^26.18.0, eslint@10.15.0, expo-atlas@^0.5.0 (+37 more)
 
-### Community 35 - "Token Service"
+### Community 41 - "Community 41"
 
 Cohesion: 0.09
-Nodes (18): handleLogin(), TokenService, TokenServiceFactory, TokenInfo, TokenProviderFunction, TokenServiceInterface, TokenType, ACCESS (+10 more)
+Nodes (10): CustomerDisplayServiceFactory, CustomerDisplaySettings, DEFAULT_DISPLAY_SETTINGS, DisplayType, CustomerDisplayServiceInterface, CustomerDisplayState, DisplayConnectionConfig, DisplayDriverType (+2 more)
 
-### Community 36 - "Auth Attempt Limiter"
+### Community 42 - "Community 42"
 
-Cohesion: 0.14
-Nodes (15): getUserRepository(), AuthAttemptLimiter, AUTH_METHOD_INFO, AuthMethodInfo, AuthResult, OFFLINE_AUTH_METHODS, ONLINE_AUTH_METHODS, PasswordAuthProvider (+7 more)
+Cohesion: 0.08
+Nodes (34): AlterationModal(), create(), move(), NEXT, Service, styles, SizeColorGrid(), SizeColorGridProps (+26 more)
 
-### Community 37 - "Daily Report & Tab Props"
-
-Cohesion: 0.12
-Nodes (35): dailyReportService, InventoryReportTabProps, ProductsReportTabProps, PurchasingReportTabProps, SalesReportTabProps, useReporting(), UseReportingResult, buildFinanceOpsTabCsv() (+27 more)
-
-### Community 38 - "Procurement Repository"
-
-Cohesion: 0.06
-Nodes (3): itemEffectiveTotal(), itemReceivedValue(), ProcurementRepository
-
-### Community 39 - "Base Inventory Service"
-
-Cohesion: 0.09
-Nodes (22): BaseInventoryService, MagentoProductResponse, MagentoSourceItem, MagentoSourceItemsResponse, MagentoStockItemResponse, PlatformConfigRequirements, PlatformInventoryConfig, PrestaShopInventoryService (+14 more)
-
-### Community 40 - "Catalogue (Services)"
-
-Cohesion: 0.10
-Nodes (4): PrestaShopProductService, ShopifyProductService, ProductServiceFactory, ProductServiceInterface
-
-### Community 41 - "Multi Register (Services)"
-
-Cohesion: 0.10
-Nodes (21): PaymentIntentClient, paymentIntentClient, ADR-0015, ACTIVE_STATES, CancelPaymentInput, CancelPaymentResult, InitiatePaymentInput, InitiatePaymentResult (+13 more)
-
-### Community 42 - "Returns (Repositories)"
+### Community 43 - "Community 43"
 
 Cohesion: 0.07
-Nodes (7): InstoreApiReturnRepository, OfflineReturnRepository, CreateReturnInput, RefundStatus, ReturnRepository, returnRepository, ReturnRow
+Nodes (8): InstoreApiReturnRepository, OfflineReturnRepository, CreateReturnInput, RefundStatus, ReturnRepository, returnRepository, ReturnRow, ReturnValidationContext
 
-### Community 43 - "Procurement (Utils)"
+### Community 44 - "Community 44"
 
-Cohesion: 0.08
-Nodes (21): getStoreCreditRepository(), StoreCreditService, PaymentStatus, allocateLandedUnitCosts(), calculateLineTotals(), calculatePOTotals(), computeWeightedAverageCost(), formatPONumberSequence() (+13 more)
+Cohesion: 0.15
+Nodes (13): getUserRepository(), AuthAttemptLimiter, AUTH_METHOD_INFO, AuthMethodInfo, AuthResult, OFFLINE_AUTH_METHODS, ONLINE_AUTH_METHODS, PasswordAuthProvider (+5 more)
 
-### Community 44 - "Hardware (Services)"
-
-Cohesion: 0.08
-Nodes (7): PrinterDiscoveryModalProps, PrinterScreen(), handlePrintReceipt(), MobilePrinterDiscovery, mobilePrinterDiscovery, PrinterServiceFactory, PrinterConfig
-
-### Community 45 - "Authentication (Repositories)"
-
-Cohesion: 0.06
-Nodes (4): PermissionRepository, LoyaltyRepository, StoreCreditRepository, generateUUID()
-
-### Community 46 - "Returns (Services)"
-
-Cohesion: 0.09
-Nodes (12): InventoryReportingService, handleConfirm(), exportPurchaseOrderDetailCsvString(), fmt(), formatDebitNoteSequence(), getReturnRepository(), calcTotals(), ExchangeService (+4 more)
-
-### Community 47 - "Authentication (Components)"
-
-Cohesion: 0.12
-Nodes (26): ManagerApprovalModal(), styles, PinAuthForm(), PinAuthFormProps, PinDisplay(), PinDisplayProps, styles, PinKeypad() (+18 more)
-
-### Community 48 - "Authentication (Services)"
+### Community 45 - "Community 45"
 
 Cohesion: 0.07
-Nodes (6): AuthMethodSwitcherProps, AuthMethodProvider, AuthService, BiometricAuthProvider, PlatformAuthProvider, RfidNfcAuthProvider
+Nodes (11): phoneCustomerKey(), OfflineOrderRepository, OrderRow, phonesMatch(), parseSaleQuery(), SaleQuery, toValidIsoDate(), findSales() (+3 more)
 
-### Community 49 - "Hardware (Services)"
-
-Cohesion: 0.08
-Nodes (16): CARD_READER_VENDORS, cardReaderDetection, DetectedCardReader, ElectronPrinterService, PlatformInfo, usePlatform(), DeviceSize, ElectronSecretsService (+8 more)
-
-### Community 50 - "Returns (Services)"
+### Community 46 - "Community 46"
 
 Cohesion: 0.10
-Nodes (13): useRefund(), mapRow(), ProcessReturnInput, ReturnService, returnService, computeLineRefundable(), COUNTED_RETURN_STATUSES, linePaidCents() (+5 more)
+Nodes (10): getLoyaltyRepository(), getStoreCreditRepository(), StoreCreditService, storeCreditService, ADR-0006, DEFAULT_CONFIG, LoyaltyConfig, LoyaltyService (+2 more)
 
-### Community 52 - "Payments (Services)"
-
-Cohesion: 0.10
-Nodes (20): CommonError, ImplComponent, loadBridgeImpl(), logger, Reader, StripeTerminalBridgeActions, StripeTerminalBridgeContext, StripeTerminalBridgeProvider() (+12 more)
-
-### Community 53 - "Authentication (Repositories)"
+### Community 47 - "Community 47"
 
 Cohesion: 0.12
-Nodes (16): UserManagementAction, useUsers(), UseUsersReturn, assertValidRole(), InstoreApiUserRepository, toUser(), VALID_ROLES, CreateUserInput (+8 more)
+Nodes (22): instoreApiConfig, useOrderHistory(), UseOrderHistoryReturn, useOrders(), deleteOrder(), getItemCounts(), mapRow(), SyncQueueOrder (+14 more)
 
-### Community 54 - "Orders Sync (Services)"
-
-Cohesion: 0.13
-Nodes (5): BigCommerceSyncService, ShopifySyncService, WooCommerceSyncService, SyncError, SyncOptions
-
-### Community 55 - "Hardware (Services)"
+### Community 48 - "Community 48"
 
 Cohesion: 0.09
-Nodes (8): ElectronScannerService, USBScannerService, HidCaptureField(), HidCaptureFieldProps, styles, HidBurstConfig, HidBurstDetector, HidKeyResult
+Nodes (12): daysSinceSale(), DEFAULT_RETURN_WINDOW_DAYS, describePolicyBlocks(), evaluateReturnPolicy(), isWithinReturnWindow(), PolicyBlockedLine, PolicyLine, resolveReturnWindowDays() (+4 more)
 
-### Community 56 - "Orders Sync (Services)"
+### Community 49 - "Community 49"
 
-Cohesion: 0.13
-Nodes (15): MagentoSyncService, offlineSyncService, SyncDirection, BIDIRECTIONAL, ECOMMERCE_TO_POS, POS_TO_ECOMMERCE, SyncEntityType, ALL (+7 more)
+Cohesion: 0.09
+Nodes (27): useManagerApproval(), useCashDrawerStatus(), getDeferredFeatures(), getLocalCategoryService(), getLocalProductService(), OnboardingPhase, OnboardingScreen(), completeOnboarding() (+19 more)
 
-### Community 57 - "Platform Clients (Services)"
+### Community 50 - "Community 50"
+
+Cohesion: 0.06
+Nodes (12): DEFAULT_SCANNER_SETTINGS, ScannerSettings, useScannerSettings(), CameraScannerService, BluetoothScannerMockService, ScannerServiceFactory, SCANNER_TYPE_OPTIONS, ScannerSetupStep() (+4 more)
+
+### Community 51 - "Community 51"
 
 Cohesion: 0.10
-Nodes (15): BasketPanelProps, UseCheckoutOptions, ServiceConfigBridge, ProductVariantPickerModalProps, PlatformRadioGroupProps, ECommercePlatform, BIGCOMMERCE, COMMERCEFULL (+7 more)
+Nodes (35): buildReportPdfHtml(), escapeHtml(), parseCsvRows(), PdfDeliveryResult, PdfReportOptions, RFC-4180, WebDocumentLike, WebUrlLike (+27 more)
 
-### Community 58 - "Fiscal (Services)"
+### Community 52 - "Community 52"
 
-Cohesion: 0.14
-Nodes (17): FiscalChainStateRow, fiscalRecordRepository, FiscalTransmissionRow, escapeXml(), getFiscalAuthorityCredentials(), stores, FiscalTransmissionDrainer, fiscalTransmissionDrainer (+9 more)
+Cohesion: 0.10
+Nodes (23): handleAddSplitLine(), GIFT_CARD_PRODUCT_PREFIX, GIFT_CARD_PROPERTY, giftCardErrorKey(), isGiftCardSaleLine(), loadPaymentVoider(), useCheckout(), CardVoider (+15 more)
 
-### Community 59 - "Shared Repositories"
+### Community 53 - "Community 53"
+
+Cohesion: 0.08
+Nodes (7): CommercefullSyncService, CommercefullWebhookEvent, CommercefullWebhookReceiver, WebhookDeliveryClaim, WebhookDeliveryRepository, WebhookDeliveryRow, WebhookDeliveryStore
+
+### Community 54 - "Community 54"
 
 Cohesion: 0.09
-Nodes (6): CommercefullSyncService, CommercefullWebhookReceiver, WebhookDeliveryClaim, WebhookDeliveryRepository, WebhookDeliveryRow, WebhookDeliveryStore
+Nodes (18): RFC-2898, assertValidRole(), rowToUser(), UserRepository, bytesToHex(), hashPin(), hexToBytes(), hmacSha256() (+10 more)
 
-### Community 60 - "App.Json"
+### Community 55 - "Community 55"
+
+Cohesion: 0.06
+Nodes (19): AuthContext, AuthContextType, AuthUser, useAuthContext(), useCustomerProfile(), CustomerProfileScreen(), InventoryCountScreen(), VendorReturnsScreen() (+11 more)
+
+### Community 56 - "Community 56"
+
+Cohesion: 0.09
+Nodes (16): UseCheckoutOptions, ServiceConfigBridge, TokenInitializer, ProductVariantPickerModalProps, ProcessReturnInput, PlatformRadioGroupProps, ECommercePlatform, BIGCOMMERCE (+8 more)
+
+### Community 57 - "Community 57"
+
+Cohesion: 0.08
+Nodes (6): PrinterDiscoveryModalProps, PrinterScreen(), MobilePrinterDiscovery, mobilePrinterDiscovery, PrinterServiceFactory, PrinterConfig
+
+### Community 58 - "Community 58"
+
+Cohesion: 0.08
+Nodes (23): HeldSalesModal(), resume(), LayawayModal(), cancel(), complete(), create(), fail(), takePayment() (+15 more)
+
+### Community 59 - "Community 59"
+
+Cohesion: 0.09
+Nodes (17): COUNTED_STATUSES, InsightItem, InsightOrder, PurchaseInsights, sizeFromOptionSummary(), summarizePurchases(), CustomerProfileData, LocalCustomer (+9 more)
+
+### Community 60 - "Community 60"
+
+Cohesion: 0.11
+Nodes (11): TokenService, TokenServiceFactory, TokenInfo, TokenProviderFunction, TokenServiceInterface, TokenType, ACCESS, API_KEY (+3 more)
+
+### Community 61 - "Community 61"
+
+Cohesion: 0.09
+Nodes (22): App(), AppContent(), AppToast(), DataContext, DataProvider(), styles, AuthProvider(), BasketStateProvider() (+14 more)
+
+### Community 62 - "Community 62"
+
+Cohesion: 0.10
+Nodes (14): AuthMethodSwitcher(), AuthMethodSwitcherProps, LoginScreen(), LoginScreenProps, authConfig, AuthConfigService, KEYS, ALL_AUTH_METHODS (+6 more)
+
+### Community 63 - "Community 63"
+
+Cohesion: 0.07
+Nodes (5): AuthMethodProvider, AuthService, MagstripeAuthProvider, PlatformAuthProvider, RfidNfcAuthProvider
+
+### Community 64 - "Community 64"
+
+Cohesion: 0.10
+Nodes (24): BasketBar, getBasketServiceSync(), getServiceContainer(), ProductGrid, SearchResults, InterruptionBanner(), InterruptionType, CheckoutContext (+16 more)
+
+### Community 65 - "Community 65"
+
+Cohesion: 0.11
+Nodes (6): defaultLoad(), BigCommerceSyncService, ShopifySyncService, WooCommerceSyncService, SyncError, SyncOptions
+
+### Community 66 - "Community 66"
+
+Cohesion: 0.13
+Nodes (16): AuthNavigatorProps, UserManagementAction, useUsers(), UseUsersReturn, assertValidRole(), InstoreApiUserRepository, toUser(), VALID_ROLES (+8 more)
+
+### Community 67 - "Community 67"
+
+Cohesion: 0.08
+Nodes (20): useHardwareStatus(), HardwareStatusScreen(), styles, CashDrawerSettingsTab(), DrawerSettings, styles, CustomerDisplaySettingsTab(), styles (+12 more)
+
+### Community 68 - "Community 68"
+
+Cohesion: 0.09
+Nodes (7): InstoreApiPaymentService, isTerminalState(), PaymentResultCardProps, StripeNfcPaymentTerminalProps, PaymentTerminalScreenProps, PaymentResponse, SquareService
+
+### Community 69 - "Community 69"
+
+Cohesion: 0.10
+Nodes (3): OrderServiceFactory, OrderServiceInterface, PrestaShopOrderService
+
+### Community 70 - "Community 70"
+
+Cohesion: 0.11
+Nodes (14): offlineSyncService, PrestaShopSyncService, SyncDirection, BIDIRECTIONAL, ECOMMERCE_TO_POS, POS_TO_ECOMMERCE, SyncEntityType, ALL (+6 more)
+
+### Community 71 - "Community 71"
+
+Cohesion: 0.11
+Nodes (19): CommonError, ImplComponent, loadBridgeImpl(), logger, Reader, StripeTerminalBridgeActions, StripeTerminalBridgeContext, StripeTerminalBridgeState (+11 more)
+
+### Community 72 - "Community 72"
+
+Cohesion: 0.07
+Nodes (3): BrowserSecretsService, MemorySecretsService, SecretsServiceInterface
+
+### Community 73 - "Community 73"
 
 Cohesion: 0.06
 Nodes (31): backgroundColor, backgroundImage, foregroundImage, adaptiveIcon, package, permissions, expo, android (+23 more)
 
-### Community 61 - "Customers (Repositories)"
+### Community 75 - "Community 75"
 
 Cohesion: 0.10
 Nodes (7): InstoreApiLoyaltyRepository, instoreApiLoyaltyRepository, LoyaltyAccountRow, LoyaltyLedger, loyaltyRepository, LoyaltyTransactionRow, LoyaltyTransactionType
 
-### Community 62 - "Platform Clients (Services)"
-
-Cohesion: 0.11
-Nodes (14): COMMERCEFULL_API_VERSION, SHOPIFY_API_VERSION, EcommerceSettingsStorage, store, PaymentSettingsStorage, settingsStore, stripeNfcApiKeyStore, LEGACY_SECRET_KEYS (+6 more)
-
-### Community 63 - "Payments (Services)"
-
-Cohesion: 0.09
-Nodes (4): PaymentService, isExpoGo(), isMockMode(), PaymentServiceFactory
-
-### Community 64 - "Shared Services"
-
-Cohesion: 0.11
-Nodes (12): LogEntry, LogLevel, DEBUG, ERROR, INFO, WARN, LogPayload, LogTransport (+4 more)
-
-### Community 65 - "Shared Services"
+### Community 76 - "Community 76"
 
 Cohesion: 0.06
 Nodes (32): SecretKeys, ADYEN_API_KEY, ADYEN_CLIENT_KEY, BIGCOMMERCE_ACCESS_TOKEN, BIGCOMMERCE_CLIENT_ID, BIGCOMMERCE_STORE_HASH, COMMERCEFULL_API_KEY, COMMERCEFULL_API_SECRET (+24 more)
 
-### Community 66 - "Orders Sync (Components)"
+### Community 77 - "Community 77"
+
+Cohesion: 0.12
+Nodes (3): PrestaShopProductService, ProductServiceFactory, ProductServiceInterface
+
+### Community 78 - "Community 78"
+
+Cohesion: 0.12
+Nodes (28): CheckoutModal(), CheckoutModalProps, defaultMethodFromConfig(), ModalStep, PaymentMethod, PaymentSelection, MethodEntry, MethodSelectStepProps (+20 more)
+
+### Community 79 - "Community 79"
+
+Cohesion: 0.14
+Nodes (11): HardwareServices, HardwareStatus, HardwareStatusScreenProps, CashDrawerServiceFactory, CashDrawerServiceInterface, DrawerDriverType, ElectronDrawerDriver, NoOpDrawerDriver (+3 more)
+
+### Community 80 - "Community 80"
+
+Cohesion: 0.14
+Nodes (6): ReportingService, ReportFilters, buildExchangeOrderIdSet(), computeByDay(), computeByHour(), computeByRegister()
+
+### Community 81 - "Community 81"
 
 Cohesion: 0.13
-Nodes (24): MoreStackScreenProps, DailyReportData, getOrderStatusColor(), getOrderStatusText(), OrderCard(), OrderHistoryHeader(), OrderHistoryHeaderProps, OrderHistoryListItem() (+16 more)
+Nodes (20): PinChangeModal(), PinChangeModalProps, PinEntryStep, UserCard(), UserCardProps, UserFormModal(), UserFormModalProps, userSettingsStyles (+12 more)
 
-### Community 67 - "Basket (Services)"
+### Community 82 - "Community 82"
 
-Cohesion: 0.18
-Nodes (3): Basket, BasketService, BasketServiceInterface
+Cohesion: 0.11
+Nodes (14): react-native-logs@5.6.0, react-native-logs, LogEntry, LogLevel, DEBUG, ERROR, INFO, WARN (+6 more)
 
-### Community 68 - "Reporting (Services)"
+### Community 83 - "Community 83"
 
-Cohesion: 0.10
-Nodes (28): inventoryReportingService, FinanceOpsReportTabProps, loadInventoryReportData(), logger, mapValuationItem(), buildCostLookup(), parseZReportPayload(), DiscountCodeBreakdownRow (+20 more)
+Cohesion: 0.11
+Nodes (20): handleLogin(), COMMERCEFULL_API_VERSION, SHOPIFY_API_VERSION, EcommerceSettingsStorage, store, settingsStore, stripeNfcApiKeyStore, LEGACY_SECRET_KEYS (+12 more)
 
-### Community 69 - "Hardware (Services)"
+### Community 84 - "Community 84"
 
 Cohesion: 0.15
-Nodes (10): HardwareServices, HardwareStatus, CashDrawerServiceFactory, CashDrawerServiceInterface, DrawerDriverType, ElectronDrawerDriver, NoOpDrawerDriver, PrinterDrawerDriver (+2 more)
+Nodes (15): FiscalTransmissionRow, escapeXml(), getFiscalAuthorityCredentials(), stores, FiscalTransmissionDrainer, fiscalTransmissionDrainer, AeatVerifactuTransport, assertAccepted() (+7 more)
 
-### Community 70 - ".Github"
+### Community 85 - "Community 85"
+
+Cohesion: 0.09
+Nodes (9): InventoryCountItemRow, InventoryCountRow, procurementRepository, CountItemInput, CountVarianceSummary, FinaliseResult, InventoryCountService, inventoryCountService (+1 more)
+
+### Community 86 - "Community 86"
 
 Cohesion: 0.07
 Nodes (29): runs-on, steps, default, description, options, required, type, YARN_CACHE_FOLDER (+21 more)
 
-### Community 71 - "Fiscal (Services)"
+### Community 87 - "Community 87"
+
+Cohesion: 0.09
+Nodes (5): KEYS, logger, serverDataCache, POSConfigService, KeyValueRepository
+
+### Community 88 - "Community 88"
+
+Cohesion: 0.10
+Nodes (10): CARD_READER_VENDORS, cardReaderDetection, DetectedCardReader, ElectronPrinterService, ElectronSecretsService, ElectronAPI, ElectronWindow, getAppVersion() (+2 more)
+
+### Community 89 - "Community 89"
 
 Cohesion: 0.16
-Nodes (5): FiscalAuthorityOutcome, FiscalRecord, ShiftFiscalSummary, OfflineFiscalService, mapFiscalRecord()
+Nodes (4): FiscalAuthorityOutcome, FiscalRecord, OfflineFiscalService, mapFiscalRecord()
 
-### Community 72 - "Orders Sync (Services)"
+### Community 90 - "Community 90"
 
-Cohesion: 0.12
-Nodes (7): BasePlatformSyncService, CommercefullWebhookEvent, WebhookEventListener, PlatformSyncConfig, PlatformSyncConfigRequirements, PlatformSyncServiceInterface, ShopifyShopResponse
+Cohesion: 0.15
+Nodes (19): useReceiptConfig(), UseReceiptConfigReturn, ReceiptConfig, PrinterModelSection(), PrinterModelSectionProps, ReceiptFooter, ReceiptFooterForm(), ReceiptFooterFormProps (+11 more)
 
-### Community 74 - ".Github"
+### Community 91 - "Community 91"
+
+Cohesion: 0.09
+Nodes (8): CommercefullInventoryItemRecord, CommercefullInventoryListResponse, CommercefullInventoryLookupResponse, CommercefullInventoryService, PlatformInventoryConfig, PrestaShopInventoryService, SyliusInventoryService, WixInventoryService
+
+### Community 92 - "Community 92"
+
+Cohesion: 0.13
+Nodes (8): InventoryUpdate, pendingInventoryStore, PendingInventoryUpdate, CompositeInventoryService, PlatformInventoryServiceInterface, RetryingInventoryService, CountMovementUpdate, MovementAwareInventoryUpdate
+
+### Community 94 - "Community 94"
 
 Cohesion: 0.07
 Nodes (28): CI, YARN_ENABLE_GLOBAL_CACHE, release_type, jobs, release, name, on, workflow_dispatch (+20 more)
 
-### Community 75 - "Shared Utils"
-
-Cohesion: 0.13
-Nodes (22): RFC-2898, SIGNATURE_HEADERS, SIGNATURE_WINDOW_MS, SignedRequestHeaders, signRequest(), ADR-0018, bytesToHex(), hashPin() (+14 more)
-
-### Community 76 - "Authentication (Services)"
+### Community 95 - "Community 95"
 
 Cohesion: 0.12
-Nodes (9): AuthProvider(), authConfig, AuthConfigService, KEYS, ALL_AUTH_METHODS, AuthMethodType, AuthMode, getAuthMethodsForMode() (+1 more)
+Nodes (5): DataContextType, Category, BigCommerceCategoryService, CompositeCategoryService, PlatformCategoryServiceInterface
 
-### Community 77 - "Catalogue (Services)"
-
-Cohesion: 0.17
-Nodes (4): BaseCategoryService, PlatformCategoryConfig, PlatformConfigRequirements, SyliusCategoryService
-
-### Community 78 - "Catalogue (Services)"
-
-Cohesion: 0.20
-Nodes (5): CategoryServiceFactory, CategoryServiceInterface, CommercefullCategoryService, MagentoCategoryService, PrestaShopCategoryService
-
-### Community 79 - "Catalogue (Services)"
-
-Cohesion: 0.15
-Nodes (4): Category, BigCommerceCategoryService, ShopifyCategoryService, WooCommerceCategoryService
-
-### Community 80 - "Hardware (Utils)"
+### Community 96 - "Community 96"
 
 Cohesion: 0.11
-Nodes (19): useHardwareStatus(), DEFAULT_PRINTER_SETTINGS, PrinterSettings, usePrinterSettings(), HardwareStatusScreen(), PrinterConnectionType, BLUETOOTH, NETWORK (+11 more)
+Nodes (21): PRODUCT_UPDATE_COLUMNS, ReturnPolicyRepository, returnPolicyRepository, expo-sqlite@~58.0.18, expo-sqlite, applySafetyPragmas(), db, getDbPromise() (+13 more)
 
-### Community 81 - "Onboarding (Screens)"
-
-Cohesion: 0.11
-Nodes (19): OfflineCategoryCard(), OfflineCategoryCardProps, offlineSetupStyles, OfflineStoreDetailsSection(), OfflineStoreDetailsSectionProps, DEFAULT_CONFIG, OfflineCategory, OfflineProduct (+11 more)
-
-### Community 82 - "Shared Locales"
+### Community 97 - "Community 97"
 
 Cohesion: 0.08
 Nodes (21): expo-localization@~58.0.5, i18next@27.2.2, react-i18next@18.0.3, expo-localization, i18next, react-i18next, isRTL(), applyLanguageDirection() (+13 more)
 
-### Community 83 - "Orders Sync (Services)"
+### Community 98 - "Community 98"
 
-Cohesion: 0.18
-Nodes (3): CompositeSyncService, SyncServiceFactory, SyncServiceInterface
+Cohesion: 0.09
+Nodes (9): PaymentProviderStep(), handleNextPress(), validateSettings(), PaymentProviderStepProps, PROVIDER_LABELS, ProviderSettingKey, styles, usePaymentSettings() (+1 more)
 
-### Community 84 - "Platform Clients (Services)"
+### Community 99 - "Community 99"
 
 Cohesion: 0.12
 Nodes (9): CreateTaxProfileInput, TaxProfileRepository, taxProfileRepository, TaxProfileRow, UpdateTaxProfileInput, resolveOfflineTaxRate(), logger, TaxProfileService (+1 more)
 
-### Community 85 - ".Github"
+### Community 100 - "Community 100"
 
 Cohesion: 0.07
 Nodes (26): EXPO_DOCTOR_SKIP_DEPENDENCY_VERSION_CHECK, YARN_CACHE_FOLDER, YARN_ENABLE_GLOBAL_CACHE, jobs, test-lint-build, os, name, on (+18 more)
 
-### Community 86 - "Package.Json"
+### Community 101 - "Community 101"
 
 Cohesion: 0.07
 Nodes (27): scripts, android, depnedency:check, desktop, desktop:build, desktop:build-linux, desktop:build-mac, desktop:build-win (+19 more)
 
-### Community 87 - "Orders Sync (Services)"
+### Community 102 - "Community 102"
 
-Cohesion: 0.30
-Nodes (11): QuotedTotals, noteHasReference(), noteWithReference(), ORDER_REFERENCE_PREFIX, orderReferenceMarker(), Discount, OrderLineItem, TaxQuote (+3 more)
+Cohesion: 0.08
+Nodes (6): Category, CATEGORY_UPDATE_COLUMNS, CategoryRepository, ProductRepository, buildUpdateAssignments(), SqlValue
 
-### Community 88 - "Orders Sync (Hooks)"
+### Community 103 - "Community 103"
 
-Cohesion: 0.18
-Nodes (18): useOrderHistory(), UseOrderHistoryReturn, useOrders(), deleteOrder(), getItemCounts(), mapRow(), SyncQueueOrder, useSyncQueue() (+10 more)
+Cohesion: 0.17
+Nodes (7): BasePlatformSyncService, WebhookEventListener, PlatformSyncConfig, PlatformSyncConfigRequirements, PlatformSyncServiceInterface, ShopifyShopResponse, SyncOperationResult
 
-### Community 89 - "Payments (Services)"
-
-Cohesion: 0.13
-Nodes (6): AdyenService, ADR-0015, PaymentOutcome, PaymentRequest, PaymentServiceInterface, getStoreCurrencyCode()
-
-### Community 90 - "Customers (Repositories)"
+### Community 104 - "Community 104"
 
 Cohesion: 0.13
-Nodes (8): LocalCustomer, LocalCustomerRepository, localCustomerRepository, LocalCustomerRow, mapRow(), UpdateLocalCustomerInput, UpsertLocalCustomerInput, LocalCustomerService
+Nodes (18): NOTE_PATTERNS, RedemptionKind, RedemptionRef, redemptionRef(), CardChargeToReview, isCardCharge(), OPEN_TILL_STATUSES, parseLines() (+10 more)
 
-### Community 91 - "Hardware (Services)"
-
-Cohesion: 0.10
-Nodes (10): ScannerType, BLUETOOTH, CAMERA, QR_HARDWARE, USB, BLE_SCANNER_PRESETS, BleScannerPreset, DEFAULT_SCANNER_SETTINGS (+2 more)
-
-### Community 92 - "Inventory (Services)"
-
-Cohesion: 0.14
-Nodes (5): InventoryResult, InstoreApiInventoryService, inventoryKey(), OfflineInventoryService, parseInventoryKey()
-
-### Community 93 - "Multi Register (Services)"
+### Community 105 - "Community 105"
 
 Cohesion: 0.13
-Nodes (6): InstoreApiPaymentService, isTerminalState(), PaymentResultCardProps, StripeNfcPaymentTerminalProps, PaymentTerminalScreenProps, PaymentResponse
+Nodes (8): InstoreApiStoreCreditRepository, instoreApiStoreCreditRepository, StoreCreditLedger, StoreCreditEntryRow, StoreCreditEntryType, StoreCreditRepository, storeCreditRepository, ADR-0006
 
-### Community 94 - "Catalogue (Services)"
+### Community 107 - "Community 107"
 
-Cohesion: 0.11
-Nodes (11): DataContext, DataContextType, DataProvider(), getLocalCategoryService(), useOfflineCategories(), UseOfflineCategoriesReturn, getLocalProductService(), useOfflineProducts() (+3 more)
+Cohesion: 0.12
+Nodes (3): ElectronScannerService, USBScannerService, HidBurstDetector
 
-### Community 95 - "Reporting (Services)"
+### Community 108 - "Community 108"
 
-Cohesion: 0.16
-Nodes (4): ShiftData, fetchUnitCostFallbackMap(), ReportingService, FilterOption
+Cohesion: 0.33
+Nodes (11): noteHasReference(), noteWithReference(), ORDER_REFERENCE_PREFIX, orderReferenceMarker(), Address, Discount, OrderLineItem, TaxQuote (+3 more)
 
-### Community 96 - "Orders Sync (Services)"
+### Community 109 - "Community 109"
+
+Cohesion: 0.20
+Nodes (3): CompositeSyncService, SyncServiceFactory, SyncServiceInterface
+
+### Community 110 - "Community 110"
+
+Cohesion: 0.21
+Nodes (3): BaseCategoryService, PlatformCategoryConfig, PlatformConfigRequirements
+
+### Community 111 - "Community 111"
+
+Cohesion: 0.20
+Nodes (13): EsVerifactuAdapter, amount(), buildAltaXml(), buildAnulacionXml(), buildVerifactuQrUrl(), computeHuella(), VerifactuAltaPayload, VerifactuContext (+5 more)
+
+### Community 112 - "Community 112"
+
+Cohesion: 0.13
+Nodes (18): DEFAULT_PRINTER_SETTINGS, PrinterSettings, usePrinterSettings(), PrinterConnectionType, PrinterConnectionType, BLUETOOTH, NETWORK, USB (+10 more)
+
+### Community 113 - "Community 113"
 
 Cohesion: 0.16
 Nodes (3): Order, BigCommerceOrderService, PlatformOrderServiceInterface
 
-### Community 98 - "Basket (Services)"
+### Community 114 - "Community 114"
 
-Cohesion: 0.11
-Nodes (3): BasketRepository, BasketServiceFactory, LoggerInterface
+Cohesion: 0.13
+Nodes (10): backgroundSyncService, ToastProps, NotificationContext, NotificationContextType, NotificationProviderProps, NotificationListener, NotificationService, notificationService (+2 more)
 
-### Community 99 - "Catalogue (Services)"
+### Community 115 - "Community 115"
 
 Cohesion: 0.14
-Nodes (3): Product, InstoreApiProductService, InstoreApiSearchService
+Nodes (9): AlterationRepository, alterationRepository, AlterationRow, AlterationStatus, Alteration, AlterationService, alterationService, CreateAlterationInput (+1 more)
 
-### Community 101 - "Fiscal (Services)"
+### Community 117 - "Community 117"
 
-Cohesion: 0.23
-Nodes (11): EsVerifactuAdapter, amount(), buildAltaXml(), buildAnulacionXml(), buildVerifactuQrUrl(), computeHuella(), VerifactuAltaPayload, VerifactuContext (+3 more)
+Cohesion: 0.14
+Nodes (16): OfflineCategoryCard(), OfflineCategoryCardProps, offlineSetupStyles, OfflineStoreDetailsSectionProps, DEFAULT_CONFIG, OfflineCategory, OfflineProduct, OfflineSetupStepProps (+8 more)
 
-### Community 102 - "Hardware (Hooks)"
+### Community 118 - "Community 118"
 
-Cohesion: 0.12
-Nodes (10): toFactoryType(), useScanner(), discoverDevices(), handleExternalScan(), testConnection(), useScannerSettings(), ScannerServiceFactory, ScannerSetupStep() (+2 more)
+Cohesion: 0.13
+Nodes (9): TapPaymentsService, codeFromSymbol(), getStoreCurrency(), getStoreCurrencyCode(), normalizeValidCode(), resolveStoreCurrency(), StoreCurrency, CurrencyInfo (+1 more)
 
-### Community 104 - "Package.Json"
+### Community 119 - "Community 119"
+
+Cohesion: 0.19
+Nodes (20): PRESETS, ReportControls(), handleApplyCustom(), ReportControlsProps, styles, TABS, weightSemiBold, addLocalDays() (+12 more)
+
+### Community 120 - "Community 120"
 
 Cohesion: 0.09
 Nodes (22): build, appId, directories, electronFuses, extends, extraMetadata, extraResources, files (+14 more)
 
-### Community 106 - "Catalogue (Services)"
+### Community 121 - "Community 121"
 
-Cohesion: 0.19
-Nodes (15): VariantPickerProps, DisplayProduct, toDisplayProduct(), mapToUnifiedProducts(), resolveDisplayProduct(), getDefaultVariant(), UnifiedProductOption, UnifiedProductVariant (+7 more)
+Cohesion: 0.17
+Nodes (14): VariantPickerProps, toDisplayProduct(), ProductImage, getDefaultVariant(), UnifiedProductImage, UnifiedProductOption, UnifiedProductResult, UnifiedProductStatus (+6 more)
 
-### Community 107 - "Settings (Screens)"
+### Community 122 - "Community 122"
 
-Cohesion: 0.15
-Nodes (15): ProductOption, ProductVariant, ProductFormModal(), ProductFormModalProps, ProductManagementTab(), handleAddProduct(), handleSaveProduct(), resetForm() (+7 more)
+Cohesion: 0.18
+Nodes (15): ProductOption, ProductFormModal(), ProductFormModalProps, productManagementStyles, ProductManagementTab(), handleAddProduct(), handleSaveProduct(), resetForm() (+7 more)
 
-### Community 109 - "Package.Json"
+### Community 123 - "Community 123"
+
+Cohesion: 0.16
+Nodes (8): getFiscalService(), DailyReportData, DailyReportService, dailyReportService, ShiftData, ReportModalProps, UseDailyReportReturn, InstoreApiShift
+
+### Community 124 - "Community 124"
+
+Cohesion: 0.18
+Nodes (4): InventoryResult, InstoreApiInventoryService, OfflineInventoryService, toStockItem()
+
+### Community 126 - "Community 126"
+
+Cohesion: 0.16
+Nodes (8): logger, OnboardingContext, OnboardingContextType, DEFAULT_PROGRESS, SetupPhases, SetupProgress, SetupProgressService, setupProgressService
+
+### Community 127 - "Community 127"
+
+Cohesion: 0.21
+Nodes (18): useCategoryNavigation(), useUnifiedCategories(), UseUnifiedCategoriesReturn, UseUnifiedCategoriesState, buildCategoryTree(), sortChildren(), findCategoryInTree(), getCategoryAncestors() (+10 more)
+
+### Community 129 - "Community 129"
+
+Cohesion: 0.12
+Nodes (6): ScannerType, BLUETOOTH, CAMERA, QR_HARDWARE, USB, ScannerSettingsService
+
+### Community 131 - "Community 131"
 
 Cohesion: 0.11
 Nodes (18): js, prettier, prettierConfig, reactHooks, ts, tsParser, eslint-config-prettier@10.1.8, @eslint/js@10.0.1 (+10 more)
 
-### Community 110 - "Authentication (Repositories)"
+### Community 132 - "Community 132"
 
-Cohesion: 0.16
-Nodes (4): assertValidRole(), rowToUser(), UserRepository, isCurrentPinHash()
+Cohesion: 0.32
+Nodes (3): CategoryServiceFactory, CategoryServiceInterface, MagentoCategoryService
 
-### Community 112 - "Fiscal (Services)"
+### Community 133 - "Community 133"
+
+Cohesion: 0.19
+Nodes (4): OfflineProductService, productMatchesSearch(), stripStock(), toVariantRows()
+
+### Community 135 - "Community 135"
 
 Cohesion: 0.30
 Nodes (8): DeTseAdapter, FiscalAuthorityAdapter, UnsupportedAuthorityError, FrNf525Adapter, NullAuthorityAdapter, RecordOnlyAuthorityAdapter, FiscalJurisdiction, FiscalStatus
 
-### Community 113 - "Inventory (Services)"
-
-Cohesion: 0.23
-Nodes (9): InventoryUpdate, InventoryUpdateResult, pendingInventoryStore, PendingInventoryUpdate, BigCommerceProductInventory, BigCommerceProductInventoryResponse, BigCommerceVariantInventory, RetryingInventoryService (+1 more)
-
-### Community 114 - "Shared Utils"
-
-Cohesion: 0.16
-Nodes (16): CapabilityFeature, platformCapabilityService, BASKET_MODE_LABEL, CAPABILITY_BADGE, CAPABILITY_FEATURES, CapabilitySummaryPanel(), CapabilitySummaryPanelProps, styles (+8 more)
-
-### Community 115 - "Catalogue (Services)"
-
-Cohesion: 0.22
-Nodes (16): useCategoryNavigation(), useUnifiedCategories(), UseUnifiedCategoriesReturn, UseUnifiedCategoriesState, buildCategoryTree(), sortChildren(), findCategoryInTree(), getCategoryAncestors() (+8 more)
-
-### Community 116 - "Catalogue (Services)"
-
-Cohesion: 0.21
-Nodes (13): useUnifiedProducts(), UseUnifiedProductsReturn, UseUnifiedProductsState, toProductSummary(), UnifiedProduct, UnifiedProductImage, UnifiedProductQueryOptions, UnifiedProductResult (+5 more)
-
-### Community 117 - "Fiscal (Services)"
-
-Cohesion: 0.17
-Nodes (11): FiscalRecordRow, canonicalize(), sortRecursively(), ChainVerification, FiscalRecordType, offlineFiscalService, InstoreApiFiscalRecordRow, POSConfig (+3 more)
-
-### Community 118 - "Inventory (Services)"
+### Community 137 - "Community 137"
 
 Cohesion: 0.15
-Nodes (9): LabelFormatCardProps, InventoryAdjustmentMeta, useInventory(), BarcodeLabelService, barcodeLabelService, LabelData, LabelFormat, PrintResult (+1 more)
+Nodes (4): InstoreApiSearchService, instoreApiSearchService, OfflineSearchService, SearchResult
 
-### Community 119 - "Inventory (Services)"
+### Community 138 - "Community 138"
+
+Cohesion: 0.28
+Nodes (5): DISCOUNT_UPDATE_COLUMNS, DiscountRow, BaseDiscountService, DiscountValidationResult, instoreApiDiscountService
+
+### Community 139 - "Community 139"
 
 Cohesion: 0.16
-Nodes (4): CompositeInventoryService, instoreApiInventoryService, offlineInventoryService, PlatformInventoryServiceInterface
+Nodes (8): FiscalChainStateRow, fiscalRecordRepository, FiscalRecordRow, canonicalize(), sortRecursively(), FiscalRecordType, FiscalService, offlineFiscalService
 
-### Community 120 - "Procurement (Services)"
+### Community 141 - "Community 141"
 
-Cohesion: 0.14
-Nodes (8): InventoryCountItemRow, InventoryCountRow, CountItemInput, CountMovementUpdate, CountVarianceSummary, FinaliseResult, InventoryCountService, inventoryCountService
+Cohesion: 0.18
+Nodes (3): DiscountServiceFactory, DiscountServiceInterface, ShopifyDiscountService
 
-### Community 121 - "Shared Services"
+### Community 142 - "Community 142"
 
-Cohesion: 0.13
-Nodes (8): addRequestToQueue(), keyValueRepositoryAdapter, QueuedRequest, SyncStoreState, useSyncStore, QueuedApiService, QueueManager, queueManager
+Cohesion: 0.24
+Nodes (8): KdsConnectionConfig, KdsDriverType, KdsOrder, KdsOrderItem, KdsOrderStatus, KdsStatusUpdate, PendingKdsTicket, pendingKdsTicketStore
 
-### Community 123 - "Catalogue (Services)"
+### Community 145 - "Community 145"
 
-Cohesion: 0.21
-Nodes (16): BigCommerceCategory, generateCategoryId(), GenericCategory, MagentoCategory, mapBigCommerceCategory(), mapGenericCategory(), mapMagentoCategory(), mapPrestaShopCategory() (+8 more)
+Cohesion: 0.18
+Nodes (4): itemRowToInput(), orderRowToInput(), PendingOrderStore, MAX_SYNC_RETRIES()
 
-### Community 124 - "Inventory (Services)"
+### Community 147 - "Community 147"
 
-Cohesion: 0.14
-Nodes (12): CategoryValuationRow, InventoryReportProductInput, InventoryReportVariantInput, InventoryValuationItem, LowAndOutOfStockReport, SnapshotOptions, StockValuationReport, StockMovementFilter (+4 more)
+Cohesion: 0.23
+Nodes (15): buildFinanceOpsTabCsv(), buildInventoryTabCsv(), buildOrdersCsv(), buildProductsTabCsv(), buildPurchasingTabCsv(), buildSalesTabCsv(), CsvDeliveryResult, WebAnchorElement (+7 more)
 
-### Community 127 - "Catalogue (Utils)"
+### Community 148 - "Community 148"
 
-Cohesion: 0.32
-Nodes (12): CategoryContext, CategoryContextType, CategoryProvider(), UnifiedCategory, CategorySelectionState, effectiveCategoryId(), EMPTY_SELECTION, getSubRow() (+4 more)
+Cohesion: 0.20
+Nodes (12): receiptDetailLines(), ReceiptDetailSource, ReceiptTemplate(), ReceiptTemplateProps, styles, ReceiptDiscountDetail, receiptDiscountDetails(), receiptDiscountLines() (+4 more)
 
-### Community 130 - "Platform Clients (Services)"
+### Community 149 - "Community 149"
 
-Cohesion: 0.19
-Nodes (5): PrinterConnectionType, StripeApiClient, StripeConfig, isDevelopmentRuntime(), isMockFlagEnabled()
+Cohesion: 0.15
+Nodes (5): getLocalCategoryService(), UseOfflineCategoriesReturn, InstoreApiCategoryService, instoreApiCategoryService, offlineCategoryService
 
-### Community 132 - "Payments (Services)"
+### Community 150 - "Community 150"
+
+Cohesion: 0.23
+Nodes (15): BigCommerceCategory, generateCategoryId(), GenericCategory, MagentoCategory, mapBigCommerceCategory(), mapGenericCategory(), mapMagentoCategory(), mapPrestaShopCategory() (+7 more)
+
+### Community 151 - "Community 151"
+
+Cohesion: 0.20
+Nodes (11): DEFAULT_KDS_SETTINGS, kdsServiceFactory, KdsSettings, KdsType, KDS_VENDOR_PRESETS, KdsEndpoints, KdsVendorPreset, KdsVendorType (+3 more)
+
+### Community 153 - "Community 153"
 
 Cohesion: 0.21
 Nodes (5): delay(), mockId(), MockPaymentService, randomCardBrand(), randomLast4()
 
-### Community 133 - "Reporting (Services)"
-
-Cohesion: 0.26
-Nodes (15): ReportControls(), handleApplyCustom(), ReportControlsProps, addLocalDays(), buildCustomDateRange(), buildReportFilename(), getPresetDateRange(), getPreviousPeriodRange() (+7 more)
-
-### Community 134 - "App"
-
-Cohesion: 0.21
-Nodes (12): CapabilityFeatureKey, ComposedMenuItem, composeMoreMenu(), MENU_ORDER, MORE_MENU_DEFINITIONS, MoreMenuKey, CapabilityGateResult, evaluateCapabilityGate() (+4 more)
-
-### Community 136 - "Fiscal (Services)"
-
-Cohesion: 0.19
-Nodes (3): getFiscalAuthorityAdapter(), FiscalService, InstoreApiFiscalService
-
-### Community 137 - "Inventory (Services)"
+### Community 154 - "Community 154"
 
 Cohesion: 0.17
-Nodes (3): BigCommerceInventoryService, ShopifyInventoryService, WooCommerceInventoryService
+Nodes (6): isExpoGo(), isMockMode(), ADR-0015, StripeApiClient, isDevelopmentRuntime(), isMockFlagEnabled()
 
-### Community 138 - "Multi Register (Services)"
+### Community 156 - "Community 156"
 
-Cohesion: 0.22
-Nodes (3): itemRowToInput(), orderRowToInput(), PendingOrderStore
+Cohesion: 0.31
+Nodes (11): CategoryContext, CategoryContextType, CategoryProvider(), CategorySelectionState, effectiveCategoryId(), EMPTY_SELECTION, getSubRow(), goUp() (+3 more)
 
-### Community 142 - "Shared Utils"
-
-Cohesion: 0.15
-Nodes (12): MainTabNavigatorProps, MoreMenuComposerInput, MoreMenuScreenProps, MoreNavigatorProps, UserRole, MainMenuProps, SettingsTabComposerInput, PlatformCapabilities (+4 more)
-
-### Community 148 - "Settings (Utils)"
+### Community 164 - "Community 164"
 
 Cohesion: 0.32
 Nodes (12): ECommerceSettings, PlatformCredentialFields(), PlatformCredentialFieldsProps, API_KEY_FIELD, buildApiKeyUpdate(), buildNestedUpdate(), buildStoreUrlUpdate(), isPlatformKey() (+4 more)
 
-### Community 150 - "Shared Utils"
+### Community 165 - "Community 165"
 
-Cohesion: 0.18
-Nodes (12): CategoryBarProps, ProductCardProps, ProductGridProps, breakpoints, CategoryMode, getProductColumns(), getSaleLayout(), getSaleLayoutClass() (+4 more)
+Cohesion: 0.31
+Nodes (11): useUnifiedProducts(), UseUnifiedProductsReturn, UseUnifiedProductsState, mapToUnifiedProducts(), toProductSummary(), UnifiedProduct, UnifiedProductQueryOptions, UnifiedProductSummary (+3 more)
 
-### Community 151 - "Catalogue (Repositories)"
+### Community 167 - "Community 167"
 
-Cohesion: 0.15
-Nodes (4): CreateProductVariantInput, ProductVariantRepository, productVariantRepository, ProductVariantRow
+Cohesion: 0.27
+Nodes (4): getFiscalAuthorityAdapter(), ChainVerification, ShiftFiscalSummary, InstoreApiFiscalService
 
-### Community 153 - "Onboarding (Screens)"
+### Community 168 - "Community 168"
+
+Cohesion: 0.19
+Nodes (8): DEFAULT_SETTINGS, ScannerSettings, ScannerType, toFactoryType(), useScanner(), discoverDevices(), handleExternalScan(), testConnection()
+
+### Community 171 - "Community 171"
 
 Cohesion: 0.27
 Nodes (12): PlatformConfigurationStep(), handleComplete(), renderBigCommerceForm(), renderCommercefullForm(), renderMagentoForm(), renderPrestaShopForm(), renderShopifyForm(), renderSyliusForm() (+4 more)
 
-### Community 163 - "Catalogue (Services)"
+### Community 172 - "Community 172"
+
+Cohesion: 0.17
+Nodes (3): AdyenService, @adyen/react-native@^2.15.0, @adyen/react-native
+
+### Community 173 - "Community 173"
+
+Cohesion: 0.28
+Nodes (3): react-native-keychain@11.0.0, react-native-keychain, KeychainSecretsService
+
+### Community 180 - "Community 180"
 
 Cohesion: 0.31
 Nodes (10): generateCategoryId(), generateProductId(), generateVariantId(), mapImages(), mapServiceProduct(), mapToUnifiedProduct(), mapVariant(), ServiceProduct (+2 more)
 
-### Community 164 - "Shared Services"
-
-Cohesion: 0.24
-Nodes (3): getOfflineCatalogueAdapter(), applyWeightedAverageCostUpdates(), OfflineSearchService
-
-### Community 167 - "Settings (Screens)"
+### Community 186 - "Community 186"
 
 Cohesion: 0.31
 Nodes (10): CategoryManagementTab(), getSubcategories(), handleAddCategory(), handleDeleteCategory(), handleEditCategory(), handleSaveCategory(), renderCategoryCard(), renderModal() (+2 more)
 
-### Community 168 - "Settings (Screens)"
+### Community 191 - "Community 191"
+
+Cohesion: 0.20
+Nodes (5): @react-native-community/netinfo@12.0.1, @react-native-community/netinfo, useSyncStore, QueueManager, queueManager
+
+### Community 192 - "Community 192"
 
 Cohesion: 0.24
-Nodes (6): UsersSettingsTab(), handleAddUser(), handleCreateUser(), handlePinKeyPress(), handleSavePin(), resetForm()
+Nodes (5): addRequestToQueue(), keyValueRepositoryAdapter, QueuedRequest, SyncStoreState, QueuedApiService
 
-### Community 171 - "Inventory (Services)"
+### Community 195 - "Community 195"
 
-Cohesion: 0.27
-Nodes (4): CommercefullInventoryItemRecord, CommercefullInventoryListResponse, CommercefullInventoryLookupResponse, CommercefullInventoryService
+Cohesion: 0.31
+Nodes (7): getSaleStateBgColor(), getSaleStateColor(), getSaleStateInfo(), getSaleStateLabel(), getUserFacingSaleState(), SaleStateInfo, UserFacingSaleState
 
-### Community 172 - "Onboarding (Screens)"
+### Community 196 - "Community 196"
 
-Cohesion: 0.22
-Nodes (3): PaymentProviderStep(), handleNextPress(), validateSettings()
+Cohesion: 0.28
+Nodes (7): CustomerSearchModal(), displayName(), handleSelect(), renderCustomerItem(), PhoneQuickAdd(), submit(), isPlausiblePhone()
 
-### Community 176 - "Reporting (Services)"
+### Community 198 - "Community 198"
 
-Cohesion: 0.24
-Nodes (9): buildReportPdfHtml(), escapeHtml(), parseCsvRows(), PdfDeliveryResult, PdfReportOptions, RFC-4180, WebDocumentLike, WebUrlLike (+1 more)
+Cohesion: 0.36
+Nodes (7): CategoryBar, CategoryBarInner(), rootButton(), CategoryBarProps, styles, CategoryButton, CategoryMode
 
-### Community 177 - "Settings (Contexts)"
+### Community 200 - "Community 200"
 
-Cohesion: 0.33
-Nodes (6): SettingsContext, SettingsContextType, SettingsProvider(), useSettingsData(), settingsRepository, useSettings()
+Cohesion: 0.29
+Nodes (4): OfflineStoreDetailsSection(), OfflineSetupStep(), handleComplete(), validate()
 
-### Community 187 - "Package.Json"
+### Community 202 - "Community 202"
+
+Cohesion: 0.39
+Nodes (6): PlatformInfo, usePlatform(), DeviceSize, ResponsiveInfo, getPlatformType(), PlatformType
+
+### Community 204 - "Community 204"
 
 Cohesion: 0.21
 Nodes (8): lint-staged, *.{js,jsx}, *.{json,md}, *.{ts,tsx}, resolutions, **/nanoid, **/plist, **/@xmldom/xmldom
 
-### Community 188 - "Metro.Config.Js"
+### Community 205 - "Community 205"
+
+Cohesion: 0.25
+Nodes (6): RecoveryAction, RecoveryActionType, RecoveryModal(), RecoveryModalProps, RecoveryModalType, styles
+
+### Community 206 - "Community 206"
 
 Cohesion: 0.29
 Nodes (5): config, { getDefaultConfig }, NATIVE_ONLY_MODULES, expo@~58.0.26, expo
 
-### Community 191 - "Onboarding (Screens)"
-
-Cohesion: 0.38
-Nodes (5): AdminUserStep(), handleContinueToPin(), handleKeyPress(), validateAndCreate(), validateInfo()
-
-### Community 195 - "Settings (Screens)"
+### Community 211 - "Community 211"
 
 Cohesion: 0.38
 Nodes (4): PermissionSetsScreen(), canManageSets(), handleDelete(), handleSave()
 
-### Community 196 - "Settings (Services)"
-
-Cohesion: 0.33
-Nodes (6): CapabilityFeatureKey, composeSettingsTabs(), TAB_DEFINITIONS, TAB_ORDER, TabDefinition, getPlatformDisplayName()
-
-### Community 197 - "Tsconfig.Json"
+### Community 212 - "Community 212"
 
 Cohesion: 0.29
 Nodes (6): expo/tsconfig.base, compilerOptions, isolatedModules, strict, types, extends
 
-### Community 198 - "Customers (Components)"
-
-Cohesion: 0.47
-Nodes (4): CustomerSearchModal(), displayName(), handleSelect(), renderCustomerItem()
-
-### Community 199 - "Hardware (Services)"
-
-Cohesion: 0.33
-Nodes (6): PrinterErrorType, CONNECTION_ERROR, HARDWARE_ERROR, OUT_OF_PAPER, PRINTER_BUSY, UNKNOWN_ERROR
-
-### Community 203 - "Shared Components"
+### Community 217 - "Community 217"
 
 Cohesion: 0.47
 Nodes (6): NotificationBell(), NotificationDrawer(), formatTimeAgo(), handlePress(), renderItem(), useNotifications()
 
-### Community 205 - "Orders Sync (Screens)"
+### Community 218 - "Community 218"
 
 Cohesion: 0.70
 Nodes (5): SyncQueueScreen(), formatTime(), getSyncStatusColor(), getSyncStatusLabel(), renderOrderItem()
 
-### Community 206 - "Electron"
+### Community 219 - "Community 219"
 
 Cohesion: 0.50
 Nodes (3): { contextBridge, ipcRenderer }, electron@^45.4.1, electron
 
-### Community 208 - "Package.Json"
+### Community 221 - "Community 221"
+
+Cohesion: 0.50
+Nodes (3): createStyles(), StockMovementHistoryScreen(), renderMovement()
+
+### Community 222 - "Community 222"
 
 Cohesion: 0.50
 Nodes (4): reactNativeDirectoryCheck, expo, doctor, exclude
 
-### Community 209 - "Package.Json"
+### Community 223 - "Community 223"
 
 Cohesion: 0.50
 Nodes (4): changelog, standard-version, skip, types
 
-### Community 210 - "Catalogue (Components)"
-
-Cohesion: 1.00
-Nodes (3): CategoryBarInner(), rootButton(), CategoryButton
-
 ## Knowledge Gaps
 
 - **103 isolated node(s):** `ADR-0004`, `ADR-0006`, `ADR-0006`, `CONNECTION_ERROR`, `PRINTER_BUSY` (+98 more)
-  These have ≤1 connection - possible missing edges. (Counts symbols only; 1956 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+  These have ≤1 connection - possible missing edges. (Counts symbols only; 2070 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **70 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `LoggerFactory` connect `Base Product Service & Offline` to `Basket & Onboarding UI`, `Platform Clients (Services)`, `Settings Screens & Theme Tokens`, `Payments (Services)`, `Settings & Auth Components`, `Customer Services & Search`, `Orders Sync Repositories & API`, `Refund Services`, `Checkout & Orders Sync Services`, `Procurement Services & Repos`, `Hardware Services`, `Hardware (Services)`, `Multi Register (Services)`, `Shared Search Services`, `Audit, Notifications & Approvals`, `Catalogue & Customer Repos`, `Discounts Services & Repos`, `Base API Client`, `Printer Service Base`, `Hardware (Services)`, `Reporting Builders & Analytics`, `Browser Secrets Service`, `Onboarding Flow & Context`, `Customer Display Factory`, `Platform Clients (Services)`, `Token Service`, `Orders Sync (Services)`, `Daily Report & Tab Props`, `Base Inventory Service`, `Multi Register (Services)`, `Inventory (Services)`, `Hardware (Services)`, `Hardware (Services)`, `Platform Clients (Services)`, `Payments (Services)`, `Hardware (Services)`, `Orders Sync (Services)`, `Platform Clients (Services)`, `Fiscal (Services)`, `Platform Clients (Services)`, `Shared Services`, `Reporting (Services)`, `Hardware (Services)`, `Orders Sync (Services)`, `Authentication (Services)`, `Catalogue (Services)`, `Shared Locales`, `Platform Clients (Services)`, `Orders Sync (Services)`, `Payments (Services)`, `Customers (Repositories)`, `Hardware (Services)`, `Catalogue (Services)`, `Basket (Services)`, `Inventory (Services)`, `Shared Utils`, `Fiscal (Services)`, `Inventory (Services)`, `Inventory (Services)`, `Procurement (Services)`, `Shared Services`, `Inventory (Services)`?**
-  _High betweenness centrality (0.162) - this node is a cross-community bridge._
+- **Why does `LoggerFactory` connect `Community 2` to `Community 0`, `Community 3`, `Community 4`, `Community 5`, `Community 6`, `Community 7`, `Community 8`, `Community 137`, `Community 138`, `Community 139`, `Community 11`, `Community 12`, `Community 142`, `Community 13`, `Community 16`, `Community 17`, `Community 20`, `Community 149`, `Community 22`, `Community 151`, `Community 24`, `Community 25`, `Community 153`, `Community 154`, `Community 28`, `Community 29`, `Community 33`, `Community 35`, `Community 36`, `Community 37`, `Community 41`, `Community 46`, `Community 175`, `Community 49`, `Community 50`, `Community 53`, `Community 183`, `Community 56`, `Community 57`, `Community 59`, `Community 60`, `Community 62`, `Community 191`, `Community 192`, `Community 193`, `Community 70`, `Community 71`, `Community 74`, `Community 79`, `Community 82`, `Community 83`, `Community 84`, `Community 85`, `Community 87`, `Community 88`, `Community 91`, `Community 92`, `Community 96`, `Community 97`, `Community 99`, `Community 103`, `Community 107`, `Community 108`, `Community 110`, `Community 112`, `Community 114`, `Community 123`, `Community 126`?**
+  _High betweenness centrality (0.126) - this node is a cross-community bridge._
 - **What connects `ADR-0004`, `ADR-0006`, `ADR-0006` to the rest of the system?**
   _103 weakly-connected nodes found - possible missing edges._
-- **Should `Basket & Onboarding UI` be split into smaller, more focused modules?**
-  _Cohesion score 0.03081814846520729 - nodes in this community are weakly interconnected._
-- **Why does `react` connect `Basket & Onboarding UI` to `Auth Context & Procurement Screens`, `Navigation, Basket & Catalogue UI`, `Settings Screens & Theme Tokens`, `Settings & Auth Components`, `Shared Search Services`, `Customer Services & Search`, `Hardware (Services)`, `Multi Register (Services)`, `Inventory (Screens)`, `Basket (Contexts)`, `Audit, Notifications & Approvals`, `Returns & Customer Profile UI`, `Package Dependencies`, `Settings (Utils)`, `Reporting Tab Components`, `More Navigator & Routes`, `Base Product Service & Offline`, `Checkout Modal & Tender UI`, `Onboarding Flow & Context`, `Auth Attempt Limiter`, `Daily Report & Tab Props`, `Authentication (Components)`, `Hardware (Services)`, `Returns (Services)`, `Settings (Contexts)`, `Payments (Services)`, `Authentication (Repositories)`, `Hardware (Services)`, `Orders Sync (Components)`, `Hardware (Services)`, `Hardware (Utils)`, `Onboarding (Screens)`, `Orders Sync (Hooks)`, `Catalogue (Services)`, `Catalogue (Services)`, `Settings (Screens)`, `Shared Utils`, `Catalogue (Services)`, `Catalogue (Services)`, `Inventory (Services)`, `Catalogue (Utils)`?**
-  _High betweenness centrality (0.081) - this node is a cross-community bridge._
-- **Should `Auth Context & Procurement Screens` be split into smaller, more focused modules?**
-  _Cohesion score 0.030476190476190476 - nodes in this community are weakly interconnected._
-- **Why does `react-native` connect `Basket & Onboarding UI` to `Auth Context & Procurement Screens`, `Navigation, Basket & Catalogue UI`, `Platform Clients (Services)`, `Settings & Auth Components`, `Settings Screens & Theme Tokens`, `Customer Services & Search`, `Multi Register (Services)`, `Inventory (Screens)`, `Basket (Contexts)`, `Audit, Notifications & Approvals`, `Returns & Customer Profile UI`, `Package Dependencies`, `Settings (Utils)`, `Reporting Tab Components`, `More Navigator & Routes`, `Browser Secrets Service`, `Checkout Modal & Tender UI`, `Onboarding Flow & Context`, `Auth Attempt Limiter`, `Orders Sync (Services)`, `Daily Report & Tab Props`, `Authentication (Components)`, `Reporting (Services)`, `Hardware (Services)`, `Payments (Services)`, `Hardware (Services)`, `Orders Sync (Components)`, `Hardware (Utils)`, `Onboarding (Screens)`, `Shared Locales`, `Orders Sync (Hooks)`, `Catalogue (Services)`, `Settings (Screens)`, `Shared Utils`, `Shared Services`?**
-  _High betweenness centrality (0.071) - this node is a cross-community bridge._
-- **Should `Navigation, Basket & Catalogue UI` be split into smaller, more focused modules?**
-  _Cohesion score 0.03143205527706273 - nodes in this community are weakly interconnected._
+- **Should `Community 0` be split into smaller, more focused modules?**
+  _Cohesion score 0.02689156626506024 - nodes in this community are weakly interconnected._
+- **Why does `react` connect `Community 0` to `Community 1`, `Community 2`, `Community 4`, `Community 6`, `Community 7`, `Community 8`, `Community 9`, `Community 13`, `Community 14`, `Community 15`, `Community 16`, `Community 148`, `Community 149`, `Community 23`, `Community 24`, `Community 25`, `Community 151`, `Community 27`, `Community 156`, `Community 28`, `Community 29`, `Community 34`, `Community 36`, `Community 165`, `Community 38`, `Community 39`, `Community 168`, `Community 164`, `Community 42`, `Community 44`, `Community 46`, `Community 47`, `Community 49`, `Community 50`, `Community 51`, `Community 52`, `Community 55`, `Community 58`, `Community 59`, `Community 61`, `Community 62`, `Community 64`, `Community 66`, `Community 67`, `Community 198`, `Community 71`, `Community 202`, `Community 205`, `Community 78`, `Community 79`, `Community 81`, `Community 90`, `Community 98`, `Community 227`, `Community 112`, `Community 114`, `Community 117`, `Community 119`, `Community 122`, `Community 123`, `Community 126`, `Community 127`?**
+  _High betweenness centrality (0.095) - this node is a cross-community bridge._
+- **Should `Community 1` be split into smaller, more focused modules?**
+  _Cohesion score 0.03202154720933712 - nodes in this community are weakly interconnected._
+- **Why does `react-native` connect `Community 0` to `Community 1`, `Community 2`, `Community 6`, `Community 7`, `Community 8`, `Community 9`, `Community 14`, `Community 15`, `Community 16`, `Community 147`, `Community 148`, `Community 23`, `Community 151`, `Community 25`, `Community 27`, `Community 34`, `Community 164`, `Community 38`, `Community 39`, `Community 42`, `Community 44`, `Community 47`, `Community 49`, `Community 50`, `Community 51`, `Community 52`, `Community 183`, `Community 55`, `Community 58`, `Community 61`, `Community 62`, `Community 191`, `Community 64`, `Community 67`, `Community 198`, `Community 71`, `Community 202`, `Community 205`, `Community 81`, `Community 88`, `Community 90`, `Community 97`, `Community 98`, `Community 227`, `Community 112`, `Community 114`, `Community 117`, `Community 119`, `Community 121`, `Community 122`, `Community 126`?**
+  _High betweenness centrality (0.073) - this node is a cross-community bridge._
+- **Should `Community 2` be split into smaller, more focused modules?**
+  _Cohesion score 0.05 - nodes in this community are weakly interconnected._
