@@ -69,4 +69,20 @@ describe('POSConfigSettingsTab', () => {
     expect(after[TENDER_ORDER.indexOf('cash')].props.value).toBe(true);
     expect(after[TENDER_ORDER.indexOf('gift_card')].props.value).toBe(true);
   });
+
+  it('saves chosen currencyCode and matching derived currencySymbol', async () => {
+    const { posConfig } = require('../../platform-clients/services/config/POSConfigService');
+    const { pressByText } = require('../../../tests/testUtils');
+    const tree = await renderUi(<POSConfigSettingsTab />);
+
+    await pressByText(tree, 'Egyptian Pound (E£)');
+    await pressByText(tree, 'settings.scanner.saveChanges');
+
+    expect(posConfig.updateAll).toHaveBeenCalledWith(
+      expect.objectContaining({
+        currencyCode: 'EGP',
+        currencySymbol: 'E£',
+      })
+    );
+  });
 });

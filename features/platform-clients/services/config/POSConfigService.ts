@@ -10,6 +10,7 @@ export interface POSConfig {
   storeName: string;
   storeAddress: string;
   storePhone: string;
+  currencyCode?: string;
   currencySymbol: string;
   drawerOpenOnCash: boolean;
   /** Idle minutes before the register locks and requires re-authentication. 0 disables. */
@@ -70,6 +71,7 @@ export const SETTINGS_KEYS: Record<keyof POSConfig, string> = {
   storeName: 'pos.storeName',
   storeAddress: 'pos.storeAddress',
   storePhone: 'pos.storePhone',
+  currencyCode: 'pos.currencyCode',
   currencySymbol: 'pos.currencySymbol',
   drawerOpenOnCash: 'pos.drawerOpenOnCash',
   saleDensity: 'sale.density',
@@ -114,8 +116,23 @@ export class POSConfigService {
   private static instance: POSConfigService;
   private config: Partial<POSConfig> = {};
   private loaded = false;
+  private listeners = new Set<() => void>();
 
   constructor(private settingsRepo: KeyValueRepository) {}
+
+  /** Subscribe to config updates (returns an unsubscribe function). */
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  private notify(): void {
+    for (const listener of this.listeners) {
+      listener();
+    }
+  }
 
   static getInstance(): POSConfigService {
     if (!POSConfigService.instance) {
@@ -138,12 +155,14 @@ export class POSConfigService {
       }
     }
     this.loaded = true;
+    this.notify();
   }
 
   /** Update a single config value (persists to DB immediately). */
   async update<K extends keyof POSConfig>(field: K, value: POSConfig[K]): Promise<void> {
     (this.config as Record<string, unknown>)[field as string] = value;
     await this.settingsRepo.setObject(SETTINGS_KEYS[field], value);
+    this.notify();
   }
 
   /** Bulk-update multiple config values in one call. */
