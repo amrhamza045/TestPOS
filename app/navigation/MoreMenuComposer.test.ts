@@ -16,12 +16,13 @@ describe('MoreMenuComposer', () => {
 
     const offlineCaps = getPlatformCapabilities(ECommercePlatform.OFFLINE);
     const offlineAdminItems = composeMoreMenu({ userRole: 'admin', platform: ECommercePlatform.OFFLINE, capabilities: offlineCaps });
-    const purchasesItem = offlineAdminItems.find(i => i.key === 'Procurement');
-    expect(purchasesItem).toBeDefined();
-    expect(purchasesItem?.label).toBe('Purchases');
-    expect(purchasesItem?.status).toBe('enabled');
+    expect(offlineAdminItems.some(i => i.key === 'Procurement')).toBe(false);
+    expect(offlineAdminItems.some(i => i.key === 'SyncQueue')).toBe(false);
+    expect(offlineAdminItems.some(i => i.key === 'OrderHistory')).toBe(true);
+    expect(offlineAdminItems.some(i => i.key === 'Reports')).toBe(true);
 
     const offlineCashierItems = composeMoreMenu({ userRole: 'cashier', platform: ECommercePlatform.OFFLINE, capabilities: offlineCaps });
     expect(offlineCashierItems.some(i => i.key === 'Procurement')).toBe(false);
+    expect(offlineCashierItems.some(i => i.key === 'SyncQueue')).toBe(false);
   });
 });

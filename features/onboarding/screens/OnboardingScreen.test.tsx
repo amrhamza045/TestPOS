@@ -86,31 +86,47 @@ jest.mock('./ScannerSetupStep', () => {
     R.createElement('Button', { title: 'FinishScannerStep', onPress: onComplete }, R.createElement('Text', null, 'FinishScannerStep'));
 });
 
+jest.mock('./OfflineSetupStep', () => {
+  const R = require('react');
+  return ({ onComplete }: { onComplete: (cfg: unknown) => void }) =>
+    R.createElement(
+      'Button',
+      {
+        title: 'FinishOfflineSetup',
+        onPress: () => onComplete({ storeName: 'My Shop', storeAddress: 'Main St', currency: 'EGP', taxRate: '14', categories: [] }),
+      },
+      R.createElement('Text', null, 'FinishOfflineSetup')
+    );
+});
+
+const mockUpdateAll = jest.fn().mockResolvedValue(undefined);
+jest.mock('../../platform-clients/services/config/POSConfigService', () => ({
+  posConfig: {
+    updateAll: (...args: unknown[]) => mockUpdateAll(...args),
+  },
+}));
+
 describe('OnboardingScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
 
-  it('progresses through Phase 1 (platform), Phase 2 (admin), and Phase 3 (peripherals) to completion', async () => {
+  it('starts directly in offline setup, saves tax rate, creates admin user, and completes without platform picker', async () => {
     const tree = await renderUi(<OnboardingScreen />);
-    expect(hasText(tree, 'PickShopify')).toBe(true);
+    expect(hasText(tree, 'FinishOfflineSetup')).toBe(true);
+    expect(hasText(tree, 'PickShopify')).toBe(false);
 
-    await pressByText(tree, 'PickShopify');
-    expect(hasText(tree, 'FinishPlatformConfig')).toBe(true);
-
-    await pressByText(tree, 'FinishPlatformConfig');
+    await pressByText(tree, 'FinishOfflineSetup');
+    expect(mockUpdateAll).toHaveBeenCalledWith(
+      expect.objectContaining({
+        storeName: 'My Shop',
+        taxRate: 0.14,
+        currencySymbol: 'E£',
+      })
+    );
     expect(hasText(tree, 'FinishAdminUser')).toBe(true);
 
     await pressByText(tree, 'FinishAdminUser');
-    expect(hasText(tree, 'FinishPaymentStep')).toBe(true);
-
-    await pressByText(tree, 'FinishPaymentStep');
-    expect(hasText(tree, 'SkipPrinterStep')).toBe(true);
-
-    await pressByText(tree, 'SkipPrinterStep');
-    expect(hasText(tree, 'FinishScannerStep')).toBe(true);
-
-    await pressByText(tree, 'FinishScannerStep');
     expect(mockSetIsOnboarded).toHaveBeenCalledWith(true);
   });
 });

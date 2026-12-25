@@ -7,19 +7,23 @@ interface OfflineStoreDetailsSectionProps {
   storeName: string;
   storeAddress: string;
   currency: string;
+  taxRate?: string;
   onStoreNameChange: (value: string) => void;
   onStoreAddressChange: (value: string) => void;
   onCurrencyChange: (code: string) => void;
+  onTaxRateChange?: (value: string) => void;
 }
 
-/** Store Details section — name, tax-destination address, currency picker. */
+/** Store Details section — name, tax-destination address, tax rate, currency picker. */
 export const OfflineStoreDetailsSection: React.FC<OfflineStoreDetailsSectionProps> = ({
   storeName,
   storeAddress,
   currency,
+  taxRate,
   onStoreNameChange,
   onStoreAddressChange,
   onCurrencyChange,
+  onTaxRateChange,
 }) => (
   <View style={styles.section}>
     <Text style={styles.sectionTitle}>Store Details</Text>
@@ -40,6 +44,19 @@ export const OfflineStoreDetailsSection: React.FC<OfflineStoreDetailsSectionProp
       placeholder="123 High Street, London"
       autoCapitalize="words"
     />
+
+    {onTaxRateChange && (
+      <>
+        <Text style={styles.inputLabel}>Tax Rate (%)</Text>
+        <TextInput
+          style={styles.input}
+          value={taxRate ?? '0'}
+          onChangeText={onTaxRateChange}
+          placeholder="e.g. 14 for 14% VAT (0 for no tax)"
+          keyboardType="decimal-pad"
+        />
+      </>
+    )}
 
     <Text style={styles.inputLabel}>Currency</Text>
     <FlatList

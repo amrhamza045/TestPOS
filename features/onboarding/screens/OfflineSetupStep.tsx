@@ -17,6 +17,8 @@ export interface OfflineStoreConfig {
   storeAddress: string;
   categories: OfflineCategory[];
   currency: string;
+  /** Percentage tax rate entered during setup (e.g. "14" for 14%). */
+  taxRate?: string;
 }
 
 export interface OfflineCategory {
@@ -38,6 +40,7 @@ const DEFAULT_CONFIG: OfflineStoreConfig = {
   storeAddress: '',
   categories: [],
   currency: 'GBP',
+  taxRate: '0',
 };
 
 const OfflineSetupStep: React.FC<OfflineSetupStepProps> = ({ onBack, onComplete, config, setConfig }) => {
@@ -129,14 +132,12 @@ const OfflineSetupStep: React.FC<OfflineSetupStepProps> = ({ onBack, onComplete,
       Alert.alert('Validation', 'Please enter your store name.');
       return false;
     }
-    if (currentConfig.categories.length === 0) {
-      Alert.alert('Validation', 'Please add at least one category.');
-      return false;
-    }
-    const totalProducts = currentConfig.categories.reduce((sum, c) => sum + c.products.length, 0);
-    if (totalProducts === 0) {
-      Alert.alert('Validation', 'Please add at least one product to any category.');
-      return false;
+    if (currentConfig.taxRate !== undefined && currentConfig.taxRate.trim() !== '') {
+      const rate = parseFloat(currentConfig.taxRate);
+      if (!Number.isFinite(rate) || rate < 0 || rate > 100) {
+        Alert.alert('Validation', 'Tax rate must be a number between 0 and 100.');
+        return false;
+      }
     }
     return true;
   };
@@ -166,9 +167,11 @@ const OfflineSetupStep: React.FC<OfflineSetupStepProps> = ({ onBack, onComplete,
         storeName={currentConfig.storeName}
         storeAddress={currentConfig.storeAddress}
         currency={currentConfig.currency}
+        taxRate={currentConfig.taxRate}
         onStoreNameChange={value => setConfig({ ...currentConfig, storeName: value })}
         onStoreAddressChange={value => setConfig({ ...currentConfig, storeAddress: value })}
         onCurrencyChange={code => setConfig({ ...currentConfig, currency: code })}
+        onTaxRateChange={value => setConfig({ ...currentConfig, taxRate: value })}
       />
 
       {/* Categories */}

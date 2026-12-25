@@ -199,13 +199,18 @@ export interface MoreMenuComposerInput {
  * For full async permission resolution including custom permission sets,
  * the calling screen should additionally check permissionService.can(userId, actionKey).
  */
+/** Menu items hidden in single-branch offline mode (kept in code, not deleted). */
+const OFFLINE_HIDDEN_MENU_KEYS = new Set<MoreMenuKey>(['SyncQueue', 'Procurement']);
+
 export function composeMoreMenu(input: MoreMenuComposerInput): ComposedMenuItem[] {
   const { userRole, userId: _userId, platform, capabilities, adapterReadiness = {} } = input;
   const platformName = getPlatformDisplayName(platform);
+  const isOffline = String(platform).toLowerCase() === 'offline';
 
   const items: ComposedMenuItem[] = [];
 
   for (const key of MENU_ORDER) {
+    if (isOffline && OFFLINE_HIDDEN_MENU_KEYS.has(key)) continue;
     const def = MORE_MENU_DEFINITIONS[key];
     const roleAllowed = canAccessMoreMenuItem(userRole, key as Parameters<typeof canAccessMoreMenuItem>[1]);
 

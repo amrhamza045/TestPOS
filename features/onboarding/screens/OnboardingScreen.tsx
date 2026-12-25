@@ -109,17 +109,18 @@ const OnboardingScreen: React.FC = () => {
   // Phase-level state
   const [currentPhase, setCurrentPhase] = useState<OnboardingPhase>('platform_setup');
 
-  // Sub-step within platform_setup
-  const [platformSubStep, setPlatformSubStep] = useState<PlatformSubStep>('platform_selection');
+  // Sub-step within platform_setup — default directly to offline shop setup
+  const [platformSubStep, setPlatformSubStep] = useState<PlatformSubStep>('offline_setup');
 
   // Platform data collected in phase 1
-  const [selectedPlatform, setSelectedPlatform] = useState<string | null>(null);
+  const [selectedPlatform, setSelectedPlatform] = useState<string | null>('offline');
   const [ecommerceConfig, setEcommerceConfig] = useState<Record<string, string>>({});
   const [offlineConfig, setOfflineConfig] = useState<OfflineStoreConfig>({
     storeName: '',
     storeAddress: '',
     categories: [],
     currency: 'GBP',
+    taxRate: '0',
   });
 
   // ─── Phase 1: Platform setup ────────────────────────────────────────────────
@@ -167,9 +168,12 @@ const OnboardingScreen: React.FC = () => {
     await saveSettings();
     platformCapabilityService.setPlatform('offline');
     // Store location is the tax destination for offline sales (D10).
+    const parsedTax = parseFloat(config.taxRate ?? '0');
+    const taxRate = Number.isFinite(parsedTax) && parsedTax >= 0 && parsedTax <= 100 ? parsedTax / 100 : 0;
     await posConfig.updateAll({
       storeName: config.storeName.trim(),
       storeAddress: config.storeAddress.trim(),
+      taxRate,
       currencySymbol: getCurrencySymbol(config.currency),
     });
     // Seed the offline catalogue so the categories/products entered here
@@ -207,7 +211,7 @@ const OnboardingScreen: React.FC = () => {
 
   const handleAdminUserComplete = async () => {
     await setupProgressService.completePhase('user');
-    setCurrentPhase('peripherals_setup');
+    await completeOnboarding();
   };
 
   const handleBackToAdminUser = () => {
@@ -245,10 +249,10 @@ const OnboardingScreen: React.FC = () => {
 
   // ─── Progress indicator ──────────────────────────────────────────────────────
 
-  const PHASE_ORDER: OnboardingPhase[] = ['platform_setup', 'admin_user_setup', 'peripherals_setup'];
+  const PHASE_ORDER: OnboardingPhase[] = ['platform_setup', 'admin_user_setup'];
   const currentPhaseNumber = PHASE_ORDER.indexOf(currentPhase) + 1;
 
-  const PHASE_LABELS = [t('onboarding.steps.platform'), t('onboarding.steps.admin'), t('onboarding.steps.peripherals')];
+  const PHASE_LABELS = [t('posSetup.title'), t('onboarding.steps.admin')];
 
   // ─── Render ──────────────────────────────────────────────────────────────────
 
@@ -277,7 +281,7 @@ const OnboardingScreen: React.FC = () => {
               <OfflineSetupStep
                 config={offlineConfig}
                 setConfig={setOfflineConfig}
-                onBack={handleBackToPlatformSelection}
+                onBack={() => setPlatformSubStep('offline_setup')}
                 onComplete={handleOfflineSetupComplete}
               />
             );
@@ -288,8 +292,7 @@ const OnboardingScreen: React.FC = () => {
         return (
           <AdminUserStep
             onBack={() => {
-              // Back to platform setup — reset to selection
-              setPlatformSubStep('platform_selection');
+              setPlatformSubStep('offline_setup');
               setCurrentPhase('platform_setup');
             }}
             onComplete={handleAdminUserComplete}
