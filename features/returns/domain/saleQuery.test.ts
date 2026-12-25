@@ -23,7 +23,11 @@ describe('parseSaleQuery', () => {
 
   it('reads a valid calendar date and rejects impossible ones', () => {
     expect(parseSaleQuery('2026-12-24')).toEqual({ kind: 'date', day: '2026-12-24' });
+    expect(parseSaleQuery('25-12-2026')).toEqual({ kind: 'date', day: '2026-12-25' });
+    expect(parseSaleQuery('25/12/2026')).toEqual({ kind: 'date', day: '2026-12-25' });
+    expect(parseSaleQuery('2026/12/24')).toEqual({ kind: 'date', day: '2026-12-24' });
     expect(parseSaleQuery('2026-02-30')).toEqual({ kind: 'invalid' });
+    expect(parseSaleQuery('31-02-2026')).toEqual({ kind: 'invalid' });
   });
 
   it('rejects empty input and text that is neither a code, number, phone nor date', () => {

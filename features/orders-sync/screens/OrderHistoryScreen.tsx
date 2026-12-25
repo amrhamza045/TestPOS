@@ -24,6 +24,7 @@ import { SyncQueueBanner } from '../components/SyncQueueBanner';
 import { OrderHistoryListItem } from '../components/OrderHistoryListItem';
 import { orderHistoryStyles as styles } from '../components/orderHistoryStyles';
 import { useCurrency } from '../../platform-clients/hooks/useCurrency';
+import { useEcommerceSettings } from '../../platform-clients/hooks/useEcommerceSettings';
 import { useLogger } from '../../../shared/hooks/useLogger';
 import { PrinterServiceFactory } from '../../hardware/services/printer/PrinterServiceFactory';
 import { useOrderHistory } from '../hooks/useOrderHistory';
@@ -46,6 +47,8 @@ const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = () => {
   const { currentShift, openShift, closeShift, generateReport, getReportLines } = useDailyReport();
   const logger = useLogger('OrderHistoryScreen');
   const currency = useCurrency();
+  const { ecommerceSettings } = useEcommerceSettings();
+  const isOffline = !ecommerceSettings?.platform || ecommerceSettings.platform.toLowerCase() === 'offline';
   const { t } = useTranslate();
   useDateTimeFormat();
 
@@ -203,13 +206,24 @@ const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = () => {
 
   const handleGenerateReport = useCallback(async () => {
     try {
-      const report = await generateReport(orders);
+      const report = currentShift
+        ? await generateReport(orders)
+        : await generateReport(orders, {
+            id: 'daily-summary',
+            cashierId: '',
+            cashierName: user?.username || 'All',
+            startTime: new Date(0),
+            endTime: new Date(Date.now() + 86_400_000),
+            openingCash: 0,
+            closingCash: null,
+            status: 'closed',
+          });
       setCurrentReport(report);
       setShowReportModal(true);
     } catch (err) {
       Alert.alert('Error', err instanceof Error ? err.message : 'Failed to generate report');
     }
-  }, [generateReport, orders]);
+  }, [currentShift, generateReport, orders, user?.username]);
 
   const handlePrintReport = useCallback(async () => {
     if (!currentReport) return;
@@ -278,7 +292,7 @@ const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = () => {
     <View style={styles.container}>
       <OrderHistoryHeader
         orderCount={orders.length}
-        unsyncedOrdersCount={unsyncedOrdersCount}
+        unsyncedOrdersCount={isOffline ? 0 : unsyncedOrdersCount}
         shiftOpen={!!currentShift}
         isCashier={isCashier}
         isToday={isToday}
@@ -300,7 +314,7 @@ const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = () => {
 
       <AlterationModal visible={showAlterationModal} onClose={() => setShowAlterationModal(false)} orders={orders} />
 
-      <SyncQueueBanner pending={syncQueueStatus.pending} failed={syncQueueStatus.failed} />
+      {!isOffline && <SyncQueueBanner pending={syncQueueStatus.pending} failed={syncQueueStatus.failed} />}
 
       <FlashList
         data={orders}

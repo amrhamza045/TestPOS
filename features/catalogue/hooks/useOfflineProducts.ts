@@ -4,6 +4,7 @@ import { offlineProductService } from '../services/product/platforms/OfflineProd
 import { instoreApiProductService } from '../services/product/platforms/InstoreApiProductService';
 import { instoreApiConfig } from '../../multi-register/services/InstoreApiConfig';
 import { useLogger } from '../../../shared/hooks/useLogger';
+import { syncEventBus } from '../../multi-register/services/sync/SyncEventBus';
 
 interface UseOfflineProductsReturn {
   products: Product[];
@@ -49,6 +50,7 @@ export const useOfflineProducts = (): UseOfflineProductsReturn => {
       setError(null);
       try {
         const newProduct = await getLocalProductService().createProduct(productData as Product);
+        syncEventBus.emit('product:updated', { productId: newProduct.id, action: 'create' });
         await loadProducts();
         return newProduct;
       } catch (err) {
@@ -68,6 +70,7 @@ export const useOfflineProducts = (): UseOfflineProductsReturn => {
       setError(null);
       try {
         const updated = await getLocalProductService().updateProduct(id, data);
+        syncEventBus.emit('product:updated', { productId: id, action: 'update' });
         await loadProducts();
         return updated;
       } catch (err) {
@@ -87,6 +90,7 @@ export const useOfflineProducts = (): UseOfflineProductsReturn => {
       setError(null);
       try {
         await getLocalProductService().deleteProduct(id);
+        syncEventBus.emit('product:updated', { productId: id, action: 'delete' });
         await loadProducts();
         return true;
       } catch (err) {

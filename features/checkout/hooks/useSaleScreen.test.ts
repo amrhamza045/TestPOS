@@ -66,6 +66,10 @@ jest.mock('../../platform-clients/services/config/POSConfigService', () => ({
   posConfig: { values: { saleInputMode: 'pointer' } },
 }));
 
+jest.mock('../../platform-clients/hooks/useEcommerceSettings', () => ({
+  useEcommerceSettings: () => ({ ecommerceSettings: { platform: 'shopify' } }),
+}));
+
 describe('useSaleScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();

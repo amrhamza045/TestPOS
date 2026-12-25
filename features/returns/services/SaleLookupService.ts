@@ -41,7 +41,7 @@ export async function findSales(query: SaleQuery, source: SaleLookupSource, limi
       break;
     }
     case 'order_number': {
-      found = (await source.findAll()).filter(o => orderNumberOf(o.id) === query.number);
+      found = (await source.findAll()).filter(o => orderNumberOf(o.id).includes(query.number));
       break;
     }
     case 'phone': {

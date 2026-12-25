@@ -19,6 +19,7 @@ import { lightColors, hitTarget } from '../../../shared/utils/theme';
 import { BasketBlockers } from './BasketBlockers';
 import { ECommercePlatform, isOnlinePlatform } from '../../../shared/utils/platforms';
 import { useCurrency } from '../../platform-clients/hooks/useCurrency';
+import { useEcommerceSettings } from '../../platform-clients/hooks/useEcommerceSettings';
 import { useTranslate } from '../../../shared/hooks/useTranslate';
 import CustomerSearchModal from '../../customers/components/CustomerSearchModal';
 import { PlatformCustomer } from '../../customers/services/customer/CustomerServiceInterface';
@@ -58,6 +59,8 @@ const FLASH_MS = 1200;
 
 export const BasketPanel: React.FC<BasketPanelProps> = ({ platform, onCheckout, onTender, inputMode = 'touch' }) => {
   const currency = useCurrency();
+  const { ecommerceSettings } = useEcommerceSettings();
+  const isOffline = !ecommerceSettings?.platform || ecommerceSettings.platform.toLowerCase() === 'offline';
   const { t } = useTranslate();
   const { isLoading, basket, basketItems } = useBasketState();
   const {
@@ -440,7 +443,7 @@ export const BasketPanel: React.FC<BasketPanelProps> = ({ platform, onCheckout, 
       )}
 
       <BasketSummary
-        unsyncedOrdersCount={unsyncedOrdersCount}
+        unsyncedOrdersCount={isOffline ? 0 : unsyncedOrdersCount}
         isSyncing={isSyncing}
         onSync={handleSyncOrders}
         subtotal={checkout.subtotal}

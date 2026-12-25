@@ -52,7 +52,8 @@ export const useInventory = (platform?: ECommercePlatform | null) => {
         const result = await service.updateInventory(updates);
 
         if (result.failed > 0) {
-          setError(`${result.failed} inventory updates failed`);
+          const detail = result.errors?.[0]?.error;
+          setError(detail ? `${detail}` : `${result.failed} inventory updates failed`);
         }
 
         return result;

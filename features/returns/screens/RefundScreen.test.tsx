@@ -54,11 +54,13 @@ describe('RefundScreen', () => {
     jest.clearAllMocks();
   });
 
-  it('renders refund mode tabs and validates required fields before processing', async () => {
+  it('defaults to Return with Refund and validates Payment Refund fields when selected', async () => {
     const tree = await renderUi(<RefundScreen />);
     expect(hasText(tree, 'Returns & Refunds')).toBe(true);
+    expect(hasText(tree, 'Process Return')).toBe(true);
     expect(hasText(tree, 'Payment Refund')).toBe(true);
 
+    await pressByText(tree, 'Payment Refund');
     await pressByText(tree, 'Process Refund');
     expect(mockRequestApproval).toHaveBeenCalledWith('refund:process');
     expect(hasText(tree, 'Transaction ID and amount are required.')).toBe(true);

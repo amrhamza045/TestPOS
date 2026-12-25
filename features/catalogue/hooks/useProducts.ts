@@ -5,7 +5,6 @@ import { toProductSummary, UnifiedProduct, UnifiedProductQueryOptions, UnifiedPr
 import { mapToUnifiedProducts } from '../services/product/mappers';
 import { toDisplayProduct } from '../services/product/displayProduct';
 import { syncEventBus } from '../../multi-register/services/sync/SyncEventBus';
-import { instoreApiConfig } from '../../multi-register/services/InstoreApiConfig';
 import type { CategoryFilter } from '../utils/categoryFilter';
 import { useActivePlatform } from '../../platform-clients/hooks/useActivePlatform';
 
@@ -178,12 +177,9 @@ export const useUnifiedProducts = (
     fetchProducts(initialOptions);
   }, [fetchProducts, initialOptions, isResolved]);
 
-  // Subscribe to sync events for real-time updates (spec: multi-register.md §2.7.1-2.7.5)
+  // Subscribe to product/inventory update events so both multi-register clients
+  // and standalone offline screens (Sale, Inventory) refresh immediately.
   useEffect(() => {
-    if (!instoreApiConfig.isClient) {
-      return; // Only client registers need to listen for server events
-    }
-
     const unsubscribeProductUpdated = syncEventBus.on('product:updated', () => {
       refresh();
     });

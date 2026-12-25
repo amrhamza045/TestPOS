@@ -9,6 +9,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useBasketState } from '../../basket/contexts/BasketStateProvider';
 import { useBasketActions } from '../../basket/contexts/BasketActionsProvider';
 import { useCheckoutContext } from '../contexts/CheckoutProvider';
+import { useEcommerceSettings } from '../../platform-clients/hooks/useEcommerceSettings';
 import { notificationService } from '../../../shared/services/notifications/NotificationService';
 import paymentService from '../../payments/services/PaymentService';
 import type { PaymentResponse } from '../../payments/services/PaymentServiceInterface';
@@ -26,6 +27,8 @@ export function useInterruptionRecovery() {
   const { basketItems, total } = useBasketState();
   const { clearBasket } = useBasketActions();
   const { unsyncedOrdersCount, currentOrder, syncAllPendingOrders, cancelOrder, revertToDraft, completePayment } = useCheckoutContext();
+  const { ecommerceSettings } = useEcommerceSettings();
+  const isOffline = !ecommerceSettings?.platform || ecommerceSettings.platform.toLowerCase() === 'offline';
   const [interruptionState, setInterruptionState] = useState<InterruptionState>({
     type: 'none',
     isChecking: true,
@@ -72,8 +75,8 @@ export function useInterruptionRecovery() {
         return;
       }
 
-      // 4. Unsynced orders
-      if (unsyncedOrdersCount > 0) {
+      // 4. Unsynced orders (online platforms only — offline mode does not sync)
+      if (!isOffline && unsyncedOrdersCount > 0) {
         setInterruptionState({
           type: 'unsynced',
           isChecking: false,
@@ -89,7 +92,7 @@ export function useInterruptionRecovery() {
     };
 
     checkInterruptions();
-  }, [basketItems.length, total, currentOrder, unsyncedOrdersCount]);
+  }, [basketItems.length, total, currentOrder, isOffline, unsyncedOrdersCount]);
 
   // Resume draft sale (just dismiss banner, basket is already intact)
   const resumeDraftSale = useCallback(() => {

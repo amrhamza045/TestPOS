@@ -6,6 +6,10 @@ jest.mock('../../platform-clients/hooks/useCurrency', () => ({
   useCurrency: () => ({ code: 'GBP', symbol: '£' }),
 }));
 
+jest.mock('../../platform-clients/hooks/useEcommerceSettings', () => ({
+  useEcommerceSettings: () => ({ ecommerceSettings: { platform: 'shopify' } }),
+}));
+
 describe('OrderCard', () => {
   it('renders order details and triggers Print, Exchange, and Resync actions', async () => {
     const onResync = jest.fn();

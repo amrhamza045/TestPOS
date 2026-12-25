@@ -14,7 +14,8 @@ const POSConfigSettingsTab: React.FC = () => {
   const [storeName, setStoreName] = useState('');
   const [storeAddress, setStoreAddress] = useState('');
   const [storePhone, setStorePhone] = useState('');
-  const [taxRate, setTaxRate] = useState('');
+  const [taxRate, setTaxRate] = useState('0');
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [currencyCode, setCurrencyCode] = useState('GBP');
   const [maxSyncRetries, setMaxSyncRetries] = useState('3');
   const [returnWindowDays, setReturnWindowDays] = useState('30');
@@ -81,15 +82,21 @@ const POSConfigSettingsTab: React.FC = () => {
   }, []);
 
   const handleSave = async () => {
-    if (!storeName.trim()) {
-      Alert.alert(t('common.required'), t('settings.posConfig.storeNameRequired'));
+    const normalizedStoreName = storeName.trim();
+    if (!normalizedStoreName) {
+      const msg = t('settings.posConfig.storeNameRequired');
+      setSaveError(msg);
+      Alert.alert(t('common.required'), msg);
       return;
     }
-    const rate = parseFloat(taxRate);
+    const rate = taxRate.trim() === '' ? 0 : parseFloat(taxRate);
     if (isNaN(rate) || rate < 0 || rate > 100) {
-      Alert.alert(t('common.invalid'), t('settings.posConfig.taxRateInvalid'));
+      const msg = t('settings.posConfig.taxRateInvalid');
+      setSaveError(msg);
+      Alert.alert(t('common.invalid'), msg);
       return;
     }
+    setSaveError(null);
     const lockMinutes = Number(autoLockMinutes);
     if (!Number.isInteger(lockMinutes) || lockMinutes < 0 || lockMinutes > 480) {
       Alert.alert(t('common.invalid'), 'Auto-lock must be a whole number of minutes between 0 and 480');
@@ -444,6 +451,11 @@ const POSConfigSettingsTab: React.FC = () => {
       </View>
 
       {/* Save */}
+      {saveError && (
+        <View style={styles.errorBanner}>
+          <Text style={styles.errorBannerText}>{saveError}</Text>
+        </View>
+      )}
       {dirty && (
         <TouchableOpacity style={styles.saveButton} onPress={handleSave} disabled={saving}>
           {saving ? (
@@ -550,6 +562,19 @@ const styles = StyleSheet.create({
     color: lightColors.textOnPrimary,
     fontSize: typography.fontSize.md,
     fontWeight: '600',
+  },
+  errorBanner: {
+    backgroundColor: lightColors.error + '18',
+    borderColor: lightColors.error,
+    borderWidth: 1,
+    borderRadius: borderRadius.md,
+    padding: spacing.sm,
+    marginBottom: spacing.sm,
+  },
+  errorBannerText: {
+    color: lightColors.error,
+    fontSize: typography.fontSize.sm,
+    fontWeight: '500',
   },
 });
 

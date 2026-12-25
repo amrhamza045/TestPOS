@@ -2,7 +2,9 @@ import { InventoryServiceInterface, InventoryResult, InventoryUpdate, InventoryU
 import { LoggerFactory } from '../../../../shared/services/logger/LoggerFactory';
 import { withKeyedLock } from '../../../../shared/utils/keyedLock';
 import { productVariantRepository, ProductVariantRow } from '../../../catalogue/repositories/ProductVariantRepository';
+import { keyValueRepository } from '../../../../shared/repositories/KeyValueRepository';
 import { stockMovementRepository } from '../StockMovementRepository';
+import { syncEventBus } from '../../../multi-register/services/sync/SyncEventBus';
 
 type StockItem = InventoryResult['items'][number];
 
@@ -38,11 +40,29 @@ export class OfflineInventoryService implements InventoryServiceInterface {
     if (!this.initialized) {
       await this.initialize();
     }
-    const rows = await productVariantRepository.findByProductIds(productIds);
-    const seen = new Set(rows.map(r => r.product_id));
+    const rawIds = productIds.map(id => (id.startsWith('offline-') ? id.slice('offline-'.length) : id));
+    const uniqueLookupIds = Array.from(new Set([...productIds, ...rawIds]));
+    const rows = await productVariantRepository.findByProductIds(uniqueLookupIds);
     const items: StockItem[] = rows.map(toStockItem);
+    const seen = new Set(rows.map(r => r.product_id));
+
     for (const productId of productIds) {
-      if (!seen.has(productId)) items.push({ productId, quantity: 0 });
+      const rawId = productId.startsWith('offline-') ? productId.slice('offline-'.length) : productId;
+      if (rawId !== productId) {
+        const matchingRows = rows.filter(r => r.product_id === rawId);
+        for (const r of matchingRows) {
+          items.push({
+            productId,
+            variantId: `${productId}-${r.id}`,
+            quantity: r.inventory_quantity,
+            sku: r.sku || undefined,
+            updatedAt: new Date(r.updated_at),
+          });
+        }
+        if (matchingRows.length === 0) items.push({ productId, quantity: 0 });
+      } else if (!seen.has(productId)) {
+        items.push({ productId, quantity: 0 });
+      }
     }
     return { items };
   }
@@ -103,6 +123,7 @@ export class OfflineInventoryService implements InventoryServiceInterface {
           }
 
           result.successful++;
+          syncEventBus.emit('inventory:updated', { productId: update.productId, variantId: variant.id, quantity: after });
           this.logger.info(`Updated inventory for ${variant.id}: ${before} -> ${after}`);
         } catch (error) {
           result.failed++;
@@ -174,14 +195,65 @@ export class OfflineInventoryService implements InventoryServiceInterface {
     };
   }
 
-  /** Variant for an update: the named variant, or the product's first variant. */
+  /**
+   * Variant for an update: the named variant, or the product's first variant.
+   * Accepts both raw SQLite IDs (`local-...`, `var-...`) and mapper-prefixed
+   * IDs (`offline-local-...`, `offline-local-...-var-...`). Also backfills a
+   * missing product_variants row from `offline_local_products` when present.
+   */
   private async resolveVariant(productId: string, variantId?: string): Promise<ProductVariantRow | null> {
-    if (variantId) {
-      const row = await productVariantRepository.findById(variantId);
-      return row && row.product_id === productId ? row : null;
+    const rawProductId = productId.startsWith('offline-') ? productId.slice('offline-'.length) : productId;
+    const rawVariantId = variantId && variantId.startsWith(`${productId}-`) ? variantId.slice(productId.length + 1) : variantId;
+
+    const candidatePairs: Array<{ pid: string; vid?: string }> = [{ pid: productId, vid: variantId }];
+    if (rawProductId !== productId || rawVariantId !== variantId) {
+      candidatePairs.push({ pid: rawProductId, vid: rawVariantId });
     }
-    const rows = await productVariantRepository.findByProductIds([productId]);
-    return rows[0] ?? null;
+
+    for (const pair of candidatePairs) {
+      if (pair.vid) {
+        const row = await productVariantRepository.findById(pair.vid);
+        if (row && row.product_id === pair.pid) return row;
+      } else {
+        const rows = await productVariantRepository.findByProductIds([pair.pid]);
+        if (rows[0]) return rows[0];
+      }
+    }
+
+    const raw = await keyValueRepository.getItem('offline_local_products');
+    if (raw) {
+      const products = JSON.parse(raw) as Array<{
+        id: string;
+        variants?: Array<{ id?: string; title?: string; sku?: string; barcode?: string; price?: number; trackInventory?: boolean }>;
+      }>;
+      const product = products.find(p => p.id === productId || p.id === rawProductId);
+      const match =
+        rawVariantId || variantId ? product?.variants?.find(v => v.id === variantId || v.id === rawVariantId) : product?.variants?.[0];
+      if (product && match) {
+        const idToInsert = match.id || rawVariantId || variantId || `${product.id}-default`;
+        await productVariantRepository.upsertMany(
+          [
+            {
+              id: idToInsert,
+              productId: product.id,
+              title: match.title ?? 'Default',
+              sku: match.sku || null,
+              barcode: match.barcode || null,
+              price: Number(match.price) || 0,
+              inventoryQuantity: 0,
+              trackInventory: match.trackInventory ?? true,
+              taxable: true,
+              isAvailable: true,
+              position: 0,
+            },
+          ],
+          { preserveStock: true }
+        );
+        return await productVariantRepository.findById(idToInsert);
+      }
+    }
+
+    return null;
   }
 }
 
