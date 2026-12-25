@@ -3,17 +3,21 @@ import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Alert } from 'rea
 import { useTheme } from '../../../shared/contexts/ThemeProvider';
 import { useTranslate } from '../../../shared/hooks/useTranslate';
 import { availableLanguages } from '../../../shared/locales/i18n';
-import { keyValueRepository } from '../../../shared/repositories/KeyValueRepository';
+import {
+  DATE_FORMAT_OPTIONS,
+  DATE_FORMAT_STORAGE_KEY,
+  TIME_FORMAT_OPTIONS,
+  TIME_FORMAT_STORAGE_KEY,
+  DateFormatOption,
+  TimeFormatOption,
+  loadDateTimePreferences,
+  setDateFormatPreference,
+  setTimeFormatPreference,
+} from '../../../shared/utils/dateTimeFormat';
 import { spacing, borderRadius, typography, elevation } from '../../../shared/utils/theme';
 
-export const DATE_FORMAT_STORAGE_KEY = 'app.dateFormat';
-export const TIME_FORMAT_STORAGE_KEY = 'app.timeFormat';
-
-export type DateFormatOption = 'DD/MM/YYYY' | 'MM/DD/YYYY' | 'YYYY-MM-DD';
-export type TimeFormatOption = '12h' | '24h';
-
-const DATE_FORMAT_OPTIONS: DateFormatOption[] = ['DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD'];
-const TIME_FORMAT_OPTIONS: TimeFormatOption[] = ['12h', '24h'];
+export { DATE_FORMAT_STORAGE_KEY, TIME_FORMAT_STORAGE_KEY };
+export type { DateFormatOption, TimeFormatOption };
 
 const GenericSettingsTab = () => {
   const { colors } = useTheme();
@@ -30,17 +34,10 @@ const GenericSettingsTab = () => {
   // Load persisted date & time preferences
   useEffect(() => {
     let mounted = true;
-    Promise.all([
-      keyValueRepository.getItem(DATE_FORMAT_STORAGE_KEY).catch(() => null),
-      keyValueRepository.getItem(TIME_FORMAT_STORAGE_KEY).catch(() => null),
-    ]).then(([storedDate, storedTime]) => {
+    loadDateTimePreferences().then(prefs => {
       if (!mounted) return;
-      if (storedDate && DATE_FORMAT_OPTIONS.includes(storedDate as DateFormatOption)) {
-        setDateFormat(storedDate as DateFormatOption);
-      }
-      if (storedTime && TIME_FORMAT_OPTIONS.includes(storedTime as TimeFormatOption)) {
-        setTimeFormat(storedTime as TimeFormatOption);
-      }
+      setDateFormat(prefs.dateFormat);
+      setTimeFormat(prefs.timeFormat);
     });
     return () => {
       mounted = false;
@@ -60,12 +57,12 @@ const GenericSettingsTab = () => {
 
   const handleDateFormatChange = useCallback(async (format: DateFormatOption) => {
     setDateFormat(format);
-    await keyValueRepository.setItem(DATE_FORMAT_STORAGE_KEY, format).catch(() => {});
+    await setDateFormatPreference(format);
   }, []);
 
   const handleTimeFormatChange = useCallback(async (format: TimeFormatOption) => {
     setTimeFormat(format);
-    await keyValueRepository.setItem(TIME_FORMAT_STORAGE_KEY, format).catch(() => {});
+    await setTimeFormatPreference(format);
   }, []);
 
   return (

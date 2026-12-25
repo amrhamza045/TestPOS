@@ -8,7 +8,11 @@ describe('MoreMenuComposer', () => {
 
     const cashierItems = composeMoreMenu({ userRole: 'cashier', platform: ECommercePlatform.SHOPIFY, capabilities: caps });
     expect(cashierItems.some(i => i.key === 'Settings')).toBe(false);
+    expect(cashierItems.some(i => i.key === 'Refund')).toBe(false);
+    expect(cashierItems.some(i => i.key === 'Exchange')).toBe(false);
     expect(cashierItems.some(i => i.key === 'OrderHistory')).toBe(true);
+    const cashierCustomers = cashierItems.find(i => i.key === 'Customers');
+    expect(cashierCustomers?.status).toBe('enabled');
 
     const adminItems = composeMoreMenu({ userRole: 'admin', platform: ECommercePlatform.SHOPIFY, capabilities: caps });
     expect(adminItems.some(i => i.key === 'Settings')).toBe(true);

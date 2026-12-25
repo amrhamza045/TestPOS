@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslate } from '../../../shared/hooks/useTranslate';
+import { useDateTimeFormat } from '../../../shared/hooks/useDateTimeFormat';
 import { formatMoney } from '../../../shared/utils/money';
 import { spacing } from '../../../shared/utils/theme';
 import type { InventoryAlertRow, InventoryTabReport, StockMovementEntry } from '../services/reportTypes';
@@ -23,6 +24,7 @@ interface InventoryReportTabProps {
 
 export const InventoryReportTab: React.FC<InventoryReportTabProps> = ({ report, currencyCode }) => {
   const { t } = useTranslate();
+  const { formatDate } = useDateTimeFormat();
   const kpiColumns = useReportKpiColumns();
   const fmt = (value: number) => formatMoney(value, currencyCode);
 
@@ -72,7 +74,7 @@ export const InventoryReportTab: React.FC<InventoryReportTabProps> = ({ report, 
       key: 'date',
       label: t('reporting.table.date'),
       minWidth: 96,
-      render: r => new Date(r.createdAt).toLocaleDateString(),
+      render: r => formatDate(r.createdAt),
       sortValue: r => r.createdAt,
     },
     {

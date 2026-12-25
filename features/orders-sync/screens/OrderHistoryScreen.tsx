@@ -2,6 +2,8 @@ import React, { useState, useCallback } from 'react';
 import { receiptDetailLines } from '../../apparel/domain/receiptLines';
 import { receiptDiscountLines } from '../../pricing/domain/receiptPricing';
 import { useTranslate } from '../../../shared/hooks/useTranslate';
+import { formatDate as formatDisplayDate } from '../../../shared/utils/dateTimeFormat';
+import { useDateTimeFormat } from '../../../shared/hooks/useDateTimeFormat';
 import { View, Text, Alert, RefreshControl, Platform } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
@@ -34,7 +36,7 @@ import { getFiscalAuthorityAdapter } from '../../fiscal/services/authorities/get
 interface OrderHistoryScreenProps extends MoreStackScreenProps<'OrderHistory'> {}
 
 const formatDate = (timestamp: number): string => {
-  return new Date(timestamp).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  return formatDisplayDate(timestamp);
 };
 
 const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = () => {
@@ -45,6 +47,7 @@ const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = () => {
   const logger = useLogger('OrderHistoryScreen');
   const currency = useCurrency();
   const { t } = useTranslate();
+  useDateTimeFormat();
 
   const {
     orders,

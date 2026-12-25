@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslate } from '../../../shared/hooks/useTranslate';
+import { useDateTimeFormat } from '../../../shared/hooks/useDateTimeFormat';
 import { formatMoney } from '../../../shared/utils/money';
 import { spacing } from '../../../shared/utils/theme';
 import type {
@@ -31,6 +32,7 @@ interface FinanceOpsReportTabProps {
 
 export const FinanceOpsReportTab: React.FC<FinanceOpsReportTabProps> = ({ report, currencyCode }) => {
   const { t } = useTranslate();
+  const { formatDate } = useDateTimeFormat();
   const kpiColumns = useReportKpiColumns();
   const fmt = (value: number) => formatMoney(value, currencyCode);
 
@@ -202,7 +204,7 @@ export const FinanceOpsReportTab: React.FC<FinanceOpsReportTabProps> = ({ report
       key: 'start',
       label: t('reporting.table.date'),
       minWidth: 100,
-      render: r => new Date(r.startTime).toLocaleDateString(),
+      render: r => formatDate(r.startTime),
       sortValue: r => r.startTime,
     },
     {
@@ -246,7 +248,7 @@ export const FinanceOpsReportTab: React.FC<FinanceOpsReportTabProps> = ({ report
       key: 'date',
       label: t('reporting.table.date'),
       minWidth: 100,
-      render: r => new Date(r.createdAt).toLocaleDateString(),
+      render: r => formatDate(r.createdAt),
       sortValue: r => r.createdAt,
     },
     {

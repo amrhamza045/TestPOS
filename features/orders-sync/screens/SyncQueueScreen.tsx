@@ -5,9 +5,11 @@ import { lightColors, spacing, typography, borderRadius, elevation } from '../..
 import { formatMoney } from '../../../shared/utils/money';
 import { useSyncQueue, SyncQueueOrder } from '../hooks/useSyncQueue';
 import { useCurrency } from '../../platform-clients/hooks/useCurrency';
+import { useDateTimeFormat } from '../../../shared/hooks/useDateTimeFormat';
 
 const SyncQueueScreen: React.FC = () => {
   const currency = useCurrency();
+  const { formatDateTime } = useDateTimeFormat();
   const { orders, totalCount, failedCount, isLoading, loadError, isProcessing, retryOrder, retryAll, discardOrder, refresh } =
     useSyncQueue();
 
@@ -87,12 +89,7 @@ const SyncQueueScreen: React.FC = () => {
   };
 
   const formatTime = (date: Date) => {
-    return date.toLocaleString(undefined, {
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
+    return formatDateTime(date);
   };
 
   const renderOrderItem = ({ item }: { item: SyncQueueOrder }) => {

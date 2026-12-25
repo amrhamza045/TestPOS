@@ -23,6 +23,7 @@ import { localCustomerService } from '../services/customer/LocalCustomerService'
 import { loyaltyService } from '../services/loyalty/LoyaltyService';
 import { storeCreditService } from '../services/customer/StoreCreditService';
 import { useAuthContext } from '../../authentication/contexts/AuthProvider';
+import { permissionService } from '../../authentication/services/permissions/PermissionService';
 import type { MoreStackScreenProps } from '../../../app/navigation/types';
 
 type Props = MoreStackScreenProps<'CustomerProfile'>;
@@ -31,6 +32,9 @@ const CustomerProfileScreen: React.FC = () => {
   const route = useRoute<Props['route']>();
   const { user } = useAuthContext();
   const currency = useCurrency();
+  const canEditCustomer = permissionService.canByRole(user?.role, 'customer:edit');
+  const canAdjustLoyalty = permissionService.canByRole(user?.role, 'loyalty:adjust');
+  const canIssueStoreCredit = permissionService.canByRole(user?.role, 'store_credit:issue');
 
   const { email } = route.params;
   const { customer, orderHistory, loyaltyBalance, storeCreditDollars, isLoading, reload } = useCustomerProfile(email);
@@ -160,10 +164,12 @@ const CustomerProfileScreen: React.FC = () => {
                 </View>
               ) : null}
               {customer?.notes ? <Text style={styles.profileNotes}>{customer.notes}</Text> : null}
-              <TouchableOpacity onPress={startEdit} style={styles.editLink}>
-                <MaterialIcons name="edit" size={14} color={lightColors.primary} />
-                <Text style={styles.editLinkText}>Edit profile</Text>
-              </TouchableOpacity>
+              {canEditCustomer && (
+                <TouchableOpacity onPress={startEdit} style={styles.editLink}>
+                  <MaterialIcons name="edit" size={14} color={lightColors.primary} />
+                  <Text style={styles.editLinkText}>Edit profile</Text>
+                </TouchableOpacity>
+              )}
             </>
           )}
         </View>
@@ -185,9 +191,11 @@ const CustomerProfileScreen: React.FC = () => {
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Loyalty Points</Text>
-          <TouchableOpacity onPress={() => setShowLoyaltyAdj(v => !v)}>
-            <Text style={styles.actionLink}>Adjust</Text>
-          </TouchableOpacity>
+          {canAdjustLoyalty && (
+            <TouchableOpacity onPress={() => setShowLoyaltyAdj(v => !v)}>
+              <Text style={styles.actionLink}>Adjust</Text>
+            </TouchableOpacity>
+          )}
         </View>
         <Text style={styles.balanceValue}>{loyaltyBalance?.points ?? 0} pts</Text>
         <Text style={styles.balanceSub}>≈ {formatMoney((loyaltyBalance?.valueInCents ?? 0) / 100, currency.code)} value</Text>
@@ -218,9 +226,11 @@ const CustomerProfileScreen: React.FC = () => {
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Store Credit</Text>
-          <TouchableOpacity onPress={() => setShowCreditIssue(v => !v)}>
-            <Text style={styles.actionLink}>Issue</Text>
-          </TouchableOpacity>
+          {canIssueStoreCredit && (
+            <TouchableOpacity onPress={() => setShowCreditIssue(v => !v)}>
+              <Text style={styles.actionLink}>Issue</Text>
+            </TouchableOpacity>
+          )}
         </View>
         <Text style={styles.balanceValue}>{formatMoney(storeCreditDollars, currency.code)}</Text>
 

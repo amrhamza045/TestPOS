@@ -1,4 +1,5 @@
 import { Platform, Share } from 'react-native';
+import { formatDateTime } from '../../../shared/utils/dateTimeFormat';
 
 export interface PdfDeliveryResult {
   delivered: boolean;
@@ -78,7 +79,7 @@ export function buildReportPdfHtml(options: PdfReportOptions): string {
   const body = rows.slice(1);
   const dir = isRtl ? 'rtl' : 'ltr';
   const textAlign = isRtl ? 'right' : 'left';
-  const generatedAt = new Date().toLocaleString(language);
+  const generatedAt = formatDateTime(new Date());
 
   const headerHtml = header.map(col => `<th>${escapeHtml(col)}</th>`).join('');
   const bodyHtml = body

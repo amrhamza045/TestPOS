@@ -5,6 +5,7 @@ import { lightColors, spacing, typography, borderRadius } from '../../../shared/
 import { formatMoney } from '../../../shared/utils/money';
 import { DailyReportData } from '../hooks/useDailyReport';
 import { useCurrency } from '../../platform-clients/hooks/useCurrency';
+import { useDateTimeFormat } from '../../../shared/hooks/useDateTimeFormat';
 
 interface ReportModalProps {
   visible: boolean;
@@ -22,6 +23,7 @@ const ReportRow: React.FC<{ label: string; value: string; highlight?: boolean }>
 
 export const ReportModal: React.FC<ReportModalProps> = ({ visible, report, onClose, onPrint }) => {
   const currency = useCurrency();
+  const { formatDate, formatTime } = useDateTimeFormat();
 
   const paymentEntries = report ? Object.entries(report.summary.paymentBreakdown) : [];
 
@@ -30,11 +32,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({ visible, report, onClo
       <View style={styles.modalOverlay}>
         <View style={styles.reportModalContent}>
           <Text style={styles.modalTitle}>Shift Report</Text>
-          {report && (
-            <Text style={styles.modalDate}>
-              {report.date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
-            </Text>
-          )}
+          {report && <Text style={styles.modalDate}>{formatDate(report.date)}</Text>}
 
           <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
             {report && (
@@ -88,16 +86,8 @@ export const ReportModal: React.FC<ReportModalProps> = ({ visible, report, onClo
                     <Text style={styles.sectionTitle}>Shift</Text>
                     <View style={styles.reportSummary}>
                       <ReportRow label="Cashier" value={report.shift.cashierName} />
-                      <ReportRow
-                        label="Opened"
-                        value={new Date(report.shift.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                      />
-                      {report.shift.endTime && (
-                        <ReportRow
-                          label="Closed"
-                          value={new Date(report.shift.endTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                        />
-                      )}
+                      <ReportRow label="Opened" value={formatTime(report.shift.startTime)} />
+                      {report.shift.endTime && <ReportRow label="Closed" value={formatTime(report.shift.endTime)} />}
                       <ReportRow label="Opening Cash" value={formatMoney(report.shift.openingCash, currency.code)} />
                       {report.shift.closingCash !== null && (
                         <ReportRow label="Closing Cash" value={formatMoney(report.shift.closingCash, currency.code)} />

@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, FlatList, ActivityIndicator, StyleSheet } from 'react-native';
 import { lightColors, spacing, typography, borderRadius, elevation } from '../../../shared/utils/theme';
 import { formatMoney } from '../../../shared/utils/money';
+import { useDateTimeFormat } from '../../../shared/hooks/useDateTimeFormat';
 import { RefundRecord } from '../services/refunds/RefundService';
 
 function getStatusColor(status: string): string {
@@ -23,6 +24,7 @@ interface RefundHistoryListProps {
 
 /** Refund history section — status-badge list of past refund records. */
 export const RefundHistoryList: React.FC<RefundHistoryListProps> = ({ history, isLoading, currencyCode }) => {
+  const { formatDateTime } = useDateTimeFormat();
   const renderItem = ({ item }: { item: RefundRecord }) => {
     const statusColor = getStatusColor(item.status);
     return (
@@ -36,7 +38,7 @@ export const RefundHistoryList: React.FC<RefundHistoryListProps> = ({ history, i
         </View>
         <Text style={styles.historyAmount}>{formatMoney(item.amount, currencyCode)}</Text>
         <Text style={styles.historyMeta}>
-          {item.timestamp.toLocaleString()} · {item.source}
+          {formatDateTime(item.timestamp)} · {item.source}
         </Text>
         {item.reason && <Text style={styles.historyReason}>{item.reason}</Text>}
       </View>

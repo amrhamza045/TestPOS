@@ -174,6 +174,7 @@ const OnboardingScreen: React.FC = () => {
       storeName: config.storeName.trim(),
       storeAddress: config.storeAddress.trim(),
       taxRate,
+      currencyCode: config.currency,
       currencySymbol: getCurrencySymbol(config.currency),
     });
     // Seed the offline catalogue so the categories/products entered here

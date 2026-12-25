@@ -23,6 +23,7 @@ import { queueManager } from './shared/services/queue/QueueManager';
 import { fiscalTransmissionDrainer } from './features/fiscal/services/FiscalTransmissionDrainer';
 import { backgroundSyncService } from './features/orders-sync/services/sync/BackgroundSyncService';
 import { loyaltyExpiryJob } from './features/customers/services/loyalty/LoyaltyExpiryJob';
+import { loadDateTimePreferences } from './shared/utils/dateTimeFormat';
 import { posConfig } from './features/platform-clients/services/config/POSConfigService';
 import { authConfig } from './features/authentication/services/auth/AuthConfigService';
 import { instoreApiConfig } from './features/multi-register/services/InstoreApiConfig';
@@ -136,6 +137,9 @@ const AppContent = () => {
           err instanceof Error ? err : new Error(String(err))
         );
       });
+
+    // Load saved date/time display format preferences
+    void loadDateTimePreferences();
 
     // Load auth method config (primary method, allowed methods)
     authConfig.load().catch(err => {

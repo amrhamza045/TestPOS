@@ -15,10 +15,13 @@ const baseProps = {
 };
 
 describe('UserFormModal', () => {
-  it('renders the add-user title, role options and PIN entry', async () => {
+  it('renders the add-user title, two role options and PIN entry', async () => {
     const tree = await renderUi(<UserFormModal {...baseProps} />);
     expect(hasText(tree, 'Add New User')).toBe(true);
-    expect(hasText(tree, 'Administrator')).toBe(true);
+    expect(hasText(tree, 'Management')).toBe(true);
+    expect(hasText(tree, 'Cashier')).toBe(true);
+    expect(hasText(tree, 'Administrator')).toBe(false);
+    expect(hasText(tree, 'Manager')).toBe(false);
     expect(hasText(tree, 'PIN * (6 digits)')).toBe(true);
     expect(hasText(tree, 'Create')).toBe(true);
   });
@@ -36,8 +39,8 @@ describe('UserFormModal', () => {
     const nameInput = tree.root.findAll(n => n.type === 'TextInput')[0];
     nameInput.props.onChangeText('Bob');
     expect(onFormChange).toHaveBeenCalledWith({ ...EMPTY_USER_FORM, name: 'Bob' });
-    await pressByText(tree, 'Manager');
-    expect(onFormChange).toHaveBeenCalledWith({ ...EMPTY_USER_FORM, role: 'manager' });
+    await pressByText(tree, 'Management');
+    expect(onFormChange).toHaveBeenCalledWith({ ...EMPTY_USER_FORM, role: 'admin' });
   });
 
   it('fires onCancel and onSubmit', async () => {
