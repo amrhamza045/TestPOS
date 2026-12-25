@@ -52,15 +52,18 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
 
         <Text style={styles.inputLabel}>Role *</Text>
         <View style={styles.roleSelector}>
-          {USER_ROLES.map(role => (
-            <TouchableOpacity
-              key={role.value}
-              style={[styles.roleOption, formData.role === role.value && styles.roleOptionSelected]}
-              onPress={() => onFormChange({ ...formData, role: role.value })}
-            >
-              <Text style={[styles.roleOptionText, formData.role === role.value && styles.roleOptionTextSelected]}>{role.label}</Text>
-            </TouchableOpacity>
-          ))}
+          {USER_ROLES.map(role => {
+            const selected = formData.role === role.value || (role.value === 'admin' && formData.role === 'manager');
+            return (
+              <TouchableOpacity
+                key={role.value}
+                style={[styles.roleOption, selected && styles.roleOptionSelected]}
+                onPress={() => onFormChange({ ...formData, role: role.value })}
+              >
+                <Text style={[styles.roleOptionText, selected && styles.roleOptionTextSelected]}>{role.label}</Text>
+              </TouchableOpacity>
+            );
+          })}
         </View>
 
         <Text style={styles.inputLabel}>Platform User ID (for e-commerce sync)</Text>

@@ -150,7 +150,8 @@ const MORE_MENU_DEFINITIONS = {
     color: '#9C27B0',
     capabilityKey: undefined as CapabilityFeatureKey | undefined,
     requiresAdapterReady: false,
-    actionKey: 'customer:edit' as string | undefined,
+    // Cashiers can open Customers to look up a shopper; edits/adjustments are gated in the services.
+    actionKey: undefined as string | undefined,
   },
   Procurement: {
     label: 'Purchases',

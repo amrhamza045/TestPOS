@@ -3,10 +3,13 @@ import { UserRole } from '../../authentication/hooks/useUsers';
 export const PIN_LENGTH = 6;
 
 export const USER_ROLES: { value: UserRole; label: string }[] = [
-  { value: 'admin', label: 'Administrator' },
-  { value: 'manager', label: 'Manager' },
+  { value: 'admin', label: 'Management' },
   { value: 'cashier', label: 'Cashier' },
 ];
+
+export function getRoleLabel(role: UserRole): string {
+  return role === 'admin' || role === 'manager' ? 'Management' : 'Cashier';
+}
 
 export interface UserFormData {
   name: string;

@@ -22,10 +22,10 @@ const baseProps = {
 };
 
 describe('UserCard', () => {
-  it('renders name, role label and email', async () => {
+  it('renders name, Management role label for legacy manager, and email', async () => {
     const tree = await renderUi(<UserCard {...baseProps} />);
     expect(hasText(tree, 'Alice')).toBe(true);
-    expect(hasText(tree, 'Manager')).toBe(true);
+    expect(hasText(tree, 'Management')).toBe(true);
     expect(hasText(tree, 'alice@example.com')).toBe(true);
     expect(hasText(tree, 'Disable')).toBe(true);
   });
