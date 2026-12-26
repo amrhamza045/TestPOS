@@ -428,7 +428,9 @@
       "usersDescription": "Gérer les comptes du personnel et les rôles",
       "aboutTitle": "À propos du mode hors ligne",
       "aboutText": "• Toutes les données sont stockées localement sur cet appareil\n• Aucune connexion internet requise pour le fonctionnement\n• Les produits peuvent être ajoutés au panier et les commandes complétées\n• Rôles utilisateur : Admin, Manager, Caissier, Personnel de service\n• Les données persistent entre les redémarrages de l'app",
-      "backToOverview": "← Retour à l'aperçu"
+      "backToOverview": "← Retour à l'aperçu",
+      "backup": "Sauvegarde et restauration",
+      "backupDescription": "Exporter les données locales ou restaurer depuis une sauvegarde"
     },
     "receipt": {
       "printerModel": "Modèle d'imprimante",

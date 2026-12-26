@@ -3,13 +3,14 @@ import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-nati
 import ProductManagementTab from './ProductManagementTab';
 import CategoryManagementTab from './CategoryManagementTab';
 import UsersSettingsTab from './UsersSettingsTab';
+import { BackupRestoreSection } from '../components/BackupRestoreSection';
 import { useTranslate } from '../../../shared/hooks/useTranslate';
 import { useAuthContext } from '../../authentication/contexts/AuthProvider';
 import { PermissionGate } from '../../authentication/components/PermissionGate';
 import { permissionService } from '../../authentication/services/permissions/PermissionService';
 import { elevation, lightColors, semanticColors } from '../../../shared/utils/theme';
 
-type OfflineSection = 'overview' | 'products' | 'categories' | 'users';
+type OfflineSection = 'overview' | 'products' | 'categories' | 'users' | 'backup';
 
 const OfflineManagementTab: React.FC = () => {
   const { t } = useTranslate();
@@ -42,6 +43,14 @@ const OfflineManagementTab: React.FC = () => {
             <Text style={styles.menuDescription}>{t('settings.offline.usersDescription')}</Text>
           </TouchableOpacity>
         )}
+
+        {canManageUsers && (
+          <TouchableOpacity style={styles.menuCard} onPress={() => setActiveSection('backup')}>
+            <Text style={styles.menuIcon}>💾</Text>
+            <Text style={styles.menuTitle}>{t('settings.offline.backup')}</Text>
+            <Text style={styles.menuDescription}>{t('settings.offline.backupDescription')}</Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       <View style={styles.infoBox}>
@@ -67,6 +76,11 @@ const OfflineManagementTab: React.FC = () => {
       {activeSection === 'users' && (
         <PermissionGate action="user:edit">
           <UsersSettingsTab />
+        </PermissionGate>
+      )}
+      {activeSection === 'backup' && (
+        <PermissionGate action="user:edit">
+          <BackupRestoreSection />
         </PermissionGate>
       )}
     </View>
