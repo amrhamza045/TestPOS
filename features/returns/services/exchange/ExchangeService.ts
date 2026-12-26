@@ -48,8 +48,12 @@ export interface ExchangeConfirmResult {
   blockedOrderItemIds?: string[];
   newOrderId?: string;
   returnIds?: string[];
-  /** Store credit still owed to the customer when the return exceeds the new order (netDue < 0) */
+  /** Cash refund owed to the customer when the return exceeds the new order (netDue < 0) */
   creditOwed?: number;
+  /** Refund record id created when the cash difference owed was recorded */
+  cashRefundId?: string;
+  /** False when a cash refund was owed but could not be recorded automatically */
+  cashRefundRecorded?: boolean;
   error?: string;
 }
 
@@ -339,6 +343,36 @@ export class ExchangeService {
 
       const creditOwed = session.netDue < -0.005 ? roundMoney(-session.netDue) : 0;
 
+      // Option A: record the difference owed on a cheaper exchange as a cash refund.
+      let cashRefundId: string | undefined;
+      let cashRefundRecorded: boolean | undefined;
+      if (creditOwed > 0) {
+        try {
+          const refundResult = await this.returnService.processRefund(
+            session.originalOrderId,
+            {
+              amount: creditOwed,
+              reason: 'Exchange price difference refund (cash)',
+            },
+            undefined,
+            { forReturn: true }
+          );
+          cashRefundRecorded = refundResult.success;
+          if (refundResult.success) {
+            cashRefundId = refundResult.refundId;
+          } else {
+            this.logger.warn({
+              message: `Exchange completed but cash refund of ${creditOwed} failed for order ${session.originalOrderId}: ${refundResult.error ?? 'unknown error'}`,
+            });
+          }
+        } catch (refundErr) {
+          cashRefundRecorded = false;
+          this.logger.warn({
+            message: `Exchange completed but cash refund of ${creditOwed} threw for order ${session.originalOrderId}: ${refundErr instanceof Error ? refundErr.message : String(refundErr)}`,
+          });
+        }
+      }
+
       await auditLogService.log('exchange:completed', {
         userId: cashierId,
         userName: cashierName,
@@ -351,11 +385,13 @@ export class ExchangeService {
           newItemsTotal: session.newItemsTotal,
           netDue: session.netDue,
           creditOwed,
+          cashRefundId,
+          cashRefundRecorded,
           approvedByUserId: authorization?.approvedByUserId,
         },
       });
 
-      return { success: true, newOrderId, returnIds: returnResult.returnIds, creditOwed };
+      return { success: true, newOrderId, returnIds: returnResult.returnIds, creditOwed, cashRefundId, cashRefundRecorded };
     } catch (err) {
       this.logger.error({ message: 'Exchange confirmation failed' }, err instanceof Error ? err : new Error(String(err)));
       return { success: false, error: err instanceof Error ? err.message : 'Exchange failed' };

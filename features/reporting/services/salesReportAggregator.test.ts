@@ -187,6 +187,59 @@ describe('salesReportAggregator', () => {
     });
   });
 
+  it('reports net revenue 60 and cash net 60 for a cheaper exchange (sale 100 cash, swap 60)', () => {
+    const orders: OrderRow[] = [
+      makeOrder({
+        id: 'orig-100',
+        total: 100,
+        tax: 0,
+        subtotal: 100,
+        payment_method: 'cash',
+        payments_json: JSON.stringify([{ method: 'cash', amount: 100 }]),
+      }),
+      makeOrder({
+        id: 'exch-60',
+        total: 60,
+        tax: 0,
+        subtotal: 60,
+        payment_method: 'store_credit',
+        payments_json: JSON.stringify([{ method: 'store_credit', amount: 60 }]),
+      }),
+    ];
+    const returns: ReturnRow[] = [
+      makeReturn({
+        id: 'ret-exch-60',
+        order_id: 'orig-100',
+        refund_amount: 100,
+        exchange_order_id: 'exch-60',
+        processed_by: 'c1',
+      }),
+    ];
+
+    const metrics = normalizeOrders(orders, buildExchangeOrderIdSet(returns), 'EGP');
+    const ext = computeExtendedSalesSummary(metrics, returns, [], 'EGP');
+    expect(ext.totalSales).toBe(100);
+    expect(ext.totalRefunds).toBe(40);
+    expect(ext.netRevenueAfterRefunds).toBe(60);
+    expect(ext.exchangeOrderCount).toBe(1);
+    expect(ext.exchangeCreditApplied).toBe(60);
+
+    const payments = computePaymentBreakdown(metrics, returns, 'EGP');
+    expect(payments.find(p => p.method === 'cash')).toMatchObject({
+      total: 100,
+      refundedTotal: 40,
+      netTotal: 60,
+    });
+
+    const cashiers = computeByCashier(metrics, returns, 'EGP');
+    expect(cashiers[0]).toMatchObject({
+      orderCount: 1,
+      totalSales: 100,
+      refundTotal: 40,
+      netAfterRefunds: 60,
+    });
+  });
+
   it('deducts refund of an exchange-received item from the original payment method on the same day', () => {
     const orders: OrderRow[] = [
       makeOrder({
