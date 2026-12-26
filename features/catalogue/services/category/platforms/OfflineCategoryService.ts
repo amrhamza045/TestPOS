@@ -25,6 +25,8 @@ export class OfflineCategoryService implements CategoryServiceInterface {
       if (storedCategories) {
         this.categories = JSON.parse(storedCategories);
         this.logger.info(`Loaded ${this.categories.length} categories from local storage`);
+      } else {
+        this.categories = [];
       }
 
       this.initialized = true;

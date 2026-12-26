@@ -45,6 +45,8 @@ export class OfflineProductService implements PlatformProductServiceInterface {
       if (storedProducts) {
         this.products = (JSON.parse(storedProducts) as Product[]).map(stripStock);
         this.logger.info(`Loaded ${this.products.length} products from local storage`);
+      } else {
+        this.products = [];
       }
 
       this.initialized = true;
