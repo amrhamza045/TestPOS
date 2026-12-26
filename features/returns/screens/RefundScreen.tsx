@@ -47,13 +47,22 @@ const RefundScreen: React.FC<ReturnsScreenProps> = ({ onGoBack }) => {
   const { user } = useAuthContext();
   const [refundType, setRefundType] = useState<'payment' | 'ecommerce' | 'return'>('return');
   const [orderId, setOrderId] = useState(preloadedOrderId);
+  const [preApprovedOrderId, setPreApprovedOrderId] = useState<string | null>(isPreApproved && preloadedOrderId ? preloadedOrderId : null);
 
   useEffect(() => {
     if (preloadedOrderId) {
       setRefundType('return');
       setOrderId(preloadedOrderId);
+      setPreApprovedOrderId(isPreApproved ? preloadedOrderId : null);
     }
-  }, [preloadedOrderId]);
+  }, [preloadedOrderId, isPreApproved]);
+
+  const handleSelectRefundType = (nextType: 'payment' | 'ecommerce' | 'return') => {
+    if (nextType !== refundType) {
+      setPreApprovedOrderId(null);
+    }
+    setRefundType(nextType);
+  };
   const [transactionId, setTransactionId] = useState('');
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
@@ -136,6 +145,7 @@ const RefundScreen: React.FC<ReturnsScreenProps> = ({ onGoBack }) => {
   /** Shared outcome handling for a return attempt, with or without a manager override. */
   const finishReturn = async (result: ProcessReturnResult) => {
     if (result.success) {
+      setPreApprovedOrderId(null);
       setSuccessMsg(
         `Return processed. ${result.returnIds.length} item(s) returned${issueRefund ? ` with refund of ${formatMoney(result.totalRefund, currency.code)}` : ''}.`
       );
@@ -179,9 +189,9 @@ const RefundScreen: React.FC<ReturnsScreenProps> = ({ onGoBack }) => {
       return;
     }
 
-    // Skip a second PIN prompt when manager approval was already verified
-    // in Order History for this exact preloaded order.
-    const alreadyApproved = isPreApproved && !!preloadedOrderId && orderId === preloadedOrderId;
+    // Skip a second PIN prompt only once, for the exact preloaded order in
+    // return mode. Cleared after the return completes or if refund type changes.
+    const alreadyApproved = !!preApprovedOrderId && refundType === 'return' && orderId === preApprovedOrderId;
     if (!alreadyApproved) {
       const approved = await requestApproval('refund:process');
       if (!approved) {
@@ -345,19 +355,19 @@ const RefundScreen: React.FC<ReturnsScreenProps> = ({ onGoBack }) => {
         <Button
           title="Return with Refund"
           variant={refundType === 'return' ? 'primary' : 'outline'}
-          onPress={() => setRefundType('return')}
+          onPress={() => handleSelectRefundType('return')}
           style={styles.typeButton}
         />
         <Button
           title="E-commerce Refund"
           variant={refundType === 'ecommerce' ? 'primary' : 'outline'}
-          onPress={() => setRefundType('ecommerce')}
+          onPress={() => handleSelectRefundType('ecommerce')}
           style={styles.typeButton}
         />
         <Button
           title="Payment Refund"
           variant={refundType === 'payment' ? 'primary' : 'outline'}
-          onPress={() => setRefundType('payment')}
+          onPress={() => handleSelectRefundType('payment')}
           style={styles.typeButton}
         />
       </View>
