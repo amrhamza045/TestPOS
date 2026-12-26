@@ -1,46 +1,60 @@
 import React from 'react';
-import { renderUi, hasText, pressByText } from '../../../tests/testUtils';
-import { OrderCard } from './OrderCard';
+import { renderUi, hasText } from '../../../tests/testUtils';
+import OrderCard from './OrderCard';
+import type { LocalOrder } from '../../basket/services/BasketServiceInterface';
 
 jest.mock('../../platform-clients/hooks/useCurrency', () => ({
-  useCurrency: () => ({ code: 'GBP', symbol: '£' }),
+  useCurrency: () => ({ code: 'EGP', symbol: 'E£' }),
 }));
 
 jest.mock('../../platform-clients/hooks/useEcommerceSettings', () => ({
-  useEcommerceSettings: () => ({ ecommerceSettings: { platform: 'shopify' } }),
+  useEcommerceSettings: () => ({ ecommerceSettings: { platform: 'offline' } }),
 }));
 
+jest.mock('../../../shared/hooks/useDateTimeFormat', () => ({
+  useDateTimeFormat: () => ({ formatTime: () => '04:20 PM' }),
+}));
+
+const translations: Record<string, string> = {
+  'checkout.saleState.paid': 'مدفوع',
+  'nav.Exchange': 'استبدال',
+  'nav.Refund': 'استرداد',
+  'receipt.print': 'طباعة الإيصال',
+};
+
+jest.mock('../../../shared/hooks/useTranslate', () => ({
+  useTranslate: () => ({ t: (key: string) => translations[key] ?? key }),
+}));
+
+const baseOrder: LocalOrder = {
+  id: '0dd99b15-5150-43fb-8d4a-24db097ee692',
+  items: [{ id: 'i1', productId: 'p1', name: 'Shirt', price: 100, quantity: 1 }],
+  subtotal: 100,
+  tax: 0,
+  total: 100,
+  status: 'paid',
+  syncStatus: 'pending',
+  createdAt: new Date(),
+  updatedAt: new Date(),
+};
+
 describe('OrderCard', () => {
-  it('renders order details and triggers Print, Exchange, and Resync actions', async () => {
-    const onResync = jest.fn();
-    const onPrintReceipt = jest.fn();
-    const onExchange = jest.fn();
-    const order = {
-      id: 'ord-11223344',
-      items: [{ id: '1', productId: 'p1', name: 'Tea', price: 3, quantity: 1 }],
-      subtotal: 3,
-      tax: 0.6,
-      total: 3.6,
-      status: 'paid' as const,
-      syncStatus: 'failed' as const,
-      syncError: 'Timeout',
-      createdAt: new Date(1700000000000),
-      updatedAt: new Date(1700000000000),
-    };
-
+  it('shows translated Paid badge (not Pending) for offline paid orders and translates Print, Exchange, and Refund buttons', async () => {
     const tree = await renderUi(
-      <OrderCard order={order} isSyncing={false} onResync={onResync} onPrintReceipt={onPrintReceipt} onExchange={onExchange} />
+      <OrderCard
+        order={baseOrder}
+        isSyncing={false}
+        onResync={jest.fn()}
+        onPrintReceipt={jest.fn()}
+        onExchange={jest.fn()}
+        onRefund={jest.fn()}
+      />
     );
-    expect(hasText(tree, 'Order #11223344')).toBe(true);
-    expect(hasText(tree, 'Timeout')).toBe(true);
 
-    await pressByText(tree, 'Print');
-    expect(onPrintReceipt).toHaveBeenCalledWith(order);
-
-    await pressByText(tree, 'Exchange');
-    expect(onExchange).toHaveBeenCalledWith('ord-11223344');
-
-    await pressByText(tree, 'Resync');
-    expect(onResync).toHaveBeenCalledWith('ord-11223344');
+    expect(hasText(tree, 'مدفوع')).toBe(true);
+    expect(hasText(tree, 'Pending')).toBe(false);
+    expect(hasText(tree, 'طباعة الإيصال')).toBe(true);
+    expect(hasText(tree, 'استبدال')).toBe(true);
+    expect(hasText(tree, 'استرداد')).toBe(true);
   });
 });

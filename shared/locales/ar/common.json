@@ -335,6 +335,7 @@
     "saleState": {
       "empty": "فارغ",
       "building": "قيد الإعداد",
+      "ready-for-payment": "جاهز للدفع",
       "paying": "جاري الدفع",
       "paid": "مدفوع",
       "needs-attention": "يتطلب إجراء",

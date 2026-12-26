@@ -18,13 +18,15 @@ interface OrderCardProps {
   onRefund?: (orderId: string) => void;
 }
 
-const getOrderStatusColor = (order: LocalOrder) => {
+const getOrderStatusColor = (order: LocalOrder, isOffline: boolean) => {
+  if (isOffline && (order.status === 'paid' || order.status === 'synced')) return lightColors.success;
   if (order.syncStatus === 'synced') return lightColors.success;
   if (order.syncStatus === 'failed') return lightColors.error;
   return lightColors.warning;
 };
 
-const getOrderStatusText = (order: LocalOrder) => {
+const getOrderStatusText = (order: LocalOrder, isOffline: boolean, t: (key: string) => string) => {
+  if (isOffline && (order.status === 'paid' || order.status === 'synced')) return t('checkout.saleState.paid');
   if (order.syncStatus === 'synced') return 'Synced';
   if (order.syncStatus === 'failed') return 'Failed';
   return 'Pending';
@@ -36,7 +38,7 @@ export const OrderCard: React.FC<OrderCardProps> = ({ order, isSyncing, onResync
   const isOffline = !ecommerceSettings?.platform || ecommerceSettings.platform.toLowerCase() === 'offline';
   const { formatTime } = useDateTimeFormat();
   const { t } = useTranslate();
-  const statusColor = getOrderStatusColor(order);
+  const statusColor = getOrderStatusColor(order, isOffline);
 
   return (
     <View style={styles.orderCard}>
@@ -46,7 +48,7 @@ export const OrderCard: React.FC<OrderCardProps> = ({ order, isSyncing, onResync
           <Text style={styles.orderTime}>{formatTime(order.createdAt)}</Text>
         </View>
         <View style={[styles.statusBadge, { backgroundColor: statusColor + '20' }]}>
-          <Text style={[styles.statusText, { color: statusColor }]}>{getOrderStatusText(order)}</Text>
+          <Text style={[styles.statusText, { color: statusColor }]}>{getOrderStatusText(order, isOffline, t)}</Text>
         </View>
       </View>
 
@@ -77,13 +79,13 @@ export const OrderCard: React.FC<OrderCardProps> = ({ order, isSyncing, onResync
       <View style={styles.orderActions}>
         <TouchableOpacity style={styles.printButton} onPress={() => onPrintReceipt(order)}>
           <MaterialIcons name="print" size={16} color={lightColors.primary} />
-          <Text style={styles.printButtonText}>Print</Text>
+          <Text style={styles.printButtonText}>{t('receipt.print')}</Text>
         </TouchableOpacity>
 
         {(order.status === 'paid' || order.status === 'synced') && onExchange && (
           <TouchableOpacity style={styles.exchangeButton} onPress={() => onExchange(order.id)}>
             <MaterialIcons name="swap-horiz" size={16} color={lightColors.secondary} />
-            <Text style={styles.exchangeButtonText}>Exchange</Text>
+            <Text style={styles.exchangeButtonText}>{t('nav.Exchange')}</Text>
           </TouchableOpacity>
         )}
 
