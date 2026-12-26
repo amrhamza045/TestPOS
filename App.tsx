@@ -37,12 +37,15 @@ import ErrorBoundary from './shared/components/ErrorBoundary';
 import { NotificationProvider, useNotifications } from './shared/contexts/NotificationProvider';
 import Toast from './shared/components/Toast';
 import { ManagerApprovalModal } from './features/authentication/components/ManagerApprovalModal';
+import { AlertDialogHost } from './shared/components/AlertDialogHost';
+import { installWebAlertPolyfill } from './shared/utils/webAlert';
 import { StripeTerminalBridgeProvider } from './features/payments/contexts/StripeTerminalBridge';
 import { PaymentSettingsStorage } from './features/platform-clients/services/config/PaymentSettingsStorage';
 import paymentService from './features/payments/services/PaymentService';
 import type { PaymentSettings } from './features/payments/hooks/usePaymentSettings';
 
 const AppContent = () => {
+  installWebAlertPolyfill();
   const { changeLanguage } = useTranslate();
   const logger = useLogger('AppContent');
 
@@ -238,6 +241,7 @@ const AppContent = () => {
           </OnboardingProvider>
           <AppToast />
           <ManagerApprovalModal />
+          <AlertDialogHost />
           <StoreApiOfflineBanner />
         </NotificationProvider>
       </ErrorBoundary>
