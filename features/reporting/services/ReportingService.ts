@@ -222,19 +222,47 @@ export class ReportingService {
         ? returns.filter(r => scopedOrderIds.has(r.order_id) || (filters.cashierId && r.processed_by === filters.cashierId))
         : returns;
 
-    // Load original orders for refunds whose sale occurred outside [from, to]
-    // so they are attributed to the right payment method(s) on the refund day.
+    // Load original orders for refunds whose sale occurred outside [from, to],
+    // and follow store_credit.transactionId chains (for refunded exchange items)
+    // so they are attributed to the original payment method(s) on the refund day.
     const knownOrderIds = new Set(metrics.map(m => m.order.id));
-    const missingOrderIds = Array.from(
+    const queue = Array.from(
       new Set(scopedReturns.filter(r => !r.exchange_order_id && !knownOrderIds.has(r.order_id)).map(r => r.order_id))
     );
+    const fetchedIds = new Set(knownOrderIds);
     const missingOrders: OrderRow[] = [];
-    if (missingOrderIds.length > 0) {
+    if (queue.length > 0) {
       const orderRepo = getOrderRepository();
-      for (const orderId of missingOrderIds) {
+      while (queue.length > 0) {
+        const orderId = queue.shift()!;
+        if (fetchedIds.has(orderId)) continue;
+        fetchedIds.add(orderId);
         try {
           const found = await orderRepo.findById(orderId);
-          if (found) missingOrders.push(found);
+          if (!found) continue;
+          missingOrders.push(found);
+          if (found.payments_json) {
+            try {
+              const parsed: unknown = JSON.parse(found.payments_json);
+              if (Array.isArray(parsed)) {
+                for (const line of parsed) {
+                  if (
+                    typeof line === 'object' &&
+                    line !== null &&
+                    (line as { method?: unknown }).method === 'store_credit' &&
+                    typeof (line as { transactionId?: unknown }).transactionId === 'string'
+                  ) {
+                    const originId = (line as { transactionId: string }).transactionId;
+                    if (!fetchedIds.has(originId)) {
+                      queue.push(originId);
+                    }
+                  }
+                }
+              }
+            } catch {
+              // ignore malformed payments_json
+            }
+          }
         } catch (error) {
           this.logger.warn('Failed to load original order for cross-day refund', {
             orderId,

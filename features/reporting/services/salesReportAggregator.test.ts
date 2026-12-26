@@ -240,6 +240,50 @@ describe('salesReportAggregator', () => {
     });
   });
 
+  it('deducts refund of an exchange-received item from the original payment method on the same day', () => {
+    const orders: OrderRow[] = [
+      makeOrder({
+        id: 'orig-100',
+        total: 100,
+        tax: 0,
+        subtotal: 100,
+        payment_method: 'cash',
+        payments_json: JSON.stringify([{ method: 'cash', amount: 100 }]),
+      }),
+      makeOrder({
+        id: 'exch-100',
+        total: 100,
+        tax: 0,
+        subtotal: 100,
+        payment_method: 'store_credit',
+        payments_json: JSON.stringify([{ method: 'store_credit', amount: 100, transactionId: 'orig-100' }]),
+      }),
+    ];
+    const returns: ReturnRow[] = [
+      makeReturn({
+        id: 'ret-exch',
+        order_id: 'orig-100',
+        refund_amount: 100,
+        exchange_order_id: 'exch-100',
+      }),
+      makeReturn({
+        id: 'ret-refund-exch',
+        order_id: 'exch-100',
+        refund_amount: 100,
+        exchange_order_id: null,
+      }),
+    ];
+
+    const metrics = normalizeOrders(orders, buildExchangeOrderIdSet(returns), 'EGP');
+    const payments = computePaymentBreakdown(metrics, returns, 'EGP');
+    expect(payments.find(p => p.method === 'cash')).toMatchObject({
+      total: 100,
+      refundedTotal: 100,
+      netTotal: 0,
+    });
+    expect(payments.find(p => p.method === 'store_credit')).toBeUndefined();
+  });
+
   it('upgrades cashier name from Unknown when later row has name and includes refunds', () => {
     const metrics = normalizeOrders(
       [

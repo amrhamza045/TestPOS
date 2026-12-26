@@ -334,6 +334,53 @@ describe('ReportingService exchange net revenue via returns.exchange_order_id', 
       netTotal: 40,
     });
   });
+
+  it('deducts a later-day refund of an exchange-received item from the original cash payment method, not store_credit', async () => {
+    (orderRepository.findByDateRange as jest.Mock).mockResolvedValue([]);
+    (orderRepository.findById as jest.Mock).mockImplementation(async (id: string) => {
+      if (id === 'exch-100') {
+        return makeRow({
+          id: 'exch-100',
+          total: 100,
+          tax: 0,
+          payment_method: 'store_credit',
+          payments_json: JSON.stringify([{ method: 'store_credit', amount: 100, transactionId: 'orig-100' }]),
+          created_at: 100,
+        });
+      }
+      if (id === 'orig-100') {
+        return makeRow({
+          id: 'orig-100',
+          total: 100,
+          tax: 0,
+          payment_method: 'cash',
+          payments_json: JSON.stringify([{ method: 'cash', amount: 100 }]),
+          created_at: 50,
+        });
+      }
+      return null;
+    });
+    (returnRepository.findByDateRange as jest.Mock).mockResolvedValue([
+      {
+        id: 'ret-refund-later',
+        order_id: 'exch-100',
+        status: 'completed',
+        refund_amount: 100,
+        quantity: 1,
+        restock: 1,
+        exchange_order_id: null,
+      },
+    ]);
+
+    const breakdown = await getService().getPaymentBreakdown(1000, 2000, 'EGP');
+    expect(breakdown.find(p => p.method === 'cash')).toMatchObject({
+      method: 'cash',
+      total: 0,
+      refundedTotal: 100,
+      netTotal: -100,
+    });
+    expect(breakdown.find(p => p.method === 'store_credit')).toBeUndefined();
+  });
 });
 
 describe('ReportingService tab reports & exportOrdersCsv', () => {

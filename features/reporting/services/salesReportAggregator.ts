@@ -20,6 +20,7 @@ const logger = LoggerFactory.getInstance().createLogger('salesReportAggregator')
 export interface PaymentLine {
   method?: string;
   amount?: number;
+  transactionId?: string;
 }
 
 export interface NormalizedOrderMetrics {
@@ -30,7 +31,7 @@ export interface NormalizedOrderMetrics {
   netCollectedMinor: number;
   proratedTaxMinor: number;
   proratedDiscountMinor: number;
-  paymentLines: Array<{ method: string; minor: number }>;
+  paymentLines: Array<{ method: string; minor: number; transactionId?: string }>;
   countsAsOrder: boolean;
 }
 
@@ -159,11 +160,12 @@ export function normalizeOrder(order: OrderRow, exchangeOrderIds: Set<string>, c
   const isExchangeOrder = exchangeOrderIds.has(order.id);
 
   const rawLines = parsePaymentLines(order);
-  const paymentLines: Array<{ method: string; minor: number }> =
+  const paymentLines: Array<{ method: string; minor: number; transactionId?: string }> =
     rawLines.length > 0
       ? rawLines.map(l => ({
           method: normalizePaymentMethod(l.method),
           minor: toMinorUnits(l.amount ?? 0, currencyCode),
+          transactionId: l.transactionId,
         }))
       : [{ method: normalizePaymentMethod(order.payment_method), minor: totalMinor }];
 
@@ -462,19 +464,50 @@ export function computePaymentBreakdown(
     }
   }
 
-  // Allocate refunds back to original order's payment method(s) pro-rata when available.
-  const allocateRefund = (orderId: string, refundMinor: number) => {
+  // Map exchange_order_id -> original order_id from return rows so refunded
+  // exchange items can trace back to the original payment method.
+  const exchangeOriginByOrderId = new Map<string, string>();
+  for (const ret of returns) {
+    if (ret.exchange_order_id && ret.order_id) {
+      exchangeOriginByOrderId.set(ret.exchange_order_id, ret.order_id);
+    }
+  }
+
+  // Allocate a refund back to the original payment method(s) pro-rata.
+  // For an exchange order, its store_credit leg traces back to the original
+  // order via line.transactionId or returns.exchange_order_id (cycle-safe).
+  const allocateRefund = (orderId: string, refundMinor: number, visited: Set<string>): void => {
+    if (refundMinor <= 0 || visited.has(orderId)) return;
+    visited.add(orderId);
+
     const original = orderTenderById.get(orderId);
     if (!original || original.totalMinor <= 0) {
       return;
     }
-    const eligibleLines = original.paymentLines.filter(l => !(original.isExchangeOrder && l.method === 'store_credit') && l.minor > 0);
-    const eligibleTotal = eligibleLines.reduce((sum, l) => sum + l.minor, 0);
-    if (eligibleTotal <= 0) return;
+
+    const lines = original.paymentLines.filter(l => l.minor > 0);
+    const totalLineMinor = lines.reduce((sum, l) => sum + l.minor, 0);
+    if (totalLineMinor <= 0) return;
+
     let allocated = 0;
-    eligibleLines.forEach((line, idx) => {
-      const share = idx === eligibleLines.length - 1 ? refundMinor - allocated : Math.round((refundMinor * line.minor) / eligibleTotal);
+    lines.forEach((line, idx) => {
+      const share = idx === lines.length - 1 ? refundMinor - allocated : Math.round((refundMinor * line.minor) / totalLineMinor);
       allocated += share;
+
+      if (line.method === 'store_credit') {
+        const originOrderId =
+          (line.transactionId && orderTenderById.has(line.transactionId) ? line.transactionId : undefined) ??
+          exchangeOriginByOrderId.get(orderId);
+        if (originOrderId && !visited.has(originOrderId)) {
+          allocateRefund(originOrderId, share, visited);
+          return;
+        }
+        // If this is an exchange order whose original order isn't available, don't misattribute to store_credit.
+        if (original.isExchangeOrder) {
+          return;
+        }
+      }
+
       const entry = methodMap.get(line.method) ?? { count: 0, minor: 0, refundedMinor: 0 };
       entry.refundedMinor += share;
       methodMap.set(line.method, entry);
@@ -482,11 +515,11 @@ export function computePaymentBreakdown(
   };
 
   for (const ret of filterRefundReturns(returns)) {
-    allocateRefund(ret.order_id, toMinorUnits(ret.refund_amount, currencyCode));
+    allocateRefund(ret.order_id, toMinorUnits(ret.refund_amount, currencyCode), new Set());
   }
 
   for (const exch of computeExchangeCashRefunds(metrics, returns, currencyCode)) {
-    allocateRefund(exch.originalOrderId, exch.refundMinor);
+    allocateRefund(exch.originalOrderId, exch.refundMinor, new Set());
   }
 
   return Array.from(methodMap.entries())
