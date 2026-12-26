@@ -7,6 +7,11 @@ import { permissionService } from '../../../authentication/services/permissions/
 import { LoggerFactory } from '../../../../shared/services/logger/LoggerFactory';
 import { auditLogService } from '../../../../shared/services/audit/AuditLogService';
 import { getReturnRepository } from '../../repositories/ReturnRepository';
+import { getOrderRepository } from '../../../orders-sync/repositories/OrderRepository';
+import { InventoryServiceFactory } from '../../../inventory/services/InventoryServiceFactory';
+import type { InventoryUpdate } from '../../../inventory/services/InventoryServiceInterface';
+import { instoreApiConfig } from '../../../multi-register/services/InstoreApiConfig';
+import { ECommercePlatform, isOnlinePlatform } from '../../../../shared/utils/platforms';
 import { roundMoney, sumMoney, toCents, toDollars } from '../../../../shared/utils/money';
 import { exchangeLineGrossCents } from '../../domain/exchangeTotals';
 import type { PolicyOverride, ReturnErrorCode } from '../refunds/RefundService';
@@ -173,10 +178,59 @@ export class ExchangeService {
     }
 
     // Compensation log — populated as writes succeed so a later failure can
-    // undo them (return records are deleted; the link step is cosmetic).
+    // undo return records, any restocked inventory, and any unpaid replacement order.
     const createdReturnIds: string[] = [];
 
-    const compensateReturns = async (): Promise<void> => {
+    const compensateReturns = async (abortedOrderId?: string): Promise<void> => {
+      if (abortedOrderId) {
+        try {
+          await getOrderRepository().delete(abortedOrderId);
+        } catch (err) {
+          this.logger.error(
+            { message: `Compensation failed: could not delete unpaid replacement order ${abortedOrderId}` },
+            err instanceof Error ? err : new Error(String(err))
+          );
+        }
+      }
+
+      if (createdReturnIds.length > 0 && !instoreApiConfig.isClient) {
+        try {
+          const originalOrder = await getOrderRepository().findById(session.originalOrderId);
+          const isLocalOrder = !originalOrder?.platform || !isOnlinePlatform(originalOrder.platform as ECommercePlatform);
+          if (isLocalOrder) {
+            const reversalLines: InventoryUpdate[] = [];
+            for (let i = 0; i < createdReturnIds.length; i++) {
+              const item = session.returnItems[i];
+              if (!item?.restock) continue;
+              reversalLines.push({
+                productId: item.productId,
+                variantId: item.variantId ?? undefined,
+                quantity: -item.quantity,
+                adjustment: true,
+                reason: 'exchange',
+                referenceType: 'return',
+                referenceId: createdReturnIds[i],
+                notes: 'Reversed aborted exchange return',
+                actorId: cashierId,
+              });
+            }
+            if (reversalLines.length > 0) {
+              const stockResult = await InventoryServiceFactory.getInstance().getService().updateInventory(reversalLines);
+              if (stockResult.failed > 0) {
+                this.logger.error({
+                  message: `Compensation failed: could not reverse stock for ${stockResult.failed} line(s) of aborted exchange on order ${session.originalOrderId}`,
+                });
+              }
+            }
+          }
+        } catch (err) {
+          this.logger.error(
+            { message: `Compensation failed: stock reversal threw for aborted exchange on order ${session.originalOrderId}` },
+            err instanceof Error ? err : new Error(String(err))
+          );
+        }
+      }
+
       const repo = getReturnRepository();
       for (const returnId of createdReturnIds) {
         try {
@@ -262,7 +316,7 @@ export class ExchangeService {
             throw new Error(paymentResult.error ?? 'Payment completion failed');
           }
         } catch (orderError) {
-          await compensateReturns();
+          await compensateReturns(newOrderId);
           throw orderError;
         }
       }

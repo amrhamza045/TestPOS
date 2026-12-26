@@ -19,17 +19,38 @@ jest.mock('../../../../shared/services/audit/AuditLogService', () => ({
   auditLogService: { log: jest.fn().mockResolvedValue(undefined) },
 }));
 
+const mockReturnDelete = jest.fn();
+const mockLinkToExchange = jest.fn();
 jest.mock('../../repositories/ReturnRepository', () => ({
-  getReturnRepository: () => ({ delete: jest.fn(), linkToExchange: jest.fn() }),
+  getReturnRepository: () => ({ delete: mockReturnDelete, linkToExchange: mockLinkToExchange }),
+}));
+
+const mockOrderDelete = jest.fn();
+const mockOrderFindById = jest.fn().mockResolvedValue({ id: 'orig-order', platform: 'offline' });
+jest.mock('../../../orders-sync/repositories/OrderRepository', () => ({
+  getOrderRepository: () => ({ delete: mockOrderDelete, findById: mockOrderFindById }),
+}));
+
+const mockUpdateInventory = jest.fn().mockResolvedValue({ successful: 1, failed: 0, errors: [] });
+jest.mock('../../../inventory/services/InventoryServiceFactory', () => ({
+  InventoryServiceFactory: {
+    getInstance: () => ({
+      getService: () => ({ updateInventory: mockUpdateInventory }),
+    }),
+  },
+}));
+
+jest.mock('../../../multi-register/services/InstoreApiConfig', () => ({
+  instoreApiConfig: { isClient: false },
 }));
 
 jest.mock('../../../authentication/services/permissions/PermissionService', () => ({
   permissionService: { can: jest.fn() },
 }));
 
-let uuidCounter = 0;
+let mockUuidCounter = 0;
 jest.mock('../../../../shared/utils/uuid', () => ({
-  generateUUID: () => `uuid-${++uuidCounter}`,
+  generateUUID: () => `uuid-${++mockUuidCounter}`,
 }));
 
 import { ExchangeService, ExchangeSession } from './ExchangeService';
@@ -220,5 +241,57 @@ describe('ExchangeService.confirm', () => {
 
     expect(updated.returnItems[0].restock).toBe(false);
     expect(session.returnItems[0].restock).toBeUndefined();
+  });
+
+  it('reverses restocked return stock and deletes unpaid replacement order when payment fails', async () => {
+    const returnSvc = makeReturnService();
+    const checkout = makeCheckout(10);
+    checkout.completePayment.mockResolvedValue({ success: false, orderId: 'new-order-1', error: 'Card declined' });
+    const svc = getService(returnSvc as unknown as ReturnService, checkout as unknown as CheckoutServiceInterface);
+    const session = makeSession({
+      returnItems: [
+        {
+          orderItemId: 'oi-1',
+          productId: 'p-old',
+          variantId: 'v-old',
+          productName: 'Old Item',
+          quantity: 2,
+          price: 10,
+          refundAmount: 20,
+          restock: true,
+        },
+        {
+          orderItemId: 'oi-2',
+          productId: 'p-dmg',
+          variantId: 'v-dmg',
+          productName: 'Damaged Item',
+          quantity: 1,
+          price: 5,
+          refundAmount: 5,
+          restock: false,
+        },
+      ],
+      returnCredit: 25,
+    });
+    returnSvc.processReturn.mockResolvedValue({ success: true, returnIds: ['ret-1', 'ret-2'], totalRefund: 25 });
+
+    const result = await svc.confirm(session, 'mgr-1', 'Manager');
+
+    expect(result.success).toBe(false);
+    expect(result.error).toContain('Card declined');
+    expect(mockReturnDelete).toHaveBeenCalledWith('ret-1');
+    expect(mockReturnDelete).toHaveBeenCalledWith('ret-2');
+    expect(mockOrderDelete).toHaveBeenCalledWith('new-order-1');
+    expect(mockUpdateInventory).toHaveBeenCalledTimes(1);
+    expect(mockUpdateInventory).toHaveBeenCalledWith([
+      expect.objectContaining({
+        productId: 'p-old',
+        variantId: 'v-old',
+        quantity: -2,
+        adjustment: true,
+        referenceType: 'return',
+        referenceId: 'ret-1',
+      }),
+    ]);
   });
 });
