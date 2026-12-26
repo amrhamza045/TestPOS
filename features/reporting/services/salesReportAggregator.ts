@@ -358,11 +358,18 @@ export function computeByRegister(metrics: NormalizedOrderMetrics[], currencyCod
 export function computePaymentBreakdown(
   metrics: NormalizedOrderMetrics[],
   returns: ReturnRow[] = [],
-  currencyCode: string = 'GBP'
+  currencyCode: string = 'GBP',
+  referenceMetrics: NormalizedOrderMetrics[] = []
 ): PaymentBreakdown[] {
   const methodMap = new Map<string, { count: number; minor: number; refundedMinor: number }>();
   const orderTenderById = new Map<string, NormalizedOrderMetrics>();
   let grandMinor = 0;
+
+  // Populate lookup with earlier-day orders referenced by today's refunds
+  // without counting those orders as sales in the current period.
+  for (const ref of referenceMetrics) {
+    orderTenderById.set(ref.order.id, ref);
+  }
 
   const credit = (method: string, minor: number) => {
     const entry = methodMap.get(method) ?? { count: 0, minor: 0, refundedMinor: 0 };
