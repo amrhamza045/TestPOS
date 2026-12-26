@@ -7,6 +7,7 @@ import { LocalOrder } from '../../basket/services/BasketServiceInterface';
 import { useCurrency } from '../../platform-clients/hooks/useCurrency';
 import { useEcommerceSettings } from '../../platform-clients/hooks/useEcommerceSettings';
 import { useDateTimeFormat } from '../../../shared/hooks/useDateTimeFormat';
+import { useTranslate } from '../../../shared/hooks/useTranslate';
 
 interface OrderCardProps {
   order: LocalOrder;
@@ -34,6 +35,7 @@ export const OrderCard: React.FC<OrderCardProps> = ({ order, isSyncing, onResync
   const { ecommerceSettings } = useEcommerceSettings();
   const isOffline = !ecommerceSettings?.platform || ecommerceSettings.platform.toLowerCase() === 'offline';
   const { formatTime } = useDateTimeFormat();
+  const { t } = useTranslate();
   const statusColor = getOrderStatusColor(order);
 
   return (
@@ -88,7 +90,7 @@ export const OrderCard: React.FC<OrderCardProps> = ({ order, isSyncing, onResync
         {(order.status === 'paid' || order.status === 'synced') && onRefund && (
           <TouchableOpacity style={styles.refundButton} onPress={() => onRefund(order.id)}>
             <MaterialIcons name="undo" size={16} color={lightColors.error} />
-            <Text style={styles.refundButtonText}>Refund</Text>
+            <Text style={styles.refundButtonText}>{t('nav.Refund')}</Text>
           </TouchableOpacity>
         )}
 

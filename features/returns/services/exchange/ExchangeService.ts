@@ -188,7 +188,21 @@ export class ExchangeService {
     const compensateReturns = async (abortedOrderId?: string): Promise<void> => {
       if (abortedOrderId) {
         try {
-          await getOrderRepository().delete(abortedOrderId);
+          const orderRepo = getOrderRepository();
+          const existingOrder = await orderRepo.findById(abortedOrderId);
+          const hasRecordedPayment =
+            !!existingOrder &&
+            (existingOrder.status === 'paid' ||
+              existingOrder.status === 'synced' ||
+              !!existingOrder.paid_at ||
+              !!existingOrder.payment_transaction_id);
+          if (hasRecordedPayment) {
+            this.logger.error({
+              message: `Compensation skipped deleting replacement order ${abortedOrderId}: payment was already recorded`,
+            });
+          } else {
+            await orderRepo.delete(abortedOrderId);
+          }
         } catch (err) {
           this.logger.error(
             { message: `Compensation failed: could not delete unpaid replacement order ${abortedOrderId}` },

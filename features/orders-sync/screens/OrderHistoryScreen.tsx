@@ -103,7 +103,7 @@ const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = () => {
     async (orderId: string) => {
       const approved = await requestApproval('refund:process');
       if (!approved) return;
-      navigation.navigate('Refund', { orderId });
+      navigation.navigate('Refund', { orderId, preApproved: true });
     },
     [navigation, requestApproval]
   );
