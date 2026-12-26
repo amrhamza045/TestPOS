@@ -553,7 +553,9 @@
       "usersDescription": "Manage staff accounts and roles",
       "aboutTitle": "About Offline Mode",
       "aboutText": "• All data is stored locally on this device\n• No internet connection required for operation\n• Products can be added to basket and orders completed\n• User roles: Admin, Manager, Cashier, Service Staff\n• Data persists across app restarts",
-      "backToOverview": "← Back to Overview"
+      "backToOverview": "← Back to Overview",
+      "backup": "Backup & Restore",
+      "backupDescription": "Export local store data or restore from a backup file"
     },
     "receipt": {
       "printerModel": "Printer Model",

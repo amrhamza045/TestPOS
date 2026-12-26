@@ -428,7 +428,9 @@
       "usersDescription": "Gestionar cuentas de personal y roles",
       "aboutTitle": "Acerca del modo sin conexión",
       "aboutText": "• Todos los datos se almacenan localmente en este dispositivo\n• No se requiere conexión a internet para operar\n• Los productos se pueden agregar al carrito y completar pedidos\n• Roles de usuario: Admin, Gerente, Cajero, Personal de servicio\n• Los datos persisten entre reinicios de la app",
-      "backToOverview": "← Volver al resumen"
+      "backToOverview": "← Volver al resumen",
+      "backup": "Copia de seguridad y restauración",
+      "backupDescription": "Exportar datos locales de la tienda o restaurar desde una copia"
     },
     "receipt": {
       "printerModel": "Modelo de impresora",

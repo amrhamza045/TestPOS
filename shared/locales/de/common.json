@@ -428,7 +428,9 @@
       "usersDescription": "Mitarbeiterkonten und Rollen verwalten",
       "aboutTitle": "Über den Offline-Modus",
       "aboutText": "• Alle Daten werden lokal auf diesem Gerät gespeichert\n• Keine Internetverbindung für den Betrieb erforderlich\n• Produkte können zum Warenkorb hinzugefügt und Bestellungen abgeschlossen werden\n• Benutzerrollen: Admin, Manager, Kassierer, Servicepersonal\n• Daten bleiben über App-Neustarts hinweg erhalten",
-      "backToOverview": "← Zurück zur Übersicht"
+      "backToOverview": "← Zurück zur Übersicht",
+      "backup": "Sichern & Wiederherstellen",
+      "backupDescription": "Lokale Shop-Daten exportieren oder aus einer Sicherung wiederherstellen"
     },
     "receipt": {
       "printerModel": "Druckermodell",
