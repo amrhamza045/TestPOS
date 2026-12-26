@@ -14,6 +14,7 @@ interface OrderHistoryListItemProps {
   onDelete: (orderId: string) => void;
   onPrintReceipt: (order: LocalOrder) => void;
   onExchange: (orderId: string) => void;
+  onRefund?: (orderId: string) => void;
 }
 
 /** Order history row — OrderCard plus the admin-only delete strip. */
@@ -25,9 +26,17 @@ export const OrderHistoryListItem: React.FC<OrderHistoryListItemProps> = ({
   onDelete,
   onPrintReceipt,
   onExchange,
+  onRefund,
 }) => (
   <View>
-    <OrderCard order={order} isSyncing={isSyncing} onResync={onResync} onPrintReceipt={onPrintReceipt} onExchange={onExchange} />
+    <OrderCard
+      order={order}
+      isSyncing={isSyncing}
+      onResync={onResync}
+      onPrintReceipt={onPrintReceipt}
+      onExchange={onExchange}
+      onRefund={onRefund}
+    />
     {isAdmin && (
       <TouchableOpacity style={styles.deleteOrderButton} onPress={() => onDelete(order.id)}>
         <MaterialIcons name="delete-outline" size={16} color={lightColors.error} />

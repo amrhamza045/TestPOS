@@ -76,6 +76,8 @@ const MoreMenuScreen: React.FC<MoreMenuScreenProps> = ({ userRole, onLogout }) =
       navigation.navigate('PaymentTerminal', {});
     } else if (route === 'Exchange') {
       navigation.navigate('Exchange', undefined);
+    } else if (route === 'Refund') {
+      navigation.navigate('Refund', undefined);
     } else if (route === 'Customers') {
       navigation.navigate('Customers');
     } else if (route === 'Procurement') {
@@ -84,7 +86,7 @@ const MoreMenuScreen: React.FC<MoreMenuScreenProps> = ({ userRole, onLogout }) =
       navigation.navigate(
         route as Exclude<
           keyof MoreStackParamList,
-          'PaymentTerminal' | 'MoreMenu' | 'Exchange' | 'Customers' | 'CustomerProfile' | 'Procurement'
+          'PaymentTerminal' | 'MoreMenu' | 'Exchange' | 'Refund' | 'Customers' | 'CustomerProfile' | 'Procurement'
         >
       );
     }

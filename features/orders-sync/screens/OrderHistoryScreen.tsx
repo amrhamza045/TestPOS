@@ -99,6 +99,15 @@ const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = () => {
     [navigation, requestApproval]
   );
 
+  const handleRefund = useCallback(
+    async (orderId: string) => {
+      const approved = await requestApproval('refund:process');
+      if (!approved) return;
+      navigation.navigate('Refund', { orderId });
+    },
+    [navigation, requestApproval]
+  );
+
   const handlePrintReceiptConfirm = useCallback(
     async (gift: boolean = false) => {
       if (!selectedOrder) return;
@@ -269,6 +278,7 @@ const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = () => {
       onDelete={handleDeleteOrder}
       onPrintReceipt={handlePrintReceipt}
       onExchange={handleExchange}
+      onRefund={handleRefund}
     />
   );
 
