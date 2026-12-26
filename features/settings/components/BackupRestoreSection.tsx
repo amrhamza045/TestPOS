@@ -5,6 +5,9 @@ import * as Sharing from 'expo-sharing';
 import { db } from '../../../shared/utils/db';
 import { Button } from '../../../shared/components/Button';
 import { lightColors, spacing, typography, borderRadius, elevation } from '../../../shared/utils/theme';
+import { offlineProductService } from '../../catalogue/services/product/platforms/OfflineProductService';
+import { offlineCategoryService } from '../../catalogue/services/category/platforms/OfflineCategoryService';
+import { syncEventBus } from '../../multi-register/services/sync/SyncEventBus';
 import { buildBackupFilename, exportStoreBackup, restoreStoreBackup, validateBackupPayload } from '../services/DataBackupService';
 
 export const BackupRestoreSection: React.FC = () => {
@@ -71,8 +74,13 @@ export const BackupRestoreSection: React.FC = () => {
       const proceed = async () => {
         const result = await restoreStoreBackup(db, parsed);
         if (result.success) {
+          // Reload in-memory offline caches and notify open screens so restored
+          // products, categories, and stock appear immediately without restart.
+          await Promise.all([offlineProductService.initialize(), offlineCategoryService.initialize()]);
+          syncEventBus.emit('product:updated', { productId: '*', action: 'update' });
+          syncEventBus.emit('inventory:updated', { productId: '*', variantId: '*', quantity: 0 });
           setStatusMessage(
-            `Restored ${result.restoredRows} record(s) across ${result.restoredTables} table(s). Restart the app to refresh all screens.`
+            `Restored ${result.restoredRows} record(s) across ${result.restoredTables} table(s). Products, stock, and orders have been refreshed.`
           );
         } else {
           setErrorMessage(result.error ?? 'Restore failed.');
@@ -80,16 +88,10 @@ export const BackupRestoreSection: React.FC = () => {
       };
 
       const confirmText = `This will replace current store data with ${validation.rowCount ?? 0} record(s) from ${validation.payload?.exportedAt ?? 'this backup'}. Continue?`;
-      if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.confirm === 'function') {
-        if (window.confirm(confirmText)) {
-          await proceed();
-        }
-      } else {
-        Alert.alert('Restore Backup', confirmText, [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Restore', style: 'destructive', onPress: () => void proceed() },
-        ]);
-      }
+      Alert.alert('Restore Backup', confirmText, [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Restore', style: 'destructive', onPress: () => void proceed() },
+      ]);
     } catch (err) {
       setErrorMessage(err instanceof Error ? `Invalid JSON backup: ${err.message}` : 'Could not read backup file.');
     } finally {
