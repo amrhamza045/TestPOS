@@ -81,6 +81,14 @@ export function filterCountedReturns(returns: ReturnRow[]): ReturnRow[] {
 }
 
 /**
+ * Filter returns to actual monetary refunds (excludes rejected returns and
+ * exchange return legs linked to a replacement order via exchange_order_id).
+ */
+export function filterRefundReturns(returns: ReturnRow[]): ReturnRow[] {
+  return filterCountedReturns(returns).filter(row => !row.exchange_order_id);
+}
+
+/**
  * Normalize one paid/synced order into exact minor-unit metrics.
  *
  * CRITICAL: Only orders actually referenced by `returns.exchange_order_id`
@@ -168,7 +176,7 @@ export function computeExtendedSalesSummary(
   currencyCode: string = 'GBP'
 ): ExtendedSalesSummary {
   const base = computeSalesSummary(metrics, currencyCode);
-  const countedReturns = filterCountedReturns(returns);
+  const countedReturns = filterRefundReturns(returns);
   const countedOrderIds = new Set(metrics.filter(m => m.countsAsOrder).map(m => m.order.id));
 
   let grossSalesMinor = 0;
@@ -307,7 +315,7 @@ export function computeByCashier(
     entry.discountMinor += m.proratedDiscountMinor;
   }
 
-  for (const r of filterCountedReturns(returns)) {
+  for (const r of filterRefundReturns(returns)) {
     const id = r.processed_by?.trim() || 'unknown';
     const entry = ensureEntry(id, id === 'unknown' ? 'Unknown' : undefined);
     entry.refundCount++;
@@ -382,7 +390,7 @@ export function computePaymentBreakdown(
   }
 
   // Allocate refunds back to original order's payment method(s) pro-rata when available.
-  for (const ret of filterCountedReturns(returns)) {
+  for (const ret of filterRefundReturns(returns)) {
     const refundMinor = toMinorUnits(ret.refund_amount, currencyCode);
     const original = orderTenderById.get(ret.order_id);
     if (!original || original.totalMinor <= 0) {

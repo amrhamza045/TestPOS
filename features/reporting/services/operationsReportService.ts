@@ -4,7 +4,7 @@ import type { ShiftData } from '../../hardware/services/printer/DailyReportServi
 import type { OrderItemRow } from '../../orders-sync/repositories/OrderItemRepository';
 import type { ReturnRow } from '../../returns/repositories/ReturnRepository';
 import { fromMinorUnits, safePercent, toMinorUnits } from './reportMoney';
-import { computeByCashier, computePaymentBreakdown, filterCountedReturns, type NormalizedOrderMetrics } from './salesReportAggregator';
+import { computeByCashier, computePaymentBreakdown, filterRefundReturns, type NormalizedOrderMetrics } from './salesReportAggregator';
 import type {
   DiscountCodeBreakdownRow,
   DiscountsReport,
@@ -114,7 +114,7 @@ export function computeProfitReport(
 ): ProfitMarginReport {
   const resolveCost = buildCostLookup(products, fallbackUnitCostMap);
   const countedOrderIds = new Set(metrics.filter(m => m.countsAsOrder).map(m => m.order.id));
-  const countedReturns = filterCountedReturns(returns);
+  const countedReturns = filterRefundReturns(returns);
 
   let revenueExTaxMinor = 0;
   for (const m of metrics) {
