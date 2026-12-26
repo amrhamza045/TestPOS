@@ -31,6 +31,7 @@ interface ReturnsScreenProps {
 const RefundScreen: React.FC<ReturnsScreenProps> = ({ onGoBack }) => {
   const route = useRoute<RouteProp<MoreStackParamList, 'Refund'>>();
   const preloadedOrderId = route.params?.orderId ?? '';
+  const isPreApproved = route.params?.preApproved === true;
   const currency = useCurrency();
   const {
     isInitialized,
@@ -178,11 +179,15 @@ const RefundScreen: React.FC<ReturnsScreenProps> = ({ onGoBack }) => {
       return;
     }
 
-    // Spec requirement 2.2: Request manager approval for refund:process action
-    const approved = await requestApproval('refund:process');
-    if (!approved) {
-      setFormError('Manager approval required to process refunds.');
-      return;
+    // Skip a second PIN prompt when manager approval was already verified
+    // in Order History for this exact preloaded order.
+    const alreadyApproved = isPreApproved && !!preloadedOrderId && orderId === preloadedOrderId;
+    if (!alreadyApproved) {
+      const approved = await requestApproval('refund:process');
+      if (!approved) {
+        setFormError('Manager approval required to process refunds.');
+        return;
+      }
     }
 
     if (refundType === 'payment') {

@@ -294,4 +294,21 @@ describe('ExchangeService.confirm', () => {
       }),
     ]);
   });
+
+  it('never deletes a replacement order whose payment was already recorded when aborting', async () => {
+    const returnSvc = makeReturnService();
+    const checkout = makeCheckout(10);
+    checkout.completePayment.mockResolvedValue({ success: false, orderId: 'new-order-1', error: 'Post-payment error' });
+    mockOrderFindById.mockImplementation(async (id: string) =>
+      id === 'new-order-1'
+        ? { id: 'new-order-1', platform: 'offline', status: 'paid', paid_at: Date.now(), payment_transaction_id: 'tx-1' }
+        : { id: 'orig-order', platform: 'offline' }
+    );
+    const svc = getService(returnSvc as unknown as ReturnService, checkout as unknown as CheckoutServiceInterface);
+
+    const result = await svc.confirm(makeSession(), 'mgr-1', 'Manager');
+
+    expect(result.success).toBe(false);
+    expect(mockOrderDelete).not.toHaveBeenCalled();
+  });
 });
