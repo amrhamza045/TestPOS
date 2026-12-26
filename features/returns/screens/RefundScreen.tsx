@@ -267,11 +267,15 @@ const RefundScreen: React.FC<ReturnsScreenProps> = ({ onGoBack }) => {
         return;
       }
 
-      const result = await processReturn({
-        orderId,
-        items: returnItems,
-        issueRefund,
-      });
+      const result = await processReturn(
+        {
+          orderId,
+          items: returnItems,
+          issueRefund,
+        },
+        // Approval was already checked at the top of handleProcessRefund (or once in Order History).
+        { skipApproval: true }
+      );
       await finishReturn(result);
     }
   };
