@@ -24,7 +24,7 @@ export class OfflineReturnRepository implements ReturnRepository {
         input.quantity,
         input.refundAmount,
         input.reason ?? null,
-        input.restock !== false ? 1 : 0,
+        input.restock === true ? 1 : 0,
         now,
         now,
       ]
