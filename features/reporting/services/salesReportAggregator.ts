@@ -518,8 +518,12 @@ export function computePaymentBreakdown(
     allocateRefund(ret.order_id, toMinorUnits(ret.refund_amount, currencyCode), new Set());
   }
 
+  // Cheaper-exchange price difference is always paid back in cash (Option A),
+  // regardless of the original sale's payment method.
   for (const exch of computeExchangeCashRefunds(metrics, returns, currencyCode)) {
-    allocateRefund(exch.originalOrderId, exch.refundMinor, new Set());
+    const entry = methodMap.get('cash') ?? { count: 0, minor: 0, refundedMinor: 0 };
+    entry.refundedMinor += exch.refundMinor;
+    methodMap.set('cash', entry);
   }
 
   return Array.from(methodMap.entries())
