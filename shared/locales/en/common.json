@@ -335,6 +335,7 @@
     "saleState": {
       "empty": "Empty",
       "building": "Building",
+      "ready-for-payment": "Ready to pay",
       "paying": "Paying",
       "paid": "Paid",
       "needs-attention": "Action needed",
