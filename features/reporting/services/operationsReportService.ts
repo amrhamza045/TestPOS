@@ -4,7 +4,13 @@ import type { ShiftData } from '../../hardware/services/printer/DailyReportServi
 import type { OrderItemRow } from '../../orders-sync/repositories/OrderItemRepository';
 import type { ReturnRow } from '../../returns/repositories/ReturnRepository';
 import { fromMinorUnits, safePercent, toMinorUnits } from './reportMoney';
-import { computeByCashier, computePaymentBreakdown, filterRefundReturns, type NormalizedOrderMetrics } from './salesReportAggregator';
+import {
+  computeByCashier,
+  computeExchangeCashRefunds,
+  computePaymentBreakdown,
+  filterRefundReturns,
+  type NormalizedOrderMetrics,
+} from './salesReportAggregator';
 import type {
   DiscountCodeBreakdownRow,
   DiscountsReport,
@@ -120,7 +126,9 @@ export function computeProfitReport(
   for (const m of metrics) {
     revenueExTaxMinor += m.netCollectedMinor - m.proratedTaxMinor;
   }
-  const refundsMinor = countedReturns.reduce((sum, r) => sum + toMinorUnits(r.refund_amount, currencyCode), 0);
+  const refundsMinor =
+    countedReturns.reduce((sum, r) => sum + toMinorUnits(r.refund_amount, currencyCode), 0) +
+    computeExchangeCashRefunds(metrics, returns, currencyCode).reduce((sum, e) => sum + e.refundMinor, 0);
   const netRevenueExTaxMinor = revenueExTaxMinor - refundsMinor;
 
   let cogsMinor = 0;

@@ -88,6 +88,62 @@ export function filterRefundReturns(returns: ReturnRow[]): ReturnRow[] {
   return filterCountedReturns(returns).filter(row => !row.exchange_order_id);
 }
 
+export interface ExchangeCashRefundEntry {
+  exchangeOrderId: string;
+  originalOrderId: string;
+  processedBy: string | null;
+  refundMinor: number;
+}
+
+/**
+ * For cheaper exchanges (return credit > replacement order credit applied),
+ * compute the cash difference refunded back to the customer.
+ * Even exchanges (100 -> 100) and upgrades (100 -> 120) yield 0.
+ */
+export function computeExchangeCashRefunds(
+  metrics: NormalizedOrderMetrics[],
+  returns: ReturnRow[],
+  currencyCode: string = 'GBP'
+): ExchangeCashRefundEntry[] {
+  const orderById = new Map<string, NormalizedOrderMetrics>();
+  for (const m of metrics) {
+    orderById.set(m.order.id, m);
+  }
+
+  const byExchange = new Map<string, { originalOrderId: string; processedBy: string | null; returnedMinor: number }>();
+  for (const ret of filterCountedReturns(returns)) {
+    if (!ret.exchange_order_id) continue;
+    const existing = byExchange.get(ret.exchange_order_id);
+    const minor = toMinorUnits(ret.refund_amount, currencyCode);
+    if (existing) {
+      existing.returnedMinor += minor;
+    } else {
+      byExchange.set(ret.exchange_order_id, {
+        originalOrderId: ret.order_id,
+        processedBy: ret.processed_by,
+        returnedMinor: minor,
+      });
+    }
+  }
+
+  const result: ExchangeCashRefundEntry[] = [];
+  for (const [exchangeOrderId, info] of byExchange.entries()) {
+    const exchOrder = orderById.get(exchangeOrderId);
+    if (!exchOrder) continue;
+    const consumedMinor = Math.min(exchOrder.totalMinor, exchOrder.storeCreditMinor);
+    const excessMinor = Math.max(0, info.returnedMinor - consumedMinor);
+    if (excessMinor > 0) {
+      result.push({
+        exchangeOrderId,
+        originalOrderId: info.originalOrderId,
+        processedBy: info.processedBy,
+        refundMinor: excessMinor,
+      });
+    }
+  }
+  return result;
+}
+
 /**
  * Normalize one paid/synced order into exact minor-unit metrics.
  *
@@ -196,7 +252,10 @@ export function computeExtendedSalesSummary(
     }
   }
 
-  const totalRefundsMinor = countedReturns.reduce((sum, r) => sum + toMinorUnits(r.refund_amount, currencyCode), 0);
+  const exchangeCashRefunds = computeExchangeCashRefunds(metrics, returns, currencyCode);
+  const totalRefundsMinor =
+    countedReturns.reduce((sum, r) => sum + toMinorUnits(r.refund_amount, currencyCode), 0) +
+    exchangeCashRefunds.reduce((sum, e) => sum + e.refundMinor, 0);
   const totalSalesMinor = toMinorUnits(base.totalSales, currencyCode);
   const totalTaxMinor = toMinorUnits(base.totalTax, currencyCode);
   const itemsSold = orderItems.filter(item => countedOrderIds.has(item.order_id)).reduce((sum, item) => sum + item.quantity, 0);
@@ -205,7 +264,7 @@ export function computeExtendedSalesSummary(
     ...base,
     grossSales: fromMinorUnits(grossSalesMinor, currencyCode),
     totalRefunds: fromMinorUnits(totalRefundsMinor, currencyCode),
-    refundCount: countedReturns.length,
+    refundCount: countedReturns.length + exchangeCashRefunds.length,
     netRevenueAfterRefunds: fromMinorUnits(totalSalesMinor - totalTaxMinor - totalRefundsMinor, currencyCode),
     itemsSold,
     exchangeOrderCount,
@@ -322,6 +381,13 @@ export function computeByCashier(
     entry.refundMinor += toMinorUnits(r.refund_amount, currencyCode);
   }
 
+  for (const exch of computeExchangeCashRefunds(metrics, returns, currencyCode)) {
+    const id = exch.processedBy?.trim() || 'unknown';
+    const entry = ensureEntry(id, id === 'unknown' ? 'Unknown' : undefined);
+    entry.refundCount++;
+    entry.refundMinor += exch.refundMinor;
+  }
+
   return Array.from(cashierMap.entries())
     .map(([cashierId, data]) => ({
       cashierId,
@@ -397,15 +463,14 @@ export function computePaymentBreakdown(
   }
 
   // Allocate refunds back to original order's payment method(s) pro-rata when available.
-  for (const ret of filterRefundReturns(returns)) {
-    const refundMinor = toMinorUnits(ret.refund_amount, currencyCode);
-    const original = orderTenderById.get(ret.order_id);
+  const allocateRefund = (orderId: string, refundMinor: number) => {
+    const original = orderTenderById.get(orderId);
     if (!original || original.totalMinor <= 0) {
-      continue;
+      return;
     }
     const eligibleLines = original.paymentLines.filter(l => !(original.isExchangeOrder && l.method === 'store_credit') && l.minor > 0);
     const eligibleTotal = eligibleLines.reduce((sum, l) => sum + l.minor, 0);
-    if (eligibleTotal <= 0) continue;
+    if (eligibleTotal <= 0) return;
     let allocated = 0;
     eligibleLines.forEach((line, idx) => {
       const share = idx === eligibleLines.length - 1 ? refundMinor - allocated : Math.round((refundMinor * line.minor) / eligibleTotal);
@@ -414,6 +479,14 @@ export function computePaymentBreakdown(
       entry.refundedMinor += share;
       methodMap.set(line.method, entry);
     });
+  };
+
+  for (const ret of filterRefundReturns(returns)) {
+    allocateRefund(ret.order_id, toMinorUnits(ret.refund_amount, currencyCode));
+  }
+
+  for (const exch of computeExchangeCashRefunds(metrics, returns, currencyCode)) {
+    allocateRefund(exch.originalOrderId, exch.refundMinor);
   }
 
   return Array.from(methodMap.entries())
