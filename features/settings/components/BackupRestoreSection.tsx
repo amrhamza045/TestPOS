@@ -80,7 +80,7 @@ export const BackupRestoreSection: React.FC = () => {
           syncEventBus.emit('product:updated', { productId: '*', action: 'update' });
           syncEventBus.emit('inventory:updated', { productId: '*', variantId: '*', quantity: 0 });
           setStatusMessage(
-            `Restored ${result.restoredRows} record(s) across ${result.restoredTables} table(s). Products, stock, and orders have been refreshed.`
+            `Restored ${result.restoredRows} record(s) across ${result.restoredTables} table(s). Products, stock, and orders have been refreshed. Restart the app to refresh all settings (such as currency and tax).`
           );
         } else {
           setErrorMessage(result.error ?? 'Restore failed.');
