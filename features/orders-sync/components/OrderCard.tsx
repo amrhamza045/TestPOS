@@ -14,6 +14,7 @@ interface OrderCardProps {
   onResync: (orderId: string) => void;
   onPrintReceipt: (order: LocalOrder) => void;
   onExchange?: (orderId: string) => void;
+  onRefund?: (orderId: string) => void;
 }
 
 const getOrderStatusColor = (order: LocalOrder) => {
@@ -28,7 +29,7 @@ const getOrderStatusText = (order: LocalOrder) => {
   return 'Pending';
 };
 
-export const OrderCard: React.FC<OrderCardProps> = ({ order, isSyncing, onResync, onPrintReceipt, onExchange }) => {
+export const OrderCard: React.FC<OrderCardProps> = ({ order, isSyncing, onResync, onPrintReceipt, onExchange, onRefund }) => {
   const currency = useCurrency();
   const { ecommerceSettings } = useEcommerceSettings();
   const isOffline = !ecommerceSettings?.platform || ecommerceSettings.platform.toLowerCase() === 'offline';
@@ -81,6 +82,13 @@ export const OrderCard: React.FC<OrderCardProps> = ({ order, isSyncing, onResync
           <TouchableOpacity style={styles.exchangeButton} onPress={() => onExchange(order.id)}>
             <MaterialIcons name="swap-horiz" size={16} color={lightColors.secondary} />
             <Text style={styles.exchangeButtonText}>Exchange</Text>
+          </TouchableOpacity>
+        )}
+
+        {(order.status === 'paid' || order.status === 'synced') && onRefund && (
+          <TouchableOpacity style={styles.refundButton} onPress={() => onRefund(order.id)}>
+            <MaterialIcons name="undo" size={16} color={lightColors.error} />
+            <Text style={styles.refundButtonText}>Refund</Text>
           </TouchableOpacity>
         )}
 
@@ -218,6 +226,22 @@ const styles = StyleSheet.create({
     fontSize: typography.fontSize.sm,
     fontWeight: '600',
     color: lightColors.secondary,
+  },
+  refundButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: lightColors.error + '15',
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: borderRadius.md,
+    flex: 1,
+  },
+  refundButtonText: {
+    marginLeft: spacing.xs,
+    fontSize: typography.fontSize.sm,
+    fontWeight: '600',
+    color: lightColors.error,
   },
   resyncButton: {
     flexDirection: 'row',

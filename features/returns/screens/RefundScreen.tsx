@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
+import { useRoute, type RouteProp } from '@react-navigation/native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import type { MoreStackParamList } from '../../../app/navigation/types';
 import { lightColors, spacing, typography, borderRadius, elevation } from '../../../shared/utils/theme';
 import { formatMoney, multiplyMoney, toCents, toDollars } from '../../../shared/utils/money';
 import { useRefund } from '../hooks/useRefund';
@@ -27,6 +29,8 @@ interface ReturnsScreenProps {
 }
 
 const RefundScreen: React.FC<ReturnsScreenProps> = ({ onGoBack }) => {
+  const route = useRoute<RouteProp<MoreStackParamList, 'Refund'>>();
+  const preloadedOrderId = route.params?.orderId ?? '';
   const currency = useCurrency();
   const {
     isInitialized,
@@ -41,7 +45,14 @@ const RefundScreen: React.FC<ReturnsScreenProps> = ({ onGoBack }) => {
   const { requestApproval, requestApprovalDetailed, isApproving } = useManagerApproval();
   const { user } = useAuthContext();
   const [refundType, setRefundType] = useState<'payment' | 'ecommerce' | 'return'>('return');
-  const [orderId, setOrderId] = useState('');
+  const [orderId, setOrderId] = useState(preloadedOrderId);
+
+  useEffect(() => {
+    if (preloadedOrderId) {
+      setRefundType('return');
+      setOrderId(preloadedOrderId);
+    }
+  }, [preloadedOrderId]);
   const [transactionId, setTransactionId] = useState('');
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
