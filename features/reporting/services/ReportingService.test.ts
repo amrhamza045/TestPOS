@@ -26,7 +26,7 @@ jest.mock('../../platform-clients/services/clients/instoreapi/InstoreApiClient',
   instoreApiClient: { getSalesReport: jest.fn(), getOrdersCsv: jest.fn() },
 }));
 jest.mock('../../orders-sync/repositories/OrderRepository', () => {
-  const repo = { findByDateRange: jest.fn() };
+  const repo = { findByDateRange: jest.fn(), findById: jest.fn() };
   return { orderRepository: repo, getOrderRepository: () => repo };
 });
 jest.mock('../../orders-sync/repositories/OrderItemRepository', () => {
@@ -304,6 +304,35 @@ describe('ReportingService exchange net revenue via returns.exchange_order_id', 
     expect(report.summary.totalOrders).toBe(3);
     expect(report.paymentBreakdown.find(p => p.method === 'cash')?.total).toBe(109);
     expect(report.paymentBreakdown.find(p => p.method === 'store_credit')?.total).toBe(40);
+  });
+
+  it('includes refund of an earlier day sale in that day payment-method totals without counting it as today sale', async () => {
+    (orderRepository.findByDateRange as jest.Mock).mockResolvedValue([
+      makeRow({ id: 'today-sale', total: 100, tax: 0, payment_method: 'cash' }),
+    ]);
+    (orderRepository.findById as jest.Mock).mockImplementation(async (id: string) =>
+      id === 'yesterday-sale' ? makeRow({ id: 'yesterday-sale', total: 60, tax: 0, payment_method: 'cash', created_at: 100 }) : null
+    );
+    (returnRepository.findByDateRange as jest.Mock).mockResolvedValue([
+      {
+        id: 'ret-cross-day',
+        order_id: 'yesterday-sale',
+        status: 'completed',
+        refund_amount: 60,
+        quantity: 1,
+        restock: 1,
+        exchange_order_id: null,
+      },
+    ]);
+
+    const breakdown = await getService().getPaymentBreakdown(1000, 2000, 'EGP');
+    const cash = breakdown.find(p => p.method === 'cash');
+    expect(cash).toMatchObject({
+      method: 'cash',
+      total: 100,
+      refundedTotal: 60,
+      netTotal: 40,
+    });
   });
 });
 

@@ -199,6 +199,7 @@ export class ReportingService {
   ): Promise<{
     orders: OrderRow[];
     metrics: ReturnType<typeof normalizeOrders>;
+    refundReferenceMetrics: ReturnType<typeof normalizeOrders>;
     returns: ReturnRow[];
     orderItems: OrderItemRow[];
     filterOptions: { cashiers: FilterOption[]; registers: FilterOption[] };
@@ -220,9 +221,33 @@ export class ReportingService {
       filters.cashierId || filters.registerId
         ? returns.filter(r => scopedOrderIds.has(r.order_id) || (filters.cashierId && r.processed_by === filters.cashierId))
         : returns;
+
+    // Load original orders for refunds whose sale occurred outside [from, to]
+    // so they are attributed to the right payment method(s) on the refund day.
+    const knownOrderIds = new Set(metrics.map(m => m.order.id));
+    const missingOrderIds = Array.from(
+      new Set(scopedReturns.filter(r => !r.exchange_order_id && !knownOrderIds.has(r.order_id)).map(r => r.order_id))
+    );
+    const missingOrders: OrderRow[] = [];
+    if (missingOrderIds.length > 0) {
+      const orderRepo = getOrderRepository();
+      for (const orderId of missingOrderIds) {
+        try {
+          const found = await orderRepo.findById(orderId);
+          if (found) missingOrders.push(found);
+        } catch (error) {
+          this.logger.warn('Failed to load original order for cross-day refund', {
+            orderId,
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
+      }
+    }
+    const refundReferenceMetrics = normalizeOrders(missingOrders, exchangeOrderIds, currencyCode);
+
     const orderItems = await this.fetchOrderItemsSafe(metrics.map(m => m.order.id));
 
-    return { orders: scopedOrders, metrics, returns: scopedReturns, orderItems, filterOptions };
+    return { orders: scopedOrders, metrics, refundReferenceMetrics, returns: scopedReturns, orderItems, filterOptions };
   }
 
   // ── Legacy-compatible public API ────────────────────────────────────────
@@ -231,13 +256,13 @@ export class ReportingService {
     if (instoreApiConfig.isClient) {
       return instoreApiClient.getSalesReport(from, to);
     }
-    const { metrics, returns } = await this.fetchNormalizedLocal(from, to, { currencyCode });
+    const { metrics, refundReferenceMetrics, returns } = await this.fetchNormalizedLocal(from, to, { currencyCode });
     return {
       summary: computeSalesSummary(metrics, currencyCode),
       salesByHour: computeByHour(metrics, currencyCode),
       salesByDay: computeByDay(metrics, currencyCode),
       cashierPerformance: computeByCashier(metrics, returns, currencyCode),
-      paymentBreakdown: computePaymentBreakdown(metrics, returns, currencyCode),
+      paymentBreakdown: computePaymentBreakdown(metrics, returns, currencyCode, refundReferenceMetrics),
       salesByRegister: computeByRegister(metrics, currencyCode),
     };
   }
@@ -278,8 +303,8 @@ export class ReportingService {
     if (instoreApiConfig.isClient) {
       return (await instoreApiClient.getSalesReport(from, to)).paymentBreakdown;
     }
-    const { metrics, returns } = await this.fetchNormalizedLocal(from, to, { currencyCode });
-    return computePaymentBreakdown(metrics, returns, currencyCode);
+    const { metrics, refundReferenceMetrics, returns } = await this.fetchNormalizedLocal(from, to, { currencyCode });
+    return computePaymentBreakdown(metrics, returns, currencyCode, refundReferenceMetrics);
   }
 
   async getSalesByRegister(from: number, to: number, currencyCode: string = 'GBP'): Promise<RegisterPerformance[]> {
@@ -355,7 +380,7 @@ export class ReportingService {
       deltas,
       salesByHour: computeByHour(current.metrics, currencyCode),
       salesByDay: computeByDay(current.metrics, currencyCode, { from, to }),
-      paymentBreakdown: computePaymentBreakdown(current.metrics, current.returns, currencyCode),
+      paymentBreakdown: computePaymentBreakdown(current.metrics, current.returns, currencyCode, current.refundReferenceMetrics),
       cashierPerformance: computeByCashier(current.metrics, current.returns, currencyCode),
       salesByRegister: computeByRegister(current.metrics, currencyCode),
       filterOptions: current.filterOptions,
@@ -473,13 +498,14 @@ export class ReportingService {
 
     const currencyCode = filters.currencyCode ?? 'GBP';
     const platform = (filters.platform as ECommercePlatform | undefined) ?? ECommercePlatform.OFFLINE;
-    const [{ metrics, returns, orderItems }, { products }, fallbackUnitCostMap, shiftsData, zData] = await Promise.all([
-      this.fetchNormalizedLocal(from, to, filters),
-      this.fetchCatalogueSafe(platform),
-      fetchUnitCostFallbackMap(),
-      this.fetchShiftsSafe(),
-      this.fetchZReportsSafe(from, to),
-    ]);
+    const [{ metrics, refundReferenceMetrics, returns, orderItems }, { products }, fallbackUnitCostMap, shiftsData, zData] =
+      await Promise.all([
+        this.fetchNormalizedLocal(from, to, filters),
+        this.fetchCatalogueSafe(platform),
+        fetchUnitCostFallbackMap(),
+        this.fetchShiftsSafe(),
+        this.fetchZReportsSafe(from, to),
+      ]);
 
     return buildFinanceOpsReport({
       metrics,
@@ -494,6 +520,7 @@ export class ReportingService {
       shiftsAvailable: shiftsData.available,
       zReportsAvailable: zData.available,
       fallbackUnitCostMap,
+      refundReferenceMetrics,
     });
   }
 

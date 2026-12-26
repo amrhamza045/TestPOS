@@ -383,6 +383,7 @@ export function buildFinanceOpsReport(params: {
   zReportsAvailable: boolean;
   fallbackUnitCostMap?: Map<string, number>;
   notice?: string;
+  refundReferenceMetrics?: NormalizedOrderMetrics[];
 }): FinanceOpsTabReport {
   const {
     metrics,
@@ -398,13 +399,14 @@ export function buildFinanceOpsReport(params: {
     zReportsAvailable,
     fallbackUnitCostMap,
     notice,
+    refundReferenceMetrics,
   } = params;
 
   const tax = computeTaxBreakdown(metrics, orderItems, currencyCode);
 
   return {
     available: true,
-    paymentBreakdown: computePaymentBreakdown(metrics, returns, currencyCode),
+    paymentBreakdown: computePaymentBreakdown(metrics, returns, currencyCode, refundReferenceMetrics),
     taxBreakdown: tax.rows,
     totalTaxCollected: tax.totalTaxCollected,
     estimatedTaxOrderCount: tax.estimatedTaxOrderCount,
