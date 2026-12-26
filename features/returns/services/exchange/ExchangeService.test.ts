@@ -62,9 +62,10 @@ import type { LocalOrder } from '../../../orders-sync/services/order/order';
 
 const mockCan = permissionService.can as jest.Mock;
 
-function makeReturnService(): jest.Mocked<Pick<ReturnService, 'processReturn'>> {
+function makeReturnService(): jest.Mocked<Pick<ReturnService, 'processReturn' | 'processRefund'>> {
   return {
     processReturn: jest.fn().mockResolvedValue({ success: true, returnIds: ['ret-1'], totalRefund: 10 }),
+    processRefund: jest.fn().mockResolvedValue({ success: true, refundId: 'ref-cash-1', amount: 0, timestamp: new Date() }),
   };
 }
 
@@ -196,24 +197,31 @@ describe('ExchangeService.confirm', () => {
     expect(tenderLines.reduce((s, p) => s + p.amount, 0)).toBe(30);
   });
 
-  it('reports credit owed when the return exceeds the new order', async () => {
+  it('records a cash refund when the return exceeds the new order (cheaper exchange)', async () => {
     const returnSvc = makeReturnService();
-    const checkout = makeCheckout(8);
+    const checkout = makeCheckout(60);
     const svc = getService(returnSvc as unknown as ReturnService, checkout as unknown as CheckoutServiceInterface);
     const session = makeSession({
-      newItems: [{ id: 'line-new', productId: 'p-new', name: 'New Item', price: 8, quantity: 1 }],
-      newItemsTotal: 8,
-      netDue: -2,
-      remainingDue: -2,
+      returnItems: [
+        { orderItemId: 'oi-1', productId: 'p-old', productName: 'Old Item', quantity: 1, price: 100, refundAmount: 100, restock: true },
+      ],
+      returnCredit: 100,
+      newItems: [{ id: 'line-new', productId: 'p-new', name: 'Cheaper Item', price: 60, quantity: 1 }],
+      newItemsTotal: 60,
+      netDue: -40,
+      remainingDue: -40,
     });
 
     const result = await svc.confirm(session, 'mgr-1', 'Manager');
 
     expect(result.success).toBe(true);
-    expect(result.creditOwed).toBe(2);
-    // Only the consumed credit ($8) is tendered, not the full $10 return credit
+    expect(result.creditOwed).toBe(40);
+    expect(returnSvc.processRefund).toHaveBeenCalledWith('orig-order', expect.objectContaining({ amount: 40 }), undefined, {
+      forReturn: true,
+    });
+    // Only the consumed credit ($60) is tendered on the replacement order
     const tenderLines = (checkout.completePayment as jest.Mock).mock.calls[0][3] as PaymentLine[];
-    expect(tenderLines[0]).toMatchObject({ method: 'store_credit', amount: 8 });
+    expect(tenderLines[0]).toMatchObject({ method: 'store_credit', amount: 60 });
   });
 
   it('refuses to confirm while any returned line has no saleable/damaged choice (no default)', async () => {

@@ -327,7 +327,7 @@ const ExchangeScreen: React.FC = () => {
         setPolicyBlockedIds([]);
         Alert.alert(
           'Exchange Complete',
-          `Exchange completed successfully.${result.newOrderId ? `\nNew order: #${result.newOrderId.slice(-8)}` : ''}${result.creditOwed ? `\nStore credit owed: ${formatMoney(result.creditOwed, currency.code)}` : ''}`,
+          `Exchange completed successfully.${result.newOrderId ? `\nNew order: #${result.newOrderId.slice(-8)}` : ''}${result.creditOwed ? (result.cashRefundRecorded === false ? `\nCash refund owed (record manually): ${formatMoney(result.creditOwed, currency.code)}` : `\nCash refund recorded: ${formatMoney(result.creditOwed, currency.code)}`) : ''}`,
           [
             { text: t('returns.exchange.printReceipt'), onPress: () => void printExchangeReceipt(completed) },
             { text: 'OK', onPress: () => navigation.goBack() },
