@@ -240,6 +240,51 @@ describe('salesReportAggregator', () => {
     });
   });
 
+  it('deducts cheaper exchange cash refund from cash even when original sale was paid by card (card 100, cash -40)', () => {
+    const orders: OrderRow[] = [
+      makeOrder({
+        id: 'orig-card-100',
+        total: 100,
+        tax: 0,
+        subtotal: 100,
+        payment_method: 'card',
+        payments_json: JSON.stringify([{ method: 'card', amount: 100 }]),
+      }),
+      makeOrder({
+        id: 'exch-60',
+        total: 60,
+        tax: 0,
+        subtotal: 60,
+        payment_method: 'store_credit',
+        payments_json: JSON.stringify([{ method: 'store_credit', amount: 60, transactionId: 'orig-card-100' }]),
+      }),
+    ];
+    const returns: ReturnRow[] = [
+      makeReturn({
+        id: 'ret-card-exch-60',
+        order_id: 'orig-card-100',
+        refund_amount: 100,
+        exchange_order_id: 'exch-60',
+        processed_by: 'c1',
+      }),
+    ];
+
+    const metrics = normalizeOrders(orders, buildExchangeOrderIdSet(returns), 'EGP');
+    const payments = computePaymentBreakdown(metrics, returns, 'EGP');
+    expect(payments.find(p => p.method === 'card')).toMatchObject({
+      method: 'card',
+      total: 100,
+      refundedTotal: 0,
+      netTotal: 100,
+    });
+    expect(payments.find(p => p.method === 'cash')).toMatchObject({
+      method: 'cash',
+      total: 0,
+      refundedTotal: 40,
+      netTotal: -40,
+    });
+  });
+
   it('deducts refund of an exchange-received item from the original payment method on the same day', () => {
     const orders: OrderRow[] = [
       makeOrder({
