@@ -125,11 +125,66 @@ describe('salesReportAggregator', () => {
     expect(ext.exchangeOrderCount).toBe(2);
     expect(ext.exchangeCreditApplied).toBe(169);
     expect(ext.exchangeTopUpTotal).toBe(20);
-    expect(ext.totalRefunds).toBe(169);
+    expect(ext.totalRefunds).toBe(0);
 
     const payments = computePaymentBreakdown(metrics, returns, 'GBP');
     expect(payments.find(p => p.method === 'store_credit')).toMatchObject({ total: 55, isStoreCredit: true });
     expect(payments.find(p => p.method === 'cash')).toMatchObject({ total: 20, isStoreCredit: false });
+  });
+
+  it('reports net revenue 100 and cash net 100 for an even exchange (sale 100 cash, swap 100)', () => {
+    const orders: OrderRow[] = [
+      makeOrder({
+        id: 'orig-100',
+        total: 100,
+        tax: 0,
+        subtotal: 100,
+        payment_method: 'cash',
+        payments_json: JSON.stringify([{ method: 'cash', amount: 100 }]),
+      }),
+      makeOrder({
+        id: 'exch-100',
+        total: 100,
+        tax: 0,
+        subtotal: 100,
+        payment_method: 'store_credit',
+        payments_json: JSON.stringify([{ method: 'store_credit', amount: 100 }]),
+      }),
+    ];
+    const returns: ReturnRow[] = [
+      makeReturn({
+        id: 'ret-exch-100',
+        order_id: 'orig-100',
+        refund_amount: 100,
+        exchange_order_id: 'exch-100',
+        processed_by: 'c1',
+      }),
+    ];
+
+    const metrics = normalizeOrders(orders, buildExchangeOrderIdSet(returns), 'EGP');
+    const ext = computeExtendedSalesSummary(metrics, returns, [], 'EGP');
+    expect(ext.totalSales).toBe(100);
+    expect(ext.totalRefunds).toBe(0);
+    expect(ext.refundCount).toBe(0);
+    expect(ext.netRevenueAfterRefunds).toBe(100);
+    expect(ext.exchangeOrderCount).toBe(1);
+    expect(ext.exchangeCreditApplied).toBe(100);
+
+    const payments = computePaymentBreakdown(metrics, returns, 'EGP');
+    expect(payments.find(p => p.method === 'cash')).toMatchObject({
+      total: 100,
+      refundedTotal: 0,
+      netTotal: 100,
+    });
+
+    const cashiers = computeByCashier(metrics, returns, 'EGP');
+    expect(cashiers[0]).toMatchObject({
+      orderCount: 1,
+      totalSales: 100,
+      refundCount: 0,
+      refundTotal: 0,
+      netAfterRefunds: 100,
+    });
   });
 
   it('upgrades cashier name from Unknown when later row has name and includes refunds', () => {
