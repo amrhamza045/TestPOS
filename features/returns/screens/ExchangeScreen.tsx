@@ -296,7 +296,7 @@ const ExchangeScreen: React.FC = () => {
   /** Settles the exchange. Runs the restock check, the exchange approval, then the return policy. */
   const submitExchange = async (policyOverride?: PolicyOverride) => {
     if (!session) return;
-    if (Math.abs(session.remainingDue) > 0.01) {
+    if (session.remainingDue > 0.01) {
       setError('Exchange is not fully settled');
       return;
     }

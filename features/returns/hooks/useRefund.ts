@@ -202,23 +202,26 @@ export function useRefund(platform?: ECommercePlatform) {
    * Process a return with optional refund
    */
   const processReturn = useCallback(
-    async (input: {
-      orderId: string;
-      items: {
-        orderItemId?: string;
-        productId: string;
-        variantId?: string;
-        productName: string;
-        quantity: number;
-        refundAmount: number;
-        reason?: string;
-        restock?: boolean;
-      }[];
-      processedBy?: string;
-      issueRefund?: boolean;
-      platform?: ECommercePlatform;
-      policyOverride?: PolicyOverride;
-    }): Promise<ProcessReturnResult> => {
+    async (
+      input: {
+        orderId: string;
+        items: {
+          orderItemId?: string;
+          productId: string;
+          variantId?: string;
+          productName: string;
+          quantity: number;
+          refundAmount: number;
+          reason?: string;
+          restock?: boolean;
+        }[];
+        processedBy?: string;
+        issueRefund?: boolean;
+        platform?: ECommercePlatform;
+        policyOverride?: PolicyOverride;
+      },
+      options?: { skipApproval?: boolean }
+    ): Promise<ProcessReturnResult> => {
       try {
         setIsLoading(true);
         setError(null);
@@ -228,8 +231,8 @@ export function useRefund(platform?: ECommercePlatform) {
           throw new Error('Returns service not initialized');
         }
 
-        // Request manager approval if issuing a refund
-        if (input.issueRefund) {
+        // Request manager approval if issuing a refund (unless already verified by caller)
+        if (input.issueRefund && !options?.skipApproval) {
           logger.info(`Requesting manager approval for return with refund on order: ${input.orderId}`);
           const approved = await requestApproval('refund:process');
           if (!approved) {
