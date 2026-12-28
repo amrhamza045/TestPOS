@@ -33,6 +33,14 @@ export interface ReceiptItem {
   price: number;
   /** Detail lines under the name, e.g. "Size: M / Color: Red", "SKU: …". */
   details?: string[];
+  /** Raw option summary (e.g. "M / Red"); printed when the size/colour section is on */
+  optionSummary?: string;
+  /** Raw SKU; printed when the SKU section is on */
+  sku?: string;
+  /** Pre-formatted "Was: $X" line; printed when the original price section is on */
+  wasLine?: string;
+  /** Pre-formatted discount and promotion lines; printed when the discounts section is on */
+  discountLines?: string[];
 }
 
 /**
@@ -72,6 +80,16 @@ export interface ReceiptData {
   gift?: boolean;
   /** Exchange receipt: titled, with returned units shown as credits. */
   exchange?: boolean;
+  /** Salesperson who made the sale */
+  salesperson?: string;
+  /** Store return window in days, filled by the caller for the policy line. Defaults when absent. */
+  returnWindowDays?: number;
+  /** Layaway position when the sale is part of a layaway */
+  layaway?: { total: number; paid: number; balance: number; dueDate?: string };
+  /** Open alteration requests for this order */
+  alterations?: { itemName: string; note: string; fee?: number; dueDate?: string }[];
+  /** Loyalty activity on this sale */
+  loyalty?: { earned?: number; balance?: number };
 }
 
 /**

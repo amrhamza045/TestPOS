@@ -1,7 +1,44 @@
 import { keyValueRepository } from '../../../../shared/repositories/KeyValueRepository';
 import { LoggerFactory } from '../../../../shared/services/logger/LoggerFactory';
+import { migrateReceiptConfig } from '../../domain/receiptConfigMigration';
+import { DEFAULT_RECEIPT_SECTIONS, DEFAULT_RECEIPT_TEXT } from '../../domain/receiptDefaults';
+
+export { DEFAULT_RECEIPT_SECTIONS, DEFAULT_RECEIPT_TEXT };
+
+/** Languages the owner can write receipt text in. Paper printing uses English until verified (see receiptDesigner). */
+export type ReceiptLanguage = 'en' | 'ar';
+
+/** Which optional receipt blocks are printed. Each is independent. */
+export interface ReceiptSections {
+  customer: boolean;
+  salesperson: boolean;
+  sizeColour: boolean;
+  sku: boolean;
+  discounts: boolean;
+  originalPrice: boolean;
+  barcode: boolean;
+  returnPolicy: boolean;
+  layaway: boolean;
+  alterations: boolean;
+  loyalty: boolean;
+}
+
+/** Owner-written text, one set per language. */
+export interface ReceiptLocalizedText {
+  footerLine1: string;
+  footerLine2: string;
+  footerLine3: string;
+  /** May contain {{days}}, replaced with the store's return window */
+  returnPolicy: string;
+  giftNote: string;
+}
 
 export interface ReceiptConfig {
+  /** Stored settings version. Older saved configs are migrated (see receiptConfigMigration). */
+  schemaVersion: number;
+  language: ReceiptLanguage;
+  sections: ReceiptSections;
+  text: Record<ReceiptLanguage, ReceiptLocalizedText>;
   // Header configuration
   header: {
     businessName: string;
@@ -49,7 +86,13 @@ export interface ReceiptConfig {
 
 const RECEIPT_CONFIG_KEY = 'receipt_config';
 
+export const RECEIPT_SCHEMA_VERSION = 2;
+
 const DEFAULT_RECEIPT_CONFIG: ReceiptConfig = {
+  schemaVersion: RECEIPT_SCHEMA_VERSION,
+  language: 'en',
+  sections: { ...DEFAULT_RECEIPT_SECTIONS },
+  text: { en: { ...DEFAULT_RECEIPT_TEXT.en }, ar: { ...DEFAULT_RECEIPT_TEXT.ar } },
   header: {
     businessName: 'My Business',
     addressLine1: '',
@@ -164,9 +207,22 @@ export class ReceiptConfigService {
     if (this.initialized) return;
 
     try {
-      const savedConfig = await keyValueRepository.getObject<ReceiptConfig>(RECEIPT_CONFIG_KEY);
+      const savedConfig = await keyValueRepository.getObject<Partial<ReceiptConfig>>(RECEIPT_CONFIG_KEY);
       if (savedConfig) {
-        this.config = { ...DEFAULT_RECEIPT_CONFIG, ...savedConfig };
+        const migrated = migrateReceiptConfig(savedConfig);
+        this.config = {
+          ...DEFAULT_RECEIPT_CONFIG,
+          ...migrated,
+          header: { ...DEFAULT_RECEIPT_CONFIG.header, ...migrated.header },
+          footer: { ...DEFAULT_RECEIPT_CONFIG.footer, ...migrated.footer },
+          options: { ...DEFAULT_RECEIPT_CONFIG.options, ...migrated.options },
+          printerModel: { ...DEFAULT_RECEIPT_CONFIG.printerModel, ...migrated.printerModel },
+          sections: { ...DEFAULT_RECEIPT_SECTIONS, ...migrated.sections },
+          text: { en: { ...DEFAULT_RECEIPT_TEXT.en, ...migrated.text?.en }, ar: { ...DEFAULT_RECEIPT_TEXT.ar, ...migrated.text?.ar } },
+        };
+        if (migrated.schemaVersion !== savedConfig.schemaVersion) {
+          await keyValueRepository.setObject(RECEIPT_CONFIG_KEY, this.config);
+        }
       }
       this.initialized = true;
     } catch (error) {
@@ -199,6 +255,21 @@ export class ReceiptConfigService {
 
   async updateFooter(footer: Partial<ReceiptConfig['footer']>): Promise<void> {
     this.config.footer = { ...this.config.footer, ...footer };
+    await keyValueRepository.setObject(RECEIPT_CONFIG_KEY, this.config);
+  }
+
+  async updateSections(sections: Partial<ReceiptSections>): Promise<void> {
+    this.config.sections = { ...this.config.sections, ...sections };
+    await keyValueRepository.setObject(RECEIPT_CONFIG_KEY, this.config);
+  }
+
+  async updateLanguage(language: ReceiptLanguage): Promise<void> {
+    this.config.language = language;
+    await keyValueRepository.setObject(RECEIPT_CONFIG_KEY, this.config);
+  }
+
+  async updateText(language: ReceiptLanguage, text: Partial<ReceiptLocalizedText>): Promise<void> {
+    this.config.text = { ...this.config.text, [language]: { ...this.config.text[language], ...text } };
     await keyValueRepository.setObject(RECEIPT_CONFIG_KEY, this.config);
   }
 

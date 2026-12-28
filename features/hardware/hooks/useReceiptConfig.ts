@@ -1,5 +1,11 @@
 import { useState, useCallback, useEffect } from 'react';
-import { receiptConfigService, ReceiptConfig } from '../services/printer/ReceiptConfigService';
+import {
+  receiptConfigService,
+  ReceiptConfig,
+  ReceiptLanguage,
+  ReceiptLocalizedText,
+  ReceiptSections,
+} from '../services/printer/ReceiptConfigService';
 
 interface UseReceiptConfigReturn {
   config: ReceiptConfig;
@@ -9,6 +15,9 @@ interface UseReceiptConfigReturn {
   updateFooter: (footer: Partial<ReceiptConfig['footer']>) => Promise<void>;
   updateOptions: (options: Partial<ReceiptConfig['options']>) => Promise<void>;
   setPrinterModel: (model: 'snbc_orient' | 'epson' | 'star' | 'citizen' | 'generic') => Promise<void>;
+  updateSections: (sections: Partial<ReceiptSections>) => Promise<void>;
+  updateLanguage: (language: ReceiptLanguage) => Promise<void>;
+  updateText: (language: ReceiptLanguage, text: Partial<ReceiptLocalizedText>) => Promise<void>;
   reload: () => Promise<void>;
 }
 
@@ -70,6 +79,36 @@ export const useReceiptConfig = (): UseReceiptConfigReturn => {
     }
   }, []);
 
+  const updateSections = useCallback(async (sections: Partial<ReceiptSections>) => {
+    try {
+      await receiptConfigService.updateSections(sections);
+      setConfig(receiptConfigService.getConfig());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update receipt sections');
+      throw err;
+    }
+  }, []);
+
+  const updateLanguage = useCallback(async (language: ReceiptLanguage) => {
+    try {
+      await receiptConfigService.updateLanguage(language);
+      setConfig(receiptConfigService.getConfig());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update receipt language');
+      throw err;
+    }
+  }, []);
+
+  const updateText = useCallback(async (language: ReceiptLanguage, text: Partial<ReceiptLocalizedText>) => {
+    try {
+      await receiptConfigService.updateText(language, text);
+      setConfig(receiptConfigService.getConfig());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update receipt text');
+      throw err;
+    }
+  }, []);
+
   useEffect(() => {
     reload();
   }, [reload]);
@@ -82,6 +121,9 @@ export const useReceiptConfig = (): UseReceiptConfigReturn => {
     updateFooter,
     updateOptions,
     setPrinterModel,
+    updateSections,
+    updateLanguage,
+    updateText,
     reload,
   };
 };

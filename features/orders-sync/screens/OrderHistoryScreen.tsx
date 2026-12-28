@@ -1,7 +1,7 @@
 import React, { useState, useCallback } from 'react';
-import { receiptDetailLines } from '../../apparel/domain/receiptLines';
-import { receiptDiscountLines } from '../../pricing/domain/receiptPricing';
-import { useTranslate } from '../../../shared/hooks/useTranslate';
+import { receiptPrintItemFields } from '../../hardware/domain/receiptDocument';
+import { resolveReturnWindowDays } from '../../returns/domain/returnPolicy';
+import { receiptConfigService } from '../../hardware/services/printer/ReceiptConfigService';
 import { View, Text, Alert, RefreshControl, Platform } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
@@ -44,7 +44,6 @@ const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = () => {
   const { currentShift, openShift, closeShift, generateReport, getReportLines } = useDailyReport();
   const logger = useLogger('OrderHistoryScreen');
   const currency = useCurrency();
-  const { t } = useTranslate();
 
   const {
     orders,
@@ -128,7 +127,7 @@ const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = () => {
             name: item.name,
             quantity: item.quantity,
             price: item.price,
-            details: [...receiptDetailLines(item), ...receiptDiscountLines(item, currency.symbol, t)],
+            ...receiptPrintItemFields(item, currency.symbol, receiptConfigService.getConfig().language),
           })),
           subtotal: selectedOrder.subtotal,
           tax: selectedOrder.tax,
@@ -144,6 +143,7 @@ const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = () => {
           date: selectedOrder.createdAt,
           cashierName: selectedOrder.cashierName ?? 'Unknown',
           customerName: selectedOrder.customerName,
+          returnWindowDays: resolveReturnWindowDays(posConfig.values.returnWindowDays),
           currencySymbol: currency.symbol,
         };
         const success = await printerService.printReceipt(receiptData);
@@ -153,7 +153,7 @@ const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = () => {
         Alert.alert('Print Error', err instanceof Error ? err.message : 'Failed to print receipt.');
       }
     },
-    [selectedOrder, currency.symbol, logger, t]
+    [selectedOrder, currency.symbol, logger]
   );
 
   // ============ Shift Actions ============

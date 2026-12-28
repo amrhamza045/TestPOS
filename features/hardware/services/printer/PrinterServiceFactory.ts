@@ -7,6 +7,7 @@ import { ElectronPrinterService } from './ElectronPrinterService';
 import { LoggerFactory } from '../../../../shared/services/logger/LoggerFactory';
 import { keyValueRepository } from '../../../../shared/repositories/KeyValueRepository';
 import { isElectron } from '../../../../shared/utils/electron';
+import { enrichReceiptData } from './receiptEnrichment';
 
 // Define the connection type for the factory
 type PrinterConnectionType = 'network' | 'usb' | 'bluetooth';
@@ -248,10 +249,11 @@ export class PrinterServiceFactory {
    * Print a receipt on the active printer
    * @param data Receipt data to print
    */
-  public async printReceipt(data: ReceiptData): Promise<boolean> {
+  public async printReceipt(input: ReceiptData): Promise<boolean> {
     if (!this.activePrinterService) {
       throw new Error('Not connected to a printer');
     }
+    const data = await enrichReceiptData(input);
 
     try {
       this.logger.info(`Printing receipt for order ${data.orderId}`);

@@ -571,7 +571,46 @@
       "saving": "جاري الحفظ...",
       "saveSuccess": "تم حفظ إعدادات الإيصال بنجاح",
       "saveError": "فشل حفظ الإعدادات",
-      "genericOther": "عام / أخرى"
+      "genericOther": "عام / أخرى",
+      "designer": {
+        "title": "مصمم الإيصال",
+        "description": "اختر ما يظهر في الإيصالات المطبوعة والمعاينة، والنص المطبوع بكل لغة.",
+        "printLanguage": "لغة الإيصال",
+        "printLanguageDescription": "اللغة المستخدمة لعناوين الإيصال وتذييله ونص سياسة الإرجاع.",
+        "languageEn": "الإنجليزية",
+        "languageAr": "العربية",
+        "sectionsTitle": "محتوى الإيصال",
+        "sectionsDescription": "فعّل أو أوقف كل جزء. تسري التغييرات على الإيصال التالي.",
+        "sections": {
+          "sizeColour": "المقاس واللون",
+          "sku": "رمز المنتج",
+          "customer": "العميل",
+          "salesperson": "البائع",
+          "barcode": "باركود الإيصال",
+          "discounts": "الخصومات والعروض",
+          "originalPrice": "السعر الأصلي",
+          "returnPolicy": "سياسة الإرجاع وملاحظة الهدية",
+          "layaway": "عربون الحجز والمتبقي",
+          "alterations": "طلبات التعديل",
+          "loyalty": "نقاط الولاء"
+        },
+        "on": "تشغيل",
+        "off": "إيقاف",
+        "textTitle": "نص الإيصال",
+        "textDescription": "عدّل نص التذييل وسياسة الإرجاع لكل لغة. اترك السطر فارغاً لإخفائه.",
+        "editLanguage": "تحرير النص باللغة",
+        "footerLine1": "سطر التذييل 1",
+        "footerLine2": "سطر التذييل 2",
+        "footerLine3": "سطر التذييل 3",
+        "returnPolicyText": "نص سياسة الإرجاع",
+        "returnPolicyHint": "استخدم {{days}} حيث يجب أن تظهر مدة الإرجاع بالأيام.",
+        "giftNote": "ملاحظة إيصال الهدية",
+        "saveText": "حفظ النص",
+        "textSaved": "تم حفظ نص الإيصال",
+        "previewTitle": "المعاينة",
+        "previewDescription": "إيصال نموذجي باستخدام إعداداتك الحالية.",
+        "barcodePlaceholder": "باركود"
+      }
     },
     "auth": {
       "title": "طرق تسجيل الدخول",
@@ -1628,5 +1667,30 @@
       "on": "إيصال هدية: مفعّل (الأسعار مخفية)",
       "off": "إيصال هدية: غير مفعّل"
     }
+  },
+  "receiptPrint": {
+    "orderNumber": "رقم الطلب",
+    "date": "التاريخ",
+    "cashier": "أمين الصندوق",
+    "customer": "العميل",
+    "salesperson": "البائع",
+    "tax": "الضريبة",
+    "subtotal": "المجموع الفرعي",
+    "total": "الإجمالي",
+    "sku": "رمز المنتج",
+    "was": "السعر السابق",
+    "layaway": "الحجز بالتقسيط",
+    "layawayTotal": "إجمالي الحجز",
+    "layawayPaid": "المدفوع حتى الآن",
+    "layawayBalance": "المتبقي",
+    "layawayDue": "تاريخ الاستحقاق",
+    "alterations": "تعديل",
+    "alterationFee": "الرسوم",
+    "alterationDue": "موعد الاستلام",
+    "loyaltyEarned": "نقاط مكتسبة",
+    "loyaltyBalance": "رصيد النقاط",
+    "barcode": "باركود الإيصال",
+    "returnPolicyHeading": "سياسة الإرجاع",
+    "giftNoteHeading": "إيصال هدية"
   }
 }
