@@ -44,4 +44,47 @@ describe('LocalCustomerService.quickAddByPhone on SQLite', () => {
   it('refuses a phone number that is too short', async () => {
     await expect(LocalCustomerService.getInstance().quickAddByPhone('123')).rejects.toThrow('Enter a valid phone number');
   });
+
+  it('reuses the same customer when the number is added in another format (C3)', async () => {
+    const service = LocalCustomerService.getInstance();
+
+    const first = await service.quickAddByPhone('+20 100 555 0001', 'Mona Sh');
+    const second = await service.quickAddByPhone('0100-555-0001', 'Mona Ali');
+
+    expect(second).toBe(first);
+    const countLocalFormat = await db.getFirstAsync<{ n: number }>(`SELECT COUNT(*) AS n FROM local_customers WHERE email = ?`, [
+      'phone-01005550001@no-email.local',
+    ]);
+    expect(countLocalFormat?.n).toBe(0);
+    const row = await db.getFirstAsync<{ name: string }>(`SELECT name FROM local_customers WHERE email = ?`, [first]);
+    expect(row?.name).toBe('Mona Ali');
+  });
+
+  it('reuses an existing email customer whose phone matches (C3)', async () => {
+    const service = LocalCustomerService.getInstance();
+    await service.upsert({ email: 'sara@example.com', phone: '0100 777 8888', name: 'Sara' });
+
+    const key = await service.quickAddByPhone('+20 100 777 8888', 'Sara K');
+
+    expect(key).toBe('sara@example.com');
+    const phoneKeyRow = await db.getFirstAsync<{ n: number }>(`SELECT COUNT(*) AS n FROM local_customers WHERE email = ?`, [
+      'phone-201007778888@no-email.local',
+    ]);
+    expect(phoneKeyRow?.n).toBe(0);
+    const row = await db.getFirstAsync<{ name: string }>(`SELECT name FROM local_customers WHERE email = ?`, ['sara@example.com']);
+    expect(row?.name).toBe('Sara K');
+  });
+
+  it('searches local customers by name and by phone format, without matching synthetic keys (C3)', async () => {
+    const service = LocalCustomerService.getInstance();
+
+    const byName = await service.searchLocalCustomers('mona');
+    expect(byName.some(c => c.name === 'Mona Ali')).toBe(true);
+
+    const byPhone = await service.searchLocalCustomers('+20 100 123 4567');
+    expect(byPhone.some(c => c.email === 'phone-201001234567@no-email.local')).toBe(true);
+
+    const bySyntheticKey = await service.searchLocalCustomers('no-email');
+    expect(bySyntheticKey).toEqual([]);
+  });
 });

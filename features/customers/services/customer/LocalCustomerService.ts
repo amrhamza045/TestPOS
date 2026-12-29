@@ -18,7 +18,14 @@ import { getOrderRepository } from '../../../orders-sync/repositories/OrderRepos
 import { getOrderItemRepository } from '../../../orders-sync/repositories/OrderItemRepository';
 import { auditLogService } from '../../../../shared/services/audit/AuditLogService';
 import { LoggerFactory } from '../../../../shared/services/logger/LoggerFactory';
-import { PurchaseInsights, phoneCustomerKey, sizeFromOptionSummary, summarizePurchases } from '../../domain/purchaseInsights';
+import {
+  PurchaseInsights,
+  isPhoneCustomerKey,
+  phoneCustomerKey,
+  phonesMatch,
+  sizeFromOptionSummary,
+  summarizePurchases,
+} from '../../domain/purchaseInsights';
 
 export interface CustomerOrderSummary {
   orderId: string;
@@ -54,13 +61,52 @@ export class LocalCustomerService {
    * Quick add by phone at the till: a profile with no email. The phone number
    * gives it a stable synthetic key, so it can be attached to a sale like any
    * other customer. Returns that key.
+   *
+   * C3 find-or-create: an exact synthetic-key match wins first; otherwise an
+   * existing customer whose stored phone matches by the last-9-digits rule
+   * (`+20 100…` vs `0100…`) is reused and its existing key returned — no
+   * duplicate record, no legacy migration. A non-empty name updates the
+   * stored name (latest wins); omitting it leaves the name unchanged.
    */
   async quickAddByPhone(phone: string, name?: string | null): Promise<string> {
     const digits = phone.replace(/\D/g, '');
     if (digits.length < 6) throw new Error('Enter a valid phone number');
+
     const key = phoneCustomerKey(digits);
+    const existing = (await localCustomerRepository.findByEmail(key)) ?? (await localCustomerRepository.findByPhoneDigits(digits));
+    if (existing) {
+      const trimmedName = name?.trim();
+      if (trimmedName) {
+        await localCustomerRepository.upsert({ email: existing.email, name: trimmedName });
+      }
+      return existing.email;
+    }
+
     await localCustomerRepository.upsert({ email: key, phone: digits, name: name?.trim() || null });
     return key;
+  }
+
+  /**
+   * Find local customers by name, phone (digits or last-9 match), or a real
+   * email address, for checkout in offline mode. Synthetic phone keys are
+   * internal plumbing, so they are matched via the phone digits they encode
+   * (through the stored `phone` field), never by their key text.
+   */
+  async searchLocalCustomers(query: string, limit = 10): Promise<LocalCustomer[]> {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+
+    const qDigits = q.replace(/\D/g, '');
+    const all = await localCustomerRepository.findAll();
+    return all
+      .filter(c => {
+        if ((c.name ?? '').toLowerCase().includes(q)) return true;
+        if (!isPhoneCustomerKey(c.email) && c.email.toLowerCase().includes(q)) return true;
+        const phoneDigits = (c.phone ?? '').replace(/\D/g, '');
+        if (qDigits && phoneDigits.includes(qDigits)) return true;
+        return !!c.phone && phonesMatch(c.phone, q);
+      })
+      .slice(0, limit);
   }
 
   /** Purchase figures and the usual size for a customer, from their order history. */

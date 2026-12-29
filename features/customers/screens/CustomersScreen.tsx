@@ -16,6 +16,7 @@ import { formatMoney } from '../../../shared/utils/money';
 import { useCurrency } from '../../platform-clients/hooks/useCurrency';
 import { localCustomerService } from '../services/customer/LocalCustomerService';
 import { LocalCustomer } from '../repositories/LocalCustomerRepository';
+import { isPhoneCustomerKey, phonesMatch } from '../domain/purchaseInsights';
 import type { MoreStackScreenProps } from '../../../app/navigation/types';
 
 type Nav = MoreStackScreenProps<'Customers'>['navigation'];
@@ -52,7 +53,14 @@ const CustomersScreen: React.FC = () => {
     }
     const q = text.toLowerCase();
     setFiltered(
-      customers.filter(c => c.email.toLowerCase().includes(q) || (c.name ?? '').toLowerCase().includes(q) || (c.phone ?? '').includes(q))
+      customers.filter(
+        c =>
+          // Never match the synthetic phone key as if it were an email (C3)
+          (!isPhoneCustomerKey(c.email) && c.email.toLowerCase().includes(q)) ||
+          (c.name ?? '').toLowerCase().includes(q) ||
+          (c.phone ?? '').includes(q) ||
+          (!!c.phone && phonesMatch(c.phone, text))
+      )
     );
   };
 
@@ -61,7 +69,7 @@ const CustomersScreen: React.FC = () => {
       style={styles.row}
       onPress={() => navigation.navigate('CustomerProfile', { email: item.email })}
       accessibilityRole="button"
-      accessibilityLabel={`${item.name ?? item.email}, ${item.totalOrders} orders`}
+      accessibilityLabel={`${item.name ?? (isPhoneCustomerKey(item.email) ? item.phone : item.email) ?? ''}, ${item.totalOrders} orders`}
     >
       <View style={styles.avatar}>
         <Text style={styles.avatarText}>{(item.name?.[0] || item.email[0] || '?').toUpperCase()}</Text>
@@ -71,7 +79,8 @@ const CustomersScreen: React.FC = () => {
           {item.name || '(no name)'}
         </Text>
         <Text style={styles.email} numberOfLines={1}>
-          {item.email}
+          {/* Phone-only customers have no email: show the phone, never the synthetic key (C3) */}
+          {isPhoneCustomerKey(item.email) ? (item.phone ?? '') : item.email}
         </Text>
         {item.segment ? (
           <View style={styles.segmentTag}>

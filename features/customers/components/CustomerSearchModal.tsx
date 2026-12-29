@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { View, Text, Modal, StyleSheet, TouchableOpacity, FlatList, ActivityIndicator, TextInput } from 'react-native';
 import { lightColors, spacing, typography, borderRadius, elevation } from '../../../shared/utils/theme';
 import { PlatformCustomer } from '../services/customer/CustomerServiceInterface';
@@ -6,7 +6,8 @@ import { useCustomerSearch } from '../hooks/useCustomerSearch';
 import { ECommercePlatform } from '../../../shared/utils/platforms';
 import { useTranslate } from '../../../shared/hooks/useTranslate';
 import { localCustomerService } from '../services/customer/LocalCustomerService';
-import { isPlausiblePhone } from '../domain/purchaseInsights';
+import { isPlausiblePhone, isPhoneCustomerKey } from '../domain/purchaseInsights';
+import { LocalCustomer } from '../repositories/LocalCustomerRepository';
 
 /** Adds a customer from a phone number and a name, with no email. */
 const PhoneQuickAdd: React.FC<{ onAdded: (customer: PlatformCustomer) => void }> = ({ onAdded }) => {
@@ -25,14 +26,17 @@ const PhoneQuickAdd: React.FC<{ onAdded: (customer: PlatformCustomer) => void }>
     setError(null);
     try {
       const key = await localCustomerService.quickAddByPhone(phone, name);
-      const digits = phone.replace(/\D/g, '');
+      // Select the stored record, not the typed inputs: on a find-or-create
+      // reuse the key may point at an existing customer with its own
+      // stored name/phone, which is what checkout should attach.
+      const stored = await localCustomerService.findByEmail(key);
       onAdded({
         id: key,
         platformId: key,
         platform: ECommercePlatform.OFFLINE,
         email: key,
-        firstName: name.trim() || undefined,
-        phone: digits,
+        firstName: stored?.name ?? (name.trim() || undefined),
+        phone: stored?.phone ?? phone.replace(/\D/g, ''),
       });
       setPhone('');
       setName('');
@@ -89,6 +93,22 @@ const CustomerSearchModal: React.FC<CustomerSearchModalProps> = ({ visible, plat
   const { t } = useTranslate();
   const { customers, isSearching, error, hasMore, search, loadMore, clear, isAvailable } = useCustomerSearch(platform);
   const [query, setQuery] = useState('');
+  const [localQuery, setLocalQuery] = useState('');
+  const [localResults, setLocalResults] = useState<LocalCustomer[]>([]);
+
+  const clearLocalSearch = useCallback(() => {
+    setLocalQuery('');
+    setLocalResults([]);
+  }, []);
+
+  const handleLocalQueryChange = useCallback(async (text: string) => {
+    setLocalQuery(text);
+    if (!text.trim()) {
+      setLocalResults([]);
+      return;
+    }
+    setLocalResults(await localCustomerService.searchLocalCustomers(text, 5));
+  }, []);
 
   const handleChangeText = (text: string) => {
     setQuery(text);
@@ -99,24 +119,33 @@ const CustomerSearchModal: React.FC<CustomerSearchModalProps> = ({ visible, plat
     onSelect(customer);
     setQuery('');
     clear();
+    clearLocalSearch();
   };
 
   const handleClose = () => {
     setQuery('');
     clear();
+    clearLocalSearch();
     onClose();
   };
 
+  // The synthetic phone key (`phone-<digits>@no-email.local`) is internal
+  // plumbing for phone-only customers — never show it as an email address.
+  const isPhoneOnly = (c: PlatformCustomer) => isPhoneCustomerKey(c.email);
+
   const displayName = (c: PlatformCustomer) => {
     const parts = [c.firstName, c.lastName].filter(Boolean);
-    return parts.length > 0 ? parts.join(' ') : c.email;
+    if (parts.length > 0) return parts.join(' ');
+    return isPhoneOnly(c) ? (c.phone ?? '') : c.email;
   };
+
+  const secondaryText = (c: PlatformCustomer) => (isPhoneOnly(c) ? (c.phone ?? '') : c.email);
 
   const renderCustomerItem = ({ item }: { item: PlatformCustomer }) => (
     <TouchableOpacity
       style={styles.customerItem}
       onPress={() => handleSelect(item)}
-      accessibilityLabel={`${displayName(item)}, ${item.email}`}
+      accessibilityLabel={secondaryText(item) ? `${displayName(item)}, ${secondaryText(item)}` : displayName(item)}
       accessibilityRole="button"
       accessibilityHint={t('customerSearch.selectHint')}
     >
@@ -125,7 +154,7 @@ const CustomerSearchModal: React.FC<CustomerSearchModalProps> = ({ visible, plat
       </View>
       <View style={styles.customerInfo}>
         <Text style={styles.customerName}>{displayName(item)}</Text>
-        <Text style={styles.customerEmail}>{item.email}</Text>
+        {!isPhoneOnly(item) && <Text style={styles.customerEmail}>{item.email}</Text>}
         {item.phone && <Text style={styles.customerPhone}>{item.phone}</Text>}
       </View>
       {item.orderCount !== undefined && (
@@ -136,6 +165,16 @@ const CustomerSearchModal: React.FC<CustomerSearchModalProps> = ({ visible, plat
       )}
     </TouchableOpacity>
   );
+
+  const toPlatformCustomer = (c: LocalCustomer): PlatformCustomer => ({
+    id: c.email,
+    platformId: c.email,
+    platform: ECommercePlatform.OFFLINE,
+    email: c.email,
+    firstName: c.name ?? undefined,
+    phone: c.phone ?? undefined,
+    orderCount: c.totalOrders,
+  });
 
   return (
     <Modal visible={visible} animationType="slide" transparent>
@@ -193,6 +232,25 @@ const CustomerSearchModal: React.FC<CustomerSearchModalProps> = ({ visible, plat
               >
                 <Text style={styles.attachButtonText}>{t('customerSearch.attachEmail')}</Text>
               </TouchableOpacity>
+
+              {/* Find an existing local customer by name or phone */}
+              <TextInput
+                style={styles.emailInput}
+                value={localQuery}
+                onChangeText={text => {
+                  void handleLocalQueryChange(text);
+                }}
+                placeholder={t('customerSearch.searchPlaceholder')}
+                placeholderTextColor={lightColors.textSecondary}
+                autoCapitalize="none"
+                autoCorrect={false}
+                accessibilityLabel={t('customerSearch.searchLabel')}
+              />
+              <View>
+                {localResults.map(c => (
+                  <View key={c.id}>{renderCustomerItem({ item: toPlatformCustomer(c) })}</View>
+                ))}
+              </View>
             </View>
           ) : (
             <>

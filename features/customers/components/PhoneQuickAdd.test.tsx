@@ -14,7 +14,7 @@ jest.mock('../hooks/useCustomerSearch', () => ({
 }));
 
 jest.mock('../services/customer/LocalCustomerService', () => ({
-  localCustomerService: { quickAddByPhone: jest.fn() },
+  localCustomerService: { quickAddByPhone: jest.fn(), searchLocalCustomers: jest.fn(), findByEmail: jest.fn() },
 }));
 
 const searchState = {
@@ -54,6 +54,18 @@ describe('PhoneQuickAdd (inside CustomerSearchModal)', () => {
 
   it('adds a phone-only customer, selects it and closes the modal', async () => {
     (localCustomerService.quickAddByPhone as jest.Mock).mockResolvedValue('phone-0123456789@no-email.local');
+    (localCustomerService.findByEmail as jest.Mock).mockResolvedValue({
+      id: 'cust-9',
+      email: 'phone-0123456789@no-email.local',
+      name: 'Sara',
+      phone: '0123456789',
+      notes: null,
+      segment: null,
+      totalOrders: 0,
+      totalSpend: 0,
+      createdAt: 1,
+      updatedAt: 1,
+    });
     const onSelect = jest.fn();
     const onClose = jest.fn();
     const tree = await renderUi(<CustomerSearchModal visible platform={ECommercePlatform.OFFLINE} onClose={onClose} onSelect={onSelect} />);
@@ -69,5 +81,50 @@ describe('PhoneQuickAdd (inside CustomerSearchModal)', () => {
       expect.objectContaining({ email: 'phone-0123456789@no-email.local', firstName: 'Sara', phone: '0123456789' })
     );
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('finds a phone-only customer by name in offline search without showing the synthetic key', async () => {
+    (useCustomerSearch as jest.Mock).mockReturnValue({ ...searchState, isAvailable: false });
+    (localCustomerService.searchLocalCustomers as jest.Mock).mockResolvedValue([
+      {
+        id: 'cust-1',
+        email: 'phone-01005550001@no-email.local',
+        name: 'Mona Ali',
+        phone: '201005550001',
+        notes: null,
+        segment: null,
+        totalOrders: 3,
+        totalSpend: 100,
+        createdAt: 1,
+        updatedAt: 2,
+      },
+    ]);
+    const onSelect = jest.fn();
+    const tree = await renderUi(
+      <CustomerSearchModal visible platform={ECommercePlatform.OFFLINE} onClose={jest.fn()} onSelect={onSelect} />
+    );
+
+    await act(async () => {
+      findInput(tree, 'customerSearch.searchLabel').props.onChangeText('Mona');
+    });
+
+    expect(localCustomerService.searchLocalCustomers).toHaveBeenCalledWith('Mona', 5);
+    expect(hasText(tree, 'Mona Ali')).toBe(true);
+    expect(hasText(tree, '201005550001')).toBe(true);
+    expect(hasText(tree, 'phone-01005550001@no-email.local')).toBe(false);
+
+    const itemNode = tree.root.findAll(
+      n =>
+        typeof n.props.accessibilityLabel === 'string' &&
+        n.props.accessibilityLabel.includes('Mona Ali') &&
+        typeof n.props.onPress === 'function'
+    )[0];
+    await act(async () => {
+      itemNode.props.onPress();
+    });
+
+    expect(onSelect).toHaveBeenCalledWith(
+      expect.objectContaining({ email: 'phone-01005550001@no-email.local', firstName: 'Mona Ali', phone: '201005550001' })
+    );
   });
 });
