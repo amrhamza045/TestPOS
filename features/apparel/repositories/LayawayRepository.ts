@@ -61,6 +61,10 @@ export class LayawayRepository {
     return db.getAllAsync<LayawayRow>("SELECT * FROM layaways WHERE status = 'open' ORDER BY COALESCE(due_date, created_at) ASC");
   }
 
+  async findByCompletedOrderId(orderId: string): Promise<LayawayRow | null> {
+    return db.getFirstAsync<LayawayRow>('SELECT * FROM layaways WHERE completed_order_id = ?', [orderId]);
+  }
+
   async findPayments(layawayId: string): Promise<LayawayPaymentRow[]> {
     return db.getAllAsync<LayawayPaymentRow>('SELECT * FROM layaway_payments WHERE layaway_id = ? ORDER BY created_at ASC', [layawayId]);
   }

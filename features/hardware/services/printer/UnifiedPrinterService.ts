@@ -4,6 +4,15 @@ import { PrinterStatus, ReceiptData } from './PrinterTypes';
 import { getCommandSet } from './PrinterCommandSets';
 import { receiptConfigService } from './ReceiptConfigService';
 import { receiptLayout, RECEIPT_TITLES } from '../../domain/receiptLayout';
+import {
+  applyReceiptSections,
+  receiptBarcodeEnabled,
+  receiptClosingLines,
+  receiptExtraLines,
+  receiptFooterLines,
+} from '../../domain/receiptDocument';
+import { resolveReturnWindowDays } from '../../../returns/domain/returnPolicy';
+import { enrichReceiptData } from './receiptEnrichment';
 import { isPrintableBarcodeText, receiptBarcodeCommand, receiptOrderNumber } from '../../../orders-sync/domain/receiptBarcode';
 
 /**
@@ -192,7 +201,7 @@ export class UnifiedPrinterService extends AbstractPrinterService {
    * Print receipt on the printer
    * @param data Receipt data
    */
-  async printReceipt(data: ReceiptData): Promise<boolean> {
+  async printReceipt(input: ReceiptData): Promise<boolean> {
     if (!this._isConnected || !this.printer) {
       throw new Error('Not connected to a printer');
     }
@@ -203,16 +212,17 @@ export class UnifiedPrinterService extends AbstractPrinterService {
     const { TRUE, FALSE } = escPos.CommonParams;
 
     try {
-      this.logger.info(`Printing receipt for order ${data.orderId}`);
-
       const config = receiptConfigService.getConfig();
+      const data = applyReceiptSections(await enrichReceiptData(input), config);
+      this.logger.info(`Printing receipt for order ${data.orderId}`);
       const cs = data.currencySymbol || '£';
       const divider = receiptConfigService.getDividerLine();
       const doubleDivider = receiptConfigService.getDoubleDividerLine();
 
       const layout = receiptLayout(data);
       // Fiscal receipts never print the internal order id, so the barcode carries the fiscal number instead
-      const barcodePayload = data.fiscalNumber ?? data.orderId;
+      // Layaway deposits have no sale behind them, so they carry no sale barcode
+      const barcodePayload = data.layawayDeposit ? '' : (data.fiscalNumber ?? data.orderId);
 
       await printer.addQueueTask(async () => {
         const print = (text: string) => printer.addText(text);
@@ -249,7 +259,7 @@ export class UnifiedPrinterService extends AbstractPrinterService {
 
         // Order info — the fiscal number is the legal document reference
         // when the fiscal module produced one (docs/features/fiscal).
-        await print(`Order #: ${data.fiscalNumber ?? receiptOrderNumber(data.orderId)}\n`);
+        await print(`${data.layawayDeposit ? 'Layaway #' : 'Order #'}: ${data.fiscalNumber ?? receiptOrderNumber(data.orderId)}\n`);
         await print(`Date: ${data.date.toLocaleString()}\n`);
         await print(`Cashier: ${data.cashierName}\n`);
 
@@ -261,8 +271,15 @@ export class UnifiedPrinterService extends AbstractPrinterService {
           await print(`Customer: ${data.customerName}\n`);
         }
 
+        // Apparel and loyalty lines
+        await printer.addTextAlign(ALIGN_LEFT);
+        for (const line of receiptExtraLines(data, config.language, cs)) {
+          await print(`${line}\n`);
+        }
+
         // Receipt barcode: Code 128 of the order id, scanned back in by returns lookup
-        if (isPrintableBarcodeText(barcodePayload)) {
+        // Respects both the printer barcode option and the receipt barcode section
+        if (receiptBarcodeEnabled(config) && isPrintableBarcodeText(barcodePayload)) {
           await printer.addTextAlign(ALIGN_CENTER);
           await printer.addCommand(receiptBarcodeCommand(barcodePayload));
         }
@@ -347,16 +364,14 @@ export class UnifiedPrinterService extends AbstractPrinterService {
           }
         }
 
-        // Footer — driven by ReceiptConfigService
+        // Return policy and gift note, then the footer in the selected language
+        await printer.addTextAlign(ALIGN_LEFT);
+        for (const line of receiptClosingLines(data, config, resolveReturnWindowDays(data.returnWindowDays))) {
+          await print(`${line}\n`);
+        }
         await printer.addTextAlign(ALIGN_CENTER);
-        if (config.footer.line1) {
-          await print(`${config.footer.line1}\n`);
-        }
-        if (config.footer.line2) {
-          await print(`${config.footer.line2}\n`);
-        }
-        if (config.footer.line3) {
-          await print(`${config.footer.line3}\n`);
+        for (const line of receiptFooterLines(config)) {
+          await print(`${line}\n`);
         }
         await printer.addFeedLine(2);
 

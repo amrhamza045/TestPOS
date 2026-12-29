@@ -936,6 +936,31 @@ export class ReturnService {
   }
 
   /**
+   * Get all local refund records (newest first).
+   */
+  async getAllRefunds(): Promise<RefundRecord[]> {
+    try {
+      if (!this.refundInitialized) {
+        await this.initializeRefundService();
+      }
+      const service = this.offlineRefundService ?? this.getPlatformRefundService(ECommercePlatform.OFFLINE);
+      if (!service.isInitialized()) {
+        await service.initialize();
+      }
+      if (
+        'getAllRefunds' in service &&
+        typeof (service as { getAllRefunds?: () => Promise<RefundRecord[]> }).getAllRefunds === 'function'
+      ) {
+        return await (service as { getAllRefunds: () => Promise<RefundRecord[]> }).getAllRefunds();
+      }
+      return [];
+    } catch (error) {
+      this.logger.error({ message: 'Error getting all refunds' }, error instanceof Error ? error : new Error(String(error)));
+      return [];
+    }
+  }
+
+  /**
    * Configure a platform refund service (called by ServiceConfigBridge).
    */
   configurePlatformRefund(platform: ECommercePlatform, _config: Record<string, unknown>): void {

@@ -199,6 +199,22 @@ export function useRefund(platform?: ECommercePlatform) {
   );
 
   /**
+   * Get all saved refund records (newest first)
+   */
+  const getAllRefunds = useCallback(async (): Promise<RefundRecord[]> => {
+    try {
+      if (!isInitialized) {
+        return [];
+      }
+      return await returnService.getAllRefunds();
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Failed to get refund history';
+      logger.error({ message: 'Error retrieving all refunds' }, err instanceof Error ? err : new Error(errorMessage));
+      return [];
+    }
+  }, [isInitialized, logger]);
+
+  /**
    * Process a return with optional refund
    */
   const processReturn = useCallback(
@@ -343,6 +359,7 @@ export function useRefund(platform?: ECommercePlatform) {
     processPaymentRefund,
     processReturn,
     getRefundHistory,
+    getAllRefunds,
     getReturnableItems,
     getReturnsByOrder,
   };

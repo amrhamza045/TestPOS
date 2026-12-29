@@ -86,3 +86,13 @@ describe('receipt modes', () => {
     expect(text(buf)).not.toContain('3f9c2a7e-0000-4000-8000-0123456789ab');
   });
 });
+
+describe('layaway deposit receipts', () => {
+  it('prints a layaway title and a layaway number, and never a sale barcode', () => {
+    const printer = new TestPrinter();
+    const buf = printer.formatReceiptBuffer(receipt({ layawayDeposit: true, orderId: 'lay-deposit-1' }));
+    expect(text(buf)).toContain('LAYAWAY RECEIPT');
+    expect(text(buf)).toContain('Layaway #');
+    expect(hasSequence(buf, GS_K_CODE128)).toBe(false);
+  });
+});

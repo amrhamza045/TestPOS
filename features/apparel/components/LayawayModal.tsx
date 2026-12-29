@@ -10,6 +10,7 @@ import { translateServiceError } from '../services/serviceErrorMessages';
 import { layawayService, LayawayService, Layaway } from '../services/LayawayService';
 import { salespersonService } from '../services/SalespersonService';
 import type { BasketItem as StateBasketItem } from '../../basket/contexts/BasketStateProvider';
+import type { LayawayDepositPayment } from '../domain/layawayReceipt';
 
 type Service = Pick<LayawayService, 'create' | 'listOpen' | 'addPayment' | 'complete' | 'cancel'>;
 
@@ -20,6 +21,8 @@ export interface LayawayModalProps {
   onClearBasket: () => Promise<void>;
   service?: Service;
   settle?: (layaway: Layaway) => Promise<string>;
+  /** Called after a deposit is recorded, so the caller can print the deposit receipt */
+  onDepositPaid?: (payment: LayawayDepositPayment) => void;
 }
 
 const DEFAULT_METHOD = 'cash';
@@ -31,6 +34,7 @@ export const LayawayModal: React.FC<LayawayModalProps> = ({
   onClearBasket,
   service = layawayService,
   settle,
+  onDepositPaid,
 }) => {
   const { t } = useTranslate();
   const [open, setOpen] = useState<Layaway[]>([]);
@@ -77,7 +81,19 @@ export const LayawayModal: React.FC<LayawayModalProps> = ({
   const takePayment = async () => {
     if (!selected) return;
     try {
-      await service.addPayment(selected.id, Number(payment), DEFAULT_METHOD);
+      const updated = await service.addPayment(selected.id, Number(payment), DEFAULT_METHOD);
+      if (updated && onDepositPaid) {
+        onDepositPaid({
+          layawayId: updated.id,
+          amount: Number(payment),
+          method: DEFAULT_METHOD,
+          total: updated.total,
+          paid: updated.amountPaid,
+          balance: updated.balanceDue,
+          dueDate: updated.dueDate,
+          customerName: updated.customerName,
+        });
+      }
       setPayment('');
       setMessage(null);
       await reload();

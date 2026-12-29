@@ -20,6 +20,7 @@
     "invalid": "غير صالح",
     "retry": "إعادة المحاولة",
     "processing": "جاري المعالجة...",
+    "saved": "تم الحفظ",
     "saving": "جاري الحفظ...",
     "syncing": "جاري المزامنة...",
     "ready": "جاهز",
@@ -31,8 +32,7 @@
     "failure": "فشل",
     "accessDenied": "ليس لديك صلاحية للوصول إلى هذه الشاشة.",
     "close": "إغلاق",
-    "edit": "تعديل",
-    "saved": "تم الحفظ"
+    "edit": "تعديل"
   },
   "welcome": {
     "title": "مرحباً بك في RetailPOS",
@@ -596,7 +596,46 @@
       "saving": "جاري الحفظ...",
       "saveSuccess": "تم حفظ إعدادات الإيصال بنجاح",
       "saveError": "فشل حفظ الإعدادات",
-      "genericOther": "عام / أخرى"
+      "genericOther": "عام / أخرى",
+      "designer": {
+        "title": "مصمم الإيصال",
+        "description": "اختر ما يظهر في الإيصالات المطبوعة والمعاينة، والنص المطبوع بكل لغة.",
+        "printLanguage": "لغة الإيصال",
+        "printLanguageDescription": "اللغة المستخدمة لعناوين الإيصال وتذييله ونص سياسة الإرجاع.",
+        "languageEn": "الإنجليزية",
+        "languageAr": "العربية",
+        "sectionsTitle": "محتوى الإيصال",
+        "sectionsDescription": "فعّل أو أوقف كل جزء. تسري التغييرات على الإيصال التالي.",
+        "sections": {
+          "sizeColour": "المقاس واللون",
+          "sku": "رمز المنتج",
+          "customer": "العميل",
+          "salesperson": "البائع",
+          "barcode": "باركود الإيصال",
+          "discounts": "الخصومات والعروض",
+          "originalPrice": "السعر الأصلي",
+          "returnPolicy": "سياسة الإرجاع وملاحظة الهدية",
+          "layaway": "عربون الحجز والمتبقي",
+          "alterations": "طلبات التعديل",
+          "loyalty": "نقاط الولاء"
+        },
+        "on": "تشغيل",
+        "off": "إيقاف",
+        "textTitle": "نص الإيصال",
+        "textDescription": "عدّل نص التذييل وسياسة الإرجاع لكل لغة. اترك السطر فارغاً لإخفائه.",
+        "editLanguage": "تحرير النص باللغة",
+        "footerLine1": "سطر التذييل 1",
+        "footerLine2": "سطر التذييل 2",
+        "footerLine3": "سطر التذييل 3",
+        "returnPolicyText": "نص سياسة الإرجاع",
+        "returnPolicyHint": "استخدم {{days}} حيث يجب أن تظهر مدة الإرجاع بالأيام.",
+        "giftNote": "ملاحظة إيصال الهدية",
+        "saveText": "حفظ النص",
+        "textSaved": "تم حفظ نص الإيصال",
+        "previewTitle": "المعاينة",
+        "previewDescription": "إيصال نموذجي باستخدام إعداداتك الحالية.",
+        "barcodePlaceholder": "باركود"
+      }
     },
     "auth": {
       "title": "طرق تسجيل الدخول",
@@ -1653,6 +1692,88 @@
       "on": "إيصال هدية: مفعّل (الأسعار مخفية)",
       "off": "إيصال هدية: غير مفعّل"
     }
+  },
+  "receiptPrint": {
+    "orderNumber": "رقم الطلب",
+    "date": "التاريخ",
+    "cashier": "أمين الصندوق",
+    "customer": "العميل",
+    "salesperson": "البائع",
+    "tax": "الضريبة",
+    "subtotal": "المجموع الفرعي",
+    "total": "الإجمالي",
+    "sku": "رمز المنتج",
+    "was": "السعر السابق",
+    "layaway": "الحجز بالتقسيط",
+    "layawayTotal": "إجمالي الحجز",
+    "layawayPaid": "المدفوع حتى الآن",
+    "layawayBalance": "المتبقي",
+    "layawayDue": "تاريخ الاستحقاق",
+    "alterations": "تعديل",
+    "alterationFee": "الرسوم",
+    "alterationDue": "موعد الاستلام",
+    "loyaltyEarned": "نقاط مكتسبة",
+    "loyaltyBalance": "رصيد النقاط",
+    "barcode": "باركود الإيصال",
+    "returnPolicyHeading": "سياسة الإرجاع",
+    "giftNoteHeading": "إيصال هدية",
+    "layawayDeposit": "عربون حجز"
+  },
+  "paymentMethods": {
+    "title": "طرق الدفع",
+    "hint": "أضف طرق الدفع التي يقبلها متجرك غير البطاقة والنقد، مثل إنستاباي أو فودافون كاش.",
+    "empty": "لا توجد طرق دفع بعد.",
+    "edit": "تعديل",
+    "flags": {
+      "reference": "رقم المرجع مطلوب",
+      "photo": "صورة التحويل مطلوبة",
+      "none": "لا يلزم رقم مرجع أو صورة"
+    },
+    "fields": {
+      "enabled": "مفعّلة",
+      "showAtCheckout": "إظهارها عند الدفع",
+      "nameEn": "الاسم (بالإنجليزية)",
+      "nameAr": "الاسم (بالعربية)",
+      "requiresReference": "يتطلب رقم مرجع",
+      "requiresPhoto": "يتطلب صورة للتحويل"
+    },
+    "form": {
+      "addTitle": "إضافة طريقة دفع",
+      "editTitle": "تعديل طريقة الدفع",
+      "add": "إضافة طريقة"
+    },
+    "delete": {
+      "action": "حذف",
+      "confirmTitle": "حذف طريقة الدفع؟",
+      "confirmBody": "لن تُعرض {{name}} عند الدفع بعد الآن. تحتفظ المبيعات السابقة بسجلاتها."
+    },
+    "errors": {
+      "nameEnRequired": "أدخل الاسم بالإنجليزية.",
+      "nameArRequired": "أدخل الاسم بالعربية.",
+      "nameTooLong": "يجب ألا يتجاوز الاسم 40 حرفاً.",
+      "duplicateName": "توجد طريقة دفع بهذا الاسم بالفعل.",
+      "notFound": "طريقة الدفع هذه لم تعد موجودة.",
+      "generic": "تعذر الحفظ. حاول مرة أخرى.",
+      "load": "تعذر تحميل طرق الدفع."
+    },
+    "reference": {
+      "label": "رقم مرجع التحويل",
+      "placeholder": "المرجع (اختياري)",
+      "requiredPlaceholder": "رقم مرجع التحويل",
+      "required": "أدخل رقم مرجع التحويل لإضافة هذه الدفعة."
+    },
+    "proof": {
+      "take": "التقاط صورة التحويل",
+      "retake": "إعادة التقاط الصورة",
+      "remove": "إزالة الصورة",
+      "previewLabel": "صورة التحويل",
+      "cameraTitle": "تأكيد التحويل",
+      "permissionNeeded": "نحتاج إذن الكاميرا لتصوير تأكيد التحويل.",
+      "grantPermission": "السماح بالكاميرا",
+      "capture": "التقاط",
+      "failed": "تعذر حفظ الصورة. حاول مرة أخرى."
+    },
+    "quickPayDescription": "ادفع الرصيد كاملاً بهذه الطريقة"
   },
   "menu": {
     "title": "القائمة",

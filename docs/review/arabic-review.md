@@ -1,6 +1,6 @@
 # Arabic copy for native review
 
-Strings added in Phase 4 and Phase 5. Each row shows the English source and the current Arabic. Edit `shared/locales/ar/common.json` for any correction; keys must stay identical to `en`.
+Strings added in Phase 4, Phase 5 and the receipt designer (Phase 6). Each row shows the English source and the current Arabic. Edit `shared/locales/ar/common.json` for any correction; keys must stay identical to `en`.
 
 ## Phase 4 (72 strings)
 
@@ -109,3 +109,120 @@ Strings added in Phase 4 and Phase 5. Each row shows the English source and the 
 | `returns.swap.button` | Swap size or colour | استبدال المقاس أو اللون | |
 | `settings.posConfig.returns.windowDays` | Return window (days) | مدة الإرجاع (بالأيام) | |
 | `settings.posConfig.returns.windowDaysHint` | Sales older than this are not returnable without a manager override. | لا يمكن إرجاع المبيعات الأقدم من هذه المدة إلا بتجاوز من المدير. | |
+
+## Phase 6: receipt designer (63 strings)
+
+Receipt labels printed on paper and shown on screen and in the designer preview, the designer screen text, and the default receipt footer, return policy and gift note text (these defaults are stored in `features/hardware/domain/receiptDefaults.ts`, and the owner can change them in settings).
+
+| Key | English | Arabic (current) | Reviewer note |
+|---|---|---|---|
+| `receiptPrint.orderNumber` | Order # | رقم الطلب | |
+| `receiptPrint.date` | Date | التاريخ | |
+| `receiptPrint.cashier` | Cashier | أمين الصندوق | |
+| `receiptPrint.customer` | Customer | العميل | |
+| `receiptPrint.salesperson` | Salesperson | البائع | |
+| `receiptPrint.tax` | Tax | الضريبة | |
+| `receiptPrint.subtotal` | Subtotal | المجموع الفرعي | |
+| `receiptPrint.total` | Total | الإجمالي | |
+| `receiptPrint.sku` | SKU | رمز المنتج | |
+| `receiptPrint.was` | Was | السعر السابق | |
+| `receiptPrint.layaway` | Layaway | الحجز بالتقسيط | |
+| `receiptPrint.layawayTotal` | Layaway total | إجمالي الحجز | |
+| `receiptPrint.layawayPaid` | Paid so far | المدفوع حتى الآن | |
+| `receiptPrint.layawayBalance` | Balance due | المتبقي | |
+| `receiptPrint.layawayDue` | Due | تاريخ الاستحقاق | |
+| `receiptPrint.alterations` | Alteration | تعديل | |
+| `receiptPrint.alterationFee` | Fee | الرسوم | |
+| `receiptPrint.alterationDue` | Due | موعد الاستلام | |
+| `receiptPrint.loyaltyEarned` | Points earned | نقاط مكتسبة | |
+| `receiptPrint.loyaltyBalance` | Points balance | رصيد النقاط | |
+| `receiptPrint.barcode` | Receipt barcode | باركود الإيصال | |
+| `receiptPrint.returnPolicyHeading` | Return policy | سياسة الإرجاع | |
+| `receiptPrint.giftNoteHeading` | Gift receipt | إيصال هدية | |
+| `receiptPrint.layawayDeposit` | Layaway deposit | عربون حجز | |
+| `settings.receipt.designer.title` | Receipt Designer | مصمم الإيصال | |
+| `settings.receipt.designer.description` | Choose what appears on printed and previewed receipts, and the text printed in each language. | اختر ما يظهر في الإيصالات المطبوعة والمعاينة، والنص المطبوع بكل لغة. | |
+| `settings.receipt.designer.printLanguage` | Receipt language | لغة الإيصال | |
+| `settings.receipt.designer.printLanguageDescription` | Language used for the receipt labels, footer and policy text. | اللغة المستخدمة لعناوين الإيصال وتذييله ونص سياسة الإرجاع. | |
+| `settings.receipt.designer.languageEn` | English | الإنجليزية | |
+| `settings.receipt.designer.languageAr` | Arabic | العربية | |
+| `settings.receipt.designer.sectionsTitle` | Receipt content | محتوى الإيصال | |
+| `settings.receipt.designer.sectionsDescription` | Turn each block on or off. Changes apply to the next receipt printed. | فعّل أو أوقف كل جزء. تسري التغييرات على الإيصال التالي. | |
+| `settings.receipt.designer.sections.sizeColour` | Size and colour | المقاس واللون | |
+| `settings.receipt.designer.sections.sku` | SKU | رمز المنتج | |
+| `settings.receipt.designer.sections.customer` | Customer | العميل | |
+| `settings.receipt.designer.sections.salesperson` | Salesperson | البائع | |
+| `settings.receipt.designer.sections.barcode` | Receipt barcode | باركود الإيصال | |
+| `settings.receipt.designer.sections.discounts` | Discounts and promotions | الخصومات والعروض | |
+| `settings.receipt.designer.sections.originalPrice` | Original (was) price | السعر الأصلي | |
+| `settings.receipt.designer.sections.returnPolicy` | Return policy and gift note | سياسة الإرجاع وملاحظة الهدية | |
+| `settings.receipt.designer.sections.layaway` | Layaway deposit and balance | عربون الحجز والمتبقي | |
+| `settings.receipt.designer.sections.alterations` | Alteration requests | طلبات التعديل | |
+| `settings.receipt.designer.sections.loyalty` | Loyalty points | نقاط الولاء | |
+| `settings.receipt.designer.on` | ON | تشغيل | |
+| `settings.receipt.designer.off` | OFF | إيقاف | |
+| `settings.receipt.designer.textTitle` | Receipt text | نص الإيصال | |
+| `settings.receipt.designer.textDescription` | Edit the footer and policy text for each language. Leave a line empty to hide it. | عدّل نص التذييل وسياسة الإرجاع لكل لغة. اترك السطر فارغاً لإخفائه. | |
+| `settings.receipt.designer.editLanguage` | Edit text in | تحرير النص باللغة | |
+| `settings.receipt.designer.footerLine1` | Footer line 1 | سطر التذييل 1 | |
+| `settings.receipt.designer.footerLine2` | Footer line 2 | سطر التذييل 2 | |
+| `settings.receipt.designer.footerLine3` | Footer line 3 | سطر التذييل 3 | |
+| `settings.receipt.designer.returnPolicyText` | Return policy text | نص سياسة الإرجاع | |
+| `settings.receipt.designer.returnPolicyHint` | Use {{days}} where the return window in days should appear. | استخدم {{days}} حيث يجب أن تظهر مدة الإرجاع بالأيام. | |
+| `settings.receipt.designer.giftNote` | Gift receipt note | ملاحظة إيصال الهدية | |
+| `settings.receipt.designer.saveText` | Save text | حفظ النص | |
+| `settings.receipt.designer.textSaved` | Receipt text saved | تم حفظ نص الإيصال | |
+| `settings.receipt.designer.previewTitle` | Preview | المعاينة | |
+| `settings.receipt.designer.previewDescription` | A sample receipt using your current settings. | إيصال نموذجي باستخدام إعداداتك الحالية. | |
+| `settings.receipt.designer.barcodePlaceholder` | Barcode | باركود | |
+| `receipt.defaults.footerLine1` | Thank you for your purchase! | شكراً لتسوقكم معنا! | |
+| `receipt.defaults.footerLine2` | Please come again | نتطلع لزيارتكم مجدداً | |
+| `receipt.defaults.returnPolicy` | Returns within {{days}} days with this receipt. Final sale items cannot be returned. | الإرجاع خلال {{days}} يوماً مع هذا الإيصال. البضائع المباعة نهائياً لا تُرجع. | |
+| `receipt.defaults.giftNote` | Gift receipt: no prices shown. | إيصال هدية: الأسعار غير معروضة. | |
+
+## Phase 7: payment methods (40 strings)
+
+Owner-defined payment methods (InstaPay, Vodafone Cash): settings section, checkout buttons, transfer photo and reference messages, and the one-tap label.
+
+| Key | English | Arabic (current) | Reviewer note |
+|---|---|---|---|
+| `paymentMethods.title` | Payment methods | طرق الدفع | |
+| `paymentMethods.hint` | Add the payment methods your store accepts outside the card and cash tenders, such as InstaPay or Vodafone Cash. | أضف طرق الدفع التي يقبلها متجرك غير البطاقة والنقد، مثل إنستاباي أو فودافون كاش. | |
+| `paymentMethods.empty` | No payment methods yet. | لا توجد طرق دفع بعد. | |
+| `paymentMethods.edit` | Edit | تعديل | |
+| `paymentMethods.flags.reference` | Reference required | رقم المرجع مطلوب | |
+| `paymentMethods.flags.photo` | Transfer photo required | صورة التحويل مطلوبة | |
+| `paymentMethods.flags.none` | No reference or photo required | لا يلزم رقم مرجع أو صورة | |
+| `paymentMethods.fields.enabled` | Enabled | مفعّلة | |
+| `paymentMethods.fields.showAtCheckout` | Show at checkout | إظهارها عند الدفع | |
+| `paymentMethods.fields.nameEn` | Name (English) | الاسم (بالإنجليزية) | |
+| `paymentMethods.fields.nameAr` | Name (Arabic) | الاسم (بالعربية) | |
+| `paymentMethods.fields.requiresReference` | Requires a reference number | يتطلب رقم مرجع | |
+| `paymentMethods.fields.requiresPhoto` | Requires a transfer photo | يتطلب صورة للتحويل | |
+| `paymentMethods.form.addTitle` | Add a payment method | إضافة طريقة دفع | |
+| `paymentMethods.form.editTitle` | Edit payment method | تعديل طريقة الدفع | |
+| `paymentMethods.form.add` | Add method | إضافة طريقة | |
+| `paymentMethods.delete.action` | Delete | حذف | |
+| `paymentMethods.delete.confirmTitle` | Delete payment method? | حذف طريقة الدفع؟ | |
+| `paymentMethods.delete.confirmBody` | {{name}} will no longer be offered at checkout. Past sales keep their records. | لن تُعرض {{name}} عند الدفع بعد الآن. تحتفظ المبيعات السابقة بسجلاتها. | |
+| `paymentMethods.errors.nameEnRequired` | Enter the English name. | أدخل الاسم بالإنجليزية. | |
+| `paymentMethods.errors.nameArRequired` | Enter the Arabic name. | أدخل الاسم بالعربية. | |
+| `paymentMethods.errors.nameTooLong` | Names must be 40 characters or fewer. | يجب ألا يتجاوز الاسم 40 حرفاً. | |
+| `paymentMethods.errors.duplicateName` | A payment method with this name already exists. | توجد طريقة دفع بهذا الاسم بالفعل. | |
+| `paymentMethods.errors.notFound` | This payment method no longer exists. | طريقة الدفع هذه لم تعد موجودة. | |
+| `paymentMethods.errors.generic` | Could not save. Try again. | تعذر الحفظ. حاول مرة أخرى. | |
+| `paymentMethods.errors.load` | Could not load payment methods. | تعذر تحميل طرق الدفع. | |
+| `paymentMethods.reference.label` | Transfer reference | رقم مرجع التحويل | |
+| `paymentMethods.reference.placeholder` | Reference (optional) | المرجع (اختياري) | |
+| `paymentMethods.reference.requiredPlaceholder` | Transfer reference | رقم مرجع التحويل | |
+| `paymentMethods.reference.required` | Enter the transfer reference to add this payment. | أدخل رقم مرجع التحويل لإضافة هذه الدفعة. | |
+| `paymentMethods.proof.take` | Take transfer photo | التقاط صورة التحويل | |
+| `paymentMethods.proof.retake` | Retake photo | إعادة التقاط الصورة | |
+| `paymentMethods.proof.remove` | Remove photo | إزالة الصورة | |
+| `paymentMethods.proof.previewLabel` | Transfer photo | صورة التحويل | |
+| `paymentMethods.proof.cameraTitle` | Transfer confirmation | تأكيد التحويل | |
+| `paymentMethods.proof.permissionNeeded` | Camera access is needed to photograph the transfer confirmation. | نحتاج إذن الكاميرا لتصوير تأكيد التحويل. | |
+| `paymentMethods.proof.grantPermission` | Allow camera | السماح بالكاميرا | |
+| `paymentMethods.proof.capture` | Capture | التقاط | |
+| `paymentMethods.proof.failed` | Could not save the photo. Try again. | تعذر حفظ الصورة. حاول مرة أخرى. | |
+| `paymentMethods.quickPayDescription` | Pay the full balance with this method | ادفع الرصيد كاملاً بهذه الطريقة | |

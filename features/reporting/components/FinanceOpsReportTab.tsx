@@ -1,3 +1,4 @@
+import { reportMethodLabel } from '../services/salesReportAggregator';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslate } from '../../../shared/hooks/useTranslate';
@@ -54,7 +55,7 @@ export const FinanceOpsReportTab: React.FC<FinanceOpsReportTabProps> = ({ report
       label: t('reporting.table.method'),
       flex: 1.4,
       minWidth: 110,
-      render: r => r.method.replace(/_/g, ' '),
+      render: r => reportMethodLabel(r.method),
       sortValue: r => r.method,
     },
     {

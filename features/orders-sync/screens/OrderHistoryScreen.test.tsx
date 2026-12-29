@@ -60,6 +60,7 @@ jest.mock('../hooks/useOrderHistory', () => ({
     isCashier: false,
     isAdmin: true,
     syncingOrderId: null,
+    loadOrders: jest.fn(),
     onRefresh: jest.fn(),
     handlePreviousDay: jest.fn(),
     handleNextDay: jest.fn(),
