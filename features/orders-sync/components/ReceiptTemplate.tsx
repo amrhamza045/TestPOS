@@ -2,9 +2,20 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { LocalOrder } from '../../basket/services/BasketServiceInterface';
 import { lightColors, spacing, typography, borderRadius } from '../../../shared/utils/theme';
-import { receiptDiscountLines, receiptLineAmounts } from '../../pricing/domain/receiptPricing';
-import { receiptDetailLines } from '../../apparel/domain/receiptLines';
+import { receiptLineAmounts } from '../../pricing/domain/receiptPricing';
 import { useTranslate } from '../../../shared/hooks/useTranslate';
+import type { ReceiptConfig } from '../../hardware/services/printer/ReceiptConfigService';
+import {
+  filterReceiptExtras,
+  receiptClosingLinesFor,
+  receiptExtraLines,
+  receiptFooterLines,
+  receiptItemDetailLines,
+  receiptPrintItemFields,
+  withReceiptDefaults,
+  type ReceiptExtras,
+} from '../../hardware/domain/receiptDocument';
+import { resolveReturnWindowDays } from '../../returns/domain/returnPolicy';
 
 interface ReceiptTemplateProps {
   order: LocalOrder;
@@ -12,34 +23,60 @@ interface ReceiptTemplateProps {
   businessName?: string;
   businessAddress?: string;
   businessPhone?: string;
-  footerLine1?: string;
-  footerLine2?: string;
   hidePrices?: boolean;
+  /** Receipt settings (sections, language, text). Defaults apply when omitted. */
+  config?: ReceiptConfig;
+  /** Apparel and loyalty blocks loaded for this order */
+  extras?: ReceiptExtras;
+  /** Store return window in days, for the policy line */
+  returnWindowDays?: number;
 }
+
+const NO_CONFIG = {} as ReceiptConfig;
 
 const ReceiptTemplate: React.FC<ReceiptTemplateProps> = ({
   order,
   currencySymbol = '$',
-  businessName = 'RetailPOS',
+  businessName,
   businessAddress,
   businessPhone,
-  footerLine1 = 'Thank you for your purchase!',
-  footerLine2,
   hidePrices = false,
+  config = NO_CONFIG,
+  extras = {},
+  returnWindowDays,
 }) => {
   const { t } = useTranslate();
   const cs = currencySymbol;
+  const full = withReceiptDefaults(config);
+  const lang = full.language;
   const subtotal = order.subtotal;
   const tax = order.tax || 0;
   const discount = order.discountAmount || 0;
+
+  const headerName = businessName ?? config.header?.businessName ?? 'RetailPOS';
+  const headerAddress =
+    businessAddress ?? ([config.header?.addressLine1, config.header?.addressLine2].filter(Boolean).join(', ') || undefined);
+  const headerPhone = businessPhone ?? (config.header?.phone || undefined);
+
+  const extraLines = receiptExtraLines(filterReceiptExtras(extras, full), lang, cs);
+  const closingLines = receiptClosingLinesFor(hidePrices, full, resolveReturnWindowDays(returnWindowDays));
+  const footerLines = receiptFooterLines(full);
+
+  // Same detail rules as the printed receipt: size/colour, SKU, was-price and discounts, by section
+  const itemDetailLines = (item: LocalOrder['items'][number]) =>
+    receiptItemDetailLines(
+      { name: item.name, quantity: item.quantity, price: item.price, ...receiptPrintItemFields(item, cs, lang) },
+      full,
+      !hidePrices
+    );
 
   return (
     <View style={styles.receipt}>
       {/* ===== HEADER ===== */}
       <View style={styles.header}>
-        <Text style={styles.businessName}>{businessName}</Text>
-        {businessAddress && <Text style={styles.headerDetail}>{businessAddress}</Text>}
-        {businessPhone && <Text style={styles.headerDetail}>Tel: {businessPhone}</Text>}
+        <Text style={styles.businessName}>{headerName}</Text>
+        {headerAddress && <Text style={styles.headerDetail}>{headerAddress}</Text>}
+        {headerPhone && <Text style={styles.headerDetail}>Tel: {headerPhone}</Text>}
         {hidePrices && <Text style={[styles.headerDetail, { fontWeight: '700', marginTop: 4 }]}>GIFT RECEIPT</Text>}
       </View>
 
@@ -65,18 +102,23 @@ const ReceiptTemplate: React.FC<ReceiptTemplateProps> = ({
             <Text style={styles.infoValue}>{order.cashierName}</Text>
           </View>
         )}
-        {order.salespersonName && (
+        {full.sections.salesperson && order.salespersonName && (
           <View style={styles.infoRow}>
             <Text style={styles.infoLabel}>{t('apparel.receipt.salespersonLabel')}</Text>
             <Text style={styles.infoValue}>{order.salespersonName}</Text>
           </View>
         )}
-        {order.customerName && (
+        {full.sections.customer && order.customerName && (
           <View style={styles.infoRow}>
             <Text style={styles.infoLabel}>Customer</Text>
             <Text style={styles.infoValue}>{order.customerName}</Text>
           </View>
         )}
+        {extraLines.map((line, index) => (
+          <Text key={`extra-${index}`} style={styles.headerDetail}>
+            {line}
+          </Text>
+        ))}
       </View>
 
       <View style={styles.divider} />
@@ -90,18 +132,11 @@ const ReceiptTemplate: React.FC<ReceiptTemplateProps> = ({
             <View key={index} style={styles.itemRow}>
               <View style={styles.itemInfo}>
                 <Text style={styles.itemName}>{item.name}</Text>
-                {receiptDetailLines(item).map(line => (
-                  <Text key={line} style={styles.itemQty}>
+                {itemDetailLines(item).map((line, lineIndex) => (
+                  <Text key={`detail-${lineIndex}`} style={styles.itemQty}>
                     {line}
                   </Text>
                 ))}
-                {/* Gift receipts hide prices, and discount lines would show them */}
-                {!hidePrices &&
-                  receiptDiscountLines(item, cs, t).map(line => (
-                    <Text key={line} style={styles.itemQty}>
-                      {line}
-                    </Text>
-                  ))}
                 {!hidePrices && item.quantity > 1 && (
                   <Text style={styles.itemQty}>
                     {item.quantity} x {cs}
@@ -180,8 +215,16 @@ const ReceiptTemplate: React.FC<ReceiptTemplateProps> = ({
       {/* ===== FOOTER ===== */}
       <View style={styles.footer}>
         <View style={styles.divider} />
-        {footerLine1 && <Text style={styles.footerText}>{footerLine1}</Text>}
-        {footerLine2 && <Text style={styles.footerText}>{footerLine2}</Text>}
+        {closingLines.map((line, index) => (
+          <Text key={`close-${index}`} style={styles.footerText}>
+            {line}
+          </Text>
+        ))}
+        {footerLines.map((line, index) => (
+          <Text key={`footer-${index}`} style={styles.footerText}>
+            {line}
+          </Text>
+        ))}
       </View>
     </View>
   );

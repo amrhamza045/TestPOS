@@ -221,7 +221,8 @@ export class UnifiedPrinterService extends AbstractPrinterService {
 
       const layout = receiptLayout(data);
       // Fiscal receipts never print the internal order id, so the barcode carries the fiscal number instead
-      const barcodePayload = data.fiscalNumber ?? data.orderId;
+      // Layaway deposits have no sale behind them, so they carry no sale barcode
+      const barcodePayload = data.layawayDeposit ? '' : (data.fiscalNumber ?? data.orderId);
 
       await printer.addQueueTask(async () => {
         const print = (text: string) => printer.addText(text);
@@ -258,7 +259,7 @@ export class UnifiedPrinterService extends AbstractPrinterService {
 
         // Order info — the fiscal number is the legal document reference
         // when the fiscal module produced one (docs/features/fiscal).
-        await print(`Order #: ${data.fiscalNumber ?? receiptOrderNumber(data.orderId)}\n`);
+        await print(`${data.layawayDeposit ? 'Layaway #' : 'Order #'}: ${data.fiscalNumber ?? receiptOrderNumber(data.orderId)}\n`);
         await print(`Date: ${data.date.toLocaleString()}\n`);
         await print(`Cashier: ${data.cashierName}\n`);
 

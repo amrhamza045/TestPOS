@@ -34,6 +34,7 @@ import { BasketMetaRow } from './BasketMetaRow';
 import { LoyaltyActionsRow } from './LoyaltyActionsRow';
 import { HeldSalesModal } from '../../apparel/components/HeldSalesModal';
 import { LayawayModal } from '../../apparel/components/LayawayModal';
+import { printLayawayDepositReceipt } from '../../apparel/services/layawayDepositPrint';
 import { settleLayawayAsSale } from '../../apparel/services/layawaySettlement';
 import { LineSwapModal } from './LineSwapModal';
 import { ManualDiscountModal } from '../../pricing/components/ManualDiscountModal';
@@ -409,6 +410,7 @@ export const BasketPanel: React.FC<BasketPanelProps> = ({ platform, onCheckout, 
         basketItems={basketItems}
         onClearBasket={clearBasket}
         settle={layaway => settleLayawayAsSale(layaway, { id: user?.id, name: user?.username })}
+        onDepositPaid={deposit => void printLayawayDepositReceipt(deposit, user?.username ?? 'Cashier')}
       />
 
       <LineSwapModal

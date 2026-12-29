@@ -322,6 +322,7 @@ const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = () => {
       <ReportModal visible={showReportModal} report={currentReport} onPrint={handlePrintReport} onClose={() => setShowReportModal(false)} />
 
       <ReceiptModal
+        returnWindowDays={resolveReturnWindowDays(posConfig.values.returnWindowDays)}
         visible={showReceiptModal}
         order={selectedOrder}
         onPrint={gift => void handlePrintReceiptConfirm(gift)}

@@ -1,12 +1,12 @@
 /**
- * Receipt content rules shared by every printer and by the receipt designer preview.
- * Pure functions: they read a ReceiptConfig and a ReceiptData and return what to print.
+ * Receipt content rules shared by every printer, the on-screen receipt and the receipt designer preview.
+ * Pure functions: they read a ReceiptConfig and receipt data and return what to show or print.
  * Printers keep their own ESC/POS or driver output; they call these helpers for content.
  */
 import type { ReceiptConfig, ReceiptLanguage } from '../services/printer/ReceiptConfigService';
-import { DEFAULT_RECEIPT_SECTIONS, DEFAULT_RECEIPT_TEXT } from './receiptDefaults';
 import type { ReceiptData, ReceiptItem } from '../services/printer/PrinterTypes';
 import { receiptLayout } from './receiptLayout';
+import { DEFAULT_RECEIPT_SECTIONS, DEFAULT_RECEIPT_TEXT } from './receiptDefaults';
 import { receiptDiscountDetails, receiptDiscountLines, type ReceiptPricingItem } from '../../pricing/domain/receiptPricing';
 import { receiptOptionSummary, type ReceiptDetailSource } from '../../apparel/domain/receiptLines';
 import i18n from '../../../shared/locales/i18n';
@@ -14,6 +14,9 @@ import enCommon from '../../../shared/locales/en/common.json';
 import arCommon from '../../../shared/locales/ar/common.json';
 
 export type ReceiptPrintLabels = Record<string, string>;
+
+/** Apparel and loyalty blocks that come from the database, not from the sale itself. */
+export type ReceiptExtras = Pick<ReceiptData, 'salesperson' | 'layaway' | 'alterations' | 'loyalty'>;
 
 /**
  * Fills in any missing section or text fields, so older or partial configs still render.
@@ -38,12 +41,11 @@ export function receiptLabels(language: ReceiptLanguage): ReceiptPrintLabels {
 }
 
 /**
- * Whether the barcode prints. Both the printer option and the barcode section must be on.
- * This is the single rule for the barcode, so the printer option is always respected.
+ * Whether the barcode prints. Both the printer option and the barcode section must allow it.
+ * Only an explicit OFF turns the printer option off; a missing option keeps the previous default (on).
  */
 export function receiptBarcodeEnabled(config: ReceiptConfig): boolean {
   const full = withReceiptDefaults(config);
-  // Only an explicit OFF turns the barcode off; a missing option keeps the previous default (on)
   return full.options.printBarcode !== false && full.sections.barcode;
 }
 
@@ -97,9 +99,32 @@ export function receiptPrintItemFields(
   };
 }
 
-/** Money formatting used by the extra lines. */
-function money(amount: number, symbol: string): string {
-  return `${symbol}${amount.toFixed(2)}`;
+/**
+ * The detail lines printed under one item, after the section toggles.
+ * Price-based lines (was-price, discounts) are dropped when prices are hidden (gift receipts).
+ */
+export function receiptItemDetailLines(item: ReceiptItem, rawConfig: ReceiptConfig, showPrices: boolean): string[] {
+  const config = withReceiptDefaults(rawConfig);
+  const sections = config.sections;
+  const labels = receiptLabels(config.language);
+  return [
+    ...(item.details ?? []),
+    ...(sections.sizeColour && item.optionSummary ? [item.optionSummary] : []),
+    ...(sections.sku && item.sku ? [`${labels.sku}: ${item.sku}`] : []),
+    ...(showPrices && sections.originalPrice && item.wasLine ? [item.wasLine] : []),
+    ...(showPrices && sections.discounts ? (item.discountLines ?? []) : []),
+  ];
+}
+
+/** Drops the apparel and loyalty blocks whose section is off. */
+export function filterReceiptExtras(extras: ReceiptExtras, rawConfig: ReceiptConfig): ReceiptExtras {
+  const sections = withReceiptDefaults(rawConfig).sections;
+  return {
+    salesperson: sections.salesperson ? extras.salesperson : undefined,
+    layaway: sections.layaway ? extras.layaway : undefined,
+    alterations: sections.alterations ? extras.alterations : undefined,
+    loyalty: sections.loyalty ? extras.loyalty : undefined,
+  };
 }
 
 /**
@@ -108,43 +133,37 @@ function money(amount: number, symbol: string): string {
  */
 export function applyReceiptSections(input: ReceiptData, rawConfig: ReceiptConfig): ReceiptData {
   const config = withReceiptDefaults(rawConfig);
-  const sections = config.sections;
-  const labels = receiptLabels(config.language);
   const showPrices = receiptLayout(input).showItemPrices;
-
   const items: ReceiptItem[] = input.items.map(item => ({
     ...item,
-    details: [
-      ...(item.details ?? []),
-      ...(sections.sizeColour && item.optionSummary ? [item.optionSummary] : []),
-      ...(sections.sku && item.sku ? [`${labels.sku}: ${item.sku}`] : []),
-      ...(showPrices && sections.originalPrice && item.wasLine ? [item.wasLine] : []),
-      ...(showPrices && sections.discounts ? (item.discountLines ?? []) : []),
-    ],
+    details: receiptItemDetailLines(item, config, showPrices),
   }));
-
+  const extras = filterReceiptExtras(input, config);
   return {
     ...input,
     items,
-    customerName: sections.customer ? input.customerName : undefined,
-    salesperson: sections.salesperson ? input.salesperson : undefined,
-    layaway: sections.layaway ? input.layaway : undefined,
-    alterations: sections.alterations ? input.alterations : undefined,
-    loyalty: sections.loyalty ? input.loyalty : undefined,
+    customerName: config.sections.customer ? input.customerName : undefined,
+    ...extras,
   };
 }
 
+/** Money formatting used by the extra lines. */
+function money(amount: number, symbol: string): string {
+  const safe = Number.isFinite(amount) ? amount : 0;
+  return `${symbol}${safe.toFixed(2)}`;
+}
+
 /** Salesperson, layaway, alteration and loyalty lines printed after the customer line. */
-export function receiptExtraLines(data: ReceiptData, language: ReceiptLanguage, currencySymbol: string): string[] {
+export function receiptExtraLines(extras: ReceiptExtras, language: ReceiptLanguage, currencySymbol: string): string[] {
   const labels = receiptLabels(language);
   const lines: string[] = [];
 
-  if (data.salesperson) {
-    lines.push(`${labels.salesperson}: ${data.salesperson}`);
+  if (extras.salesperson) {
+    lines.push(`${labels.salesperson}: ${extras.salesperson}`);
   }
 
-  if (data.layaway) {
-    const { total, paid, balance, dueDate } = data.layaway;
+  if (extras.layaway) {
+    const { total, paid, balance, dueDate } = extras.layaway;
     lines.push(`${labels.layaway}`);
     lines.push(`  ${labels.layawayTotal}: ${money(total, currencySymbol)}`);
     lines.push(`  ${labels.layawayPaid}: ${money(paid, currencySymbol)}`);
@@ -152,29 +171,34 @@ export function receiptExtraLines(data: ReceiptData, language: ReceiptLanguage, 
     if (dueDate) lines.push(`  ${labels.layawayDue}: ${dueDate}`);
   }
 
-  for (const alteration of data.alterations ?? []) {
+  for (const alteration of extras.alterations ?? []) {
     lines.push(`${labels.alterations}: ${alteration.itemName}${alteration.note ? ` - ${alteration.note}` : ''}`);
     if (alteration.fee !== undefined) lines.push(`  ${labels.alterationFee}: ${money(alteration.fee, currencySymbol)}`);
     if (alteration.dueDate) lines.push(`  ${labels.alterationDue}: ${alteration.dueDate}`);
   }
 
-  if (data.loyalty) {
-    if (data.loyalty.earned !== undefined) lines.push(`${labels.loyaltyEarned}: ${data.loyalty.earned}`);
-    if (data.loyalty.balance !== undefined) lines.push(`${labels.loyaltyBalance}: ${data.loyalty.balance}`);
+  if (extras.loyalty) {
+    if (extras.loyalty.earned !== undefined) lines.push(`${labels.loyaltyEarned}: ${extras.loyalty.earned}`);
+    if (extras.loyalty.balance !== undefined) lines.push(`${labels.loyaltyBalance}: ${extras.loyalty.balance}`);
   }
 
   return lines;
 }
 
-/** Return policy and gift note, printed before the footer. */
-export function receiptClosingLines(data: ReceiptData, rawConfig: ReceiptConfig, returnDays: number): string[] {
+/** Return policy and gift note lines, for a gift receipt or a normal one. */
+export function receiptClosingLinesFor(gift: boolean, rawConfig: ReceiptConfig, returnDays: number): string[] {
   const config = withReceiptDefaults(rawConfig);
   const lines: string[] = [];
   const policy = receiptPolicyLine(config, returnDays);
   if (policy) lines.push(policy);
-  if (receiptLayout(data).title === 'gift' && config.sections.returnPolicy) {
+  if (gift && config.sections.returnPolicy) {
     const note = config.text[config.language].giftNote.trim();
     if (note) lines.push(note);
   }
   return lines;
+}
+
+/** Return policy and gift note, printed before the footer. */
+export function receiptClosingLines(data: ReceiptData, config: ReceiptConfig, returnDays: number): string[] {
+  return receiptClosingLinesFor(receiptLayout(data).title === 'gift', config, returnDays);
 }

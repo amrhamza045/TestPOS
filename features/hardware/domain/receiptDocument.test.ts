@@ -1,11 +1,15 @@
 import {
   applyReceiptSections,
+  filterReceiptExtras,
   receiptBarcodeEnabled,
   receiptClosingLines,
+  receiptClosingLinesFor,
   receiptExtraLines,
   receiptFooterLines,
+  receiptItemDetailLines,
   receiptPolicyLine,
 } from './receiptDocument';
+import { receiptLayout } from './receiptLayout';
 import { DEFAULT_RECEIPT_SECTIONS, DEFAULT_RECEIPT_TEXT, type ReceiptConfig } from '../services/printer/ReceiptConfigService';
 import type { ReceiptData } from '../services/printer/PrinterTypes';
 
@@ -180,5 +184,40 @@ describe('receiptExtraLines', () => {
     const lines = receiptExtraLines(sale(), 'ar', '$');
     expect(lines[0]).toBe('البائع: Sara');
     expect(lines.join('\n')).toContain('المتبقي: $200.00');
+  });
+});
+
+describe('receipt layout and section helpers', () => {
+  it('a layaway deposit receipt is titled and keeps its prices and totals', () => {
+    const layout = receiptLayout({ layawayDeposit: true });
+    expect(layout).toEqual({ title: 'layaway', showItemPrices: true, showTotals: true, showPayment: true });
+  });
+
+  it('gift wins over layaway deposit, so a gift never shows prices', () => {
+    expect(receiptLayout({ gift: true, layawayDeposit: true }).showItemPrices).toBe(false);
+  });
+
+  it('filterReceiptExtras keeps only the blocks whose section is on', () => {
+    const config = baseConfig({ sections: { ...DEFAULT_RECEIPT_SECTIONS, layaway: false } });
+    const filtered = filterReceiptExtras(sale(), config);
+    expect(filtered.layaway).toBeUndefined();
+    expect(filtered.salesperson).toBe('Sara');
+  });
+
+  it('receiptItemDetailLines honours SKU and size/colour toggles separately', () => {
+    const item = sale().items[0];
+    const config = baseConfig({ sections: { ...DEFAULT_RECEIPT_SECTIONS, sizeColour: false, sku: true } });
+    expect(receiptItemDetailLines(item, config, true)).toEqual(['SKU: LS-M-BLU', 'was 60', 'promo Summer']);
+  });
+
+  it('receiptItemDetailLines drops price lines when prices are hidden', () => {
+    const item = sale().items[0];
+    expect(receiptItemDetailLines(item, baseConfig(), false)).toEqual(['Size: M / Color: Blue', 'SKU: LS-M-BLU']);
+  });
+
+  it('receiptClosingLinesFor adds the gift note only for gift receipts', () => {
+    const config = baseConfig();
+    expect(receiptClosingLinesFor(false, config, 30)).toHaveLength(1);
+    expect(receiptClosingLinesFor(true, config, 30)).toHaveLength(2);
   });
 });

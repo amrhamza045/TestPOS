@@ -166,7 +166,8 @@ export abstract class AbstractPrinterService implements BasePrinterService {
     let commands: number[] = [];
     const layout = receiptLayout(data);
     // Fiscal receipts never print the internal order id, so the barcode carries the fiscal number instead
-    const barcodePayload = data.fiscalNumber ?? data.orderId;
+    // Layaway deposits have no sale behind them, so they carry no sale barcode
+    const barcodePayload = data.layawayDeposit ? '' : (data.fiscalNumber ?? data.orderId);
 
     // Initialize printer
     commands.push(...CMD.INIT);
@@ -217,7 +218,9 @@ export abstract class AbstractPrinterService implements BasePrinterService {
 
     // Order info — the fiscal number is the legal document reference
     // when the fiscal module produced one (docs/features/fiscal).
-    commands.push(...stringToBytes(`Order #: ${data.fiscalNumber ?? receiptOrderNumber(data.orderId)}`));
+    commands.push(
+      ...stringToBytes(`${data.layawayDeposit ? 'Layaway #' : 'Order #'}: ${data.fiscalNumber ?? receiptOrderNumber(data.orderId)}`)
+    );
     commands.push(...CMD.NEWLINE);
     commands.push(...stringToBytes(`Date: ${data.date.toLocaleString()}`));
     commands.push(...CMD.NEWLINE);

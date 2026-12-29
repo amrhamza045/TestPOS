@@ -1691,6 +1691,7 @@
     "loyaltyBalance": "Points balance",
     "barcode": "Receipt barcode",
     "returnPolicyHeading": "Return policy",
-    "giftNoteHeading": "Gift receipt"
+    "giftNoteHeading": "Gift receipt",
+    "layawayDeposit": "Layaway deposit"
   }
 }

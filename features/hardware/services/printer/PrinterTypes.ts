@@ -84,6 +84,8 @@ export interface ReceiptData {
   salesperson?: string;
   /** Store return window in days, filled by the caller for the policy line. Defaults when absent. */
   returnWindowDays?: number;
+  /** Layaway deposit receipt: no sale behind it, so no sale barcode; titled and totalled like a sale */
+  layawayDeposit?: boolean;
   /** Layaway position when the sale is part of a layaway */
   layaway?: { total: number; paid: number; balance: number; dueDate?: string };
   /** Open alteration requests for this order */

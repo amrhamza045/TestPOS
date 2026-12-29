@@ -1,9 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, Modal, ScrollView, StyleSheet } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { lightColors, spacing, typography, borderRadius } from '../../../shared/utils/theme';
 import { LocalOrder } from '../../basket/services/BasketServiceInterface';
 import ReceiptTemplate from './ReceiptTemplate';
+import { receiptConfigService, type ReceiptConfig } from '../../hardware/services/printer/ReceiptConfigService';
+import { enrichReceiptExtras } from '../../hardware/services/printer/receiptEnrichment';
+import type { ReceiptExtras } from '../../hardware/domain/receiptDocument';
 import { useTranslate } from '../../../shared/hooks/useTranslate';
 
 interface ReceiptModalProps {
@@ -12,11 +15,36 @@ interface ReceiptModalProps {
   /** gift = print without prices (gift receipt) */
   onPrint: (gift: boolean) => void;
   onClose: () => void;
+  /** Store return window in days, for the policy line */
+  returnWindowDays?: number;
 }
 
-const ReceiptModal: React.FC<ReceiptModalProps> = ({ visible, order, onPrint, onClose }) => {
+const ReceiptModal: React.FC<ReceiptModalProps> = ({ visible, order, onPrint, onClose, returnWindowDays }) => {
   const [giftReceipt, setGiftReceipt] = useState(false);
+  const [extras, setExtras] = useState<ReceiptExtras>({});
   const { t } = useTranslate();
+  // Read each time the modal opens, so a settings change shows on the next open
+  const [config, setConfig] = useState<ReceiptConfig>(() => receiptConfigService.getConfig());
+  useEffect(() => {
+    if (visible) setConfig(receiptConfigService.getConfig());
+  }, [visible]);
+
+  // Salesperson, layaway, alteration and loyalty blocks for this order
+  useEffect(() => {
+    if (!visible || !order) return;
+    let cancelled = false;
+    enrichReceiptExtras(order.id)
+      .then(loaded => {
+        if (!cancelled) setExtras(loaded);
+      })
+      .catch(() => {
+        if (!cancelled) setExtras({});
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [visible, order]);
+
   return (
     <Modal visible={visible} animationType="slide" transparent>
       <View style={styles.modalOverlay}>
@@ -40,7 +68,9 @@ const ReceiptModal: React.FC<ReceiptModalProps> = ({ visible, order, onPrint, on
           </TouchableOpacity>
 
           <ScrollView style={styles.receiptScroll} showsVerticalScrollIndicator={false}>
-            {order && <ReceiptTemplate order={order} hidePrices={giftReceipt} />}
+            {order && (
+              <ReceiptTemplate order={order} hidePrices={giftReceipt} config={config} extras={extras} returnWindowDays={returnWindowDays} />
+            )}
           </ScrollView>
 
           <View style={styles.modalButtons}>

@@ -1691,6 +1691,7 @@
     "loyaltyBalance": "رصيد النقاط",
     "barcode": "باركود الإيصال",
     "returnPolicyHeading": "سياسة الإرجاع",
-    "giftNoteHeading": "إيصال هدية"
+    "giftNoteHeading": "إيصال هدية",
+    "layawayDeposit": "عربون حجز"
   }
 }

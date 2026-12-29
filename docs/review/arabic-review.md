@@ -110,9 +110,9 @@ Strings added in Phase 4, Phase 5 and the receipt designer (Phase 6). Each row s
 | `settings.posConfig.returns.windowDays` | Return window (days) | مدة الإرجاع (بالأيام) | |
 | `settings.posConfig.returns.windowDaysHint` | Sales older than this are not returnable without a manager override. | لا يمكن إرجاع المبيعات الأقدم من هذه المدة إلا بتجاوز من المدير. | |
 
-## Phase 6: receipt designer (62 strings)
+## Phase 6: receipt designer (63 strings)
 
-Receipt labels printed on paper and shown in the designer preview, the designer screen text, and the default receipt footer, return policy and gift note text (these defaults are stored in `features/hardware/domain/receiptDefaults.ts`, and the owner can change them in settings).
+Receipt labels printed on paper and shown on screen and in the designer preview, the designer screen text, and the default receipt footer, return policy and gift note text (these defaults are stored in `features/hardware/domain/receiptDefaults.ts`, and the owner can change them in settings).
 
 | Key | English | Arabic (current) | Reviewer note |
 |---|---|---|---|
@@ -139,6 +139,7 @@ Receipt labels printed on paper and shown in the designer preview, the designer 
 | `receiptPrint.barcode` | Receipt barcode | باركود الإيصال | |
 | `receiptPrint.returnPolicyHeading` | Return policy | سياسة الإرجاع | |
 | `receiptPrint.giftNoteHeading` | Gift receipt | إيصال هدية | |
+| `receiptPrint.layawayDeposit` | Layaway deposit | عربون حجز | |
 | `settings.receipt.designer.title` | Receipt Designer | مصمم الإيصال | |
 | `settings.receipt.designer.description` | Choose what appears on printed and previewed receipts, and the text printed in each language. | اختر ما يظهر في الإيصالات المطبوعة والمعاينة، والنص المطبوع بكل لغة. | |
 | `settings.receipt.designer.printLanguage` | Receipt language | لغة الإيصال | |
