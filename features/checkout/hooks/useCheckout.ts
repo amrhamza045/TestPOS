@@ -44,6 +44,9 @@ import { useBasketState } from '../../basket/contexts/BasketStateProvider';
 import { useBasketActions } from '../../basket/contexts/BasketActionsProvider';
 import { useCheckoutContext } from '../contexts/CheckoutProvider';
 import { posConfig } from '../../platform-clients/services/config/POSConfigService';
+import { receiptConfigService } from '../../hardware/services/printer/ReceiptConfigService';
+import { receiptPrintItemFields } from '../../hardware/domain/receiptDocument';
+import { resolveReturnWindowDays } from '../../returns/domain/returnPolicy';
 
 export type TenderShortcut = 'cash' | 'card' | 'method';
 
@@ -364,7 +367,10 @@ export function useCheckout({ platform, onSuccess }: UseCheckoutOptions = {}) {
       } else {
         // Other methods — add directly
         const full: PaymentLine = { ...line, id: generateUUID(), processedAt: Date.now() };
-        setPaymentLines(prev => [...prev, full]);
+        const next = [...paymentLines, full];
+        setPaymentLines(next);
+        // Persist at once, so a crash keeps the reference and proof photo for this line
+        await recordPaymentAttempt(currentOrder.id, { paymentLines: next }).catch(() => {});
       }
     },
     [currentOrder, processPayment, itemCount, basket?.customerEmail, currency.code, paymentLines, recordPaymentAttempt, t]
@@ -457,7 +463,12 @@ export function useCheckout({ platform, onSuccess }: UseCheckoutOptions = {}) {
                   orderId: order.id,
                   fiscalNumber: result.fiscalNumber,
                   fiscalQr: result.fiscalQr,
-                  items: order.items.map(i => ({ name: i.name, quantity: i.quantity, price: i.price })),
+                  items: order.items.map(i => ({
+                    name: i.name,
+                    quantity: i.quantity,
+                    price: i.price,
+                    ...receiptPrintItemFields(i, posConfig.values.currencySymbol, receiptConfigService.getConfig().language),
+                  })),
                   subtotal,
                   tax,
                   total,
@@ -472,6 +483,7 @@ export function useCheckout({ platform, onSuccess }: UseCheckoutOptions = {}) {
                   cashierName: order.cashierName ?? 'Cashier',
                   customerName: order.customerName,
                   saleMode: order.saleMode,
+                  returnWindowDays: resolveReturnWindowDays(posConfig.values.returnWindowDays),
                 })
                 .catch(() => {});
             }
@@ -620,7 +632,12 @@ export function useCheckout({ platform, onSuccess }: UseCheckoutOptions = {}) {
                     orderId: order.id,
                     fiscalNumber: result.fiscalNumber,
                     fiscalQr: result.fiscalQr,
-                    items: order.items.map(i => ({ name: i.name, quantity: i.quantity, price: i.price })),
+                    items: order.items.map(i => ({
+                      name: i.name,
+                      quantity: i.quantity,
+                      price: i.price,
+                      ...receiptPrintItemFields(i, posConfig.values.currencySymbol, receiptConfigService.getConfig().language),
+                    })),
                     subtotal,
                     tax,
                     total,
@@ -629,6 +646,7 @@ export function useCheckout({ platform, onSuccess }: UseCheckoutOptions = {}) {
                     cashierName: order.cashierName ?? 'Cashier',
                     customerName: order.customerName,
                     saleMode: order.saleMode,
+                    returnWindowDays: resolveReturnWindowDays(posConfig.values.returnWindowDays),
                   })
                   .catch(() => {});
               }

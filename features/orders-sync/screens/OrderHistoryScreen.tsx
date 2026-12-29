@@ -1,13 +1,13 @@
 import React, { useState, useCallback } from 'react';
-import { receiptDetailLines } from '../../apparel/domain/receiptLines';
-import { receiptDiscountLines } from '../../pricing/domain/receiptPricing';
-import { useTranslate } from '../../../shared/hooks/useTranslate';
 import { formatDate as formatDisplayDate } from '../../../shared/utils/dateTimeFormat';
 import { useDateTimeFormat } from '../../../shared/hooks/useDateTimeFormat';
+import { receiptPrintItemFields } from '../../hardware/domain/receiptDocument';
+import { resolveReturnWindowDays } from '../../returns/domain/returnPolicy';
+import { receiptConfigService } from '../../hardware/services/printer/ReceiptConfigService';
 import { View, Text, Alert, RefreshControl, Platform } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useAuthContext } from '../../authentication/contexts/AuthProvider';
 import { useDailyReport, DailyReportData } from '../hooks/useDailyReport';
 import type { MoreStackScreenProps } from '../../../app/navigation/types';
@@ -49,7 +49,6 @@ const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = () => {
   const currency = useCurrency();
   const { ecommerceSettings } = useEcommerceSettings();
   const isOffline = !ecommerceSettings?.platform || ecommerceSettings.platform.toLowerCase() === 'offline';
-  const { t } = useTranslate();
   useDateTimeFormat();
 
   const {
@@ -65,8 +64,15 @@ const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = () => {
     handleNextDay,
     handleResyncOrder,
     handleDeleteOrder,
+    loadOrders,
     getDayStart: getOffset,
   } = useOrderHistory();
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadOrders();
+    }, [loadOrders])
+  );
 
   // Shift management state
   const [showShiftModal, setShowShiftModal] = useState(false);
@@ -143,7 +149,7 @@ const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = () => {
             name: item.name,
             quantity: item.quantity,
             price: item.price,
-            details: [...receiptDetailLines(item), ...receiptDiscountLines(item, currency.symbol, t)],
+            ...receiptPrintItemFields(item, currency.symbol, receiptConfigService.getConfig().language),
           })),
           subtotal: selectedOrder.subtotal,
           tax: selectedOrder.tax,
@@ -159,6 +165,7 @@ const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = () => {
           date: selectedOrder.createdAt,
           cashierName: selectedOrder.cashierName ?? 'Unknown',
           customerName: selectedOrder.customerName,
+          returnWindowDays: resolveReturnWindowDays(posConfig.values.returnWindowDays),
           currencySymbol: currency.symbol,
         };
         const success = await printerService.printReceipt(receiptData);
@@ -168,7 +175,7 @@ const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = () => {
         Alert.alert('Print Error', err instanceof Error ? err.message : 'Failed to print receipt.');
       }
     },
-    [selectedOrder, currency.symbol, logger, t]
+    [selectedOrder, currency.symbol, logger]
   );
 
   // ============ Shift Actions ============
@@ -349,6 +356,7 @@ const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = () => {
       <ReportModal visible={showReportModal} report={currentReport} onPrint={handlePrintReport} onClose={() => setShowReportModal(false)} />
 
       <ReceiptModal
+        returnWindowDays={resolveReturnWindowDays(posConfig.values.returnWindowDays)}
         visible={showReceiptModal}
         order={selectedOrder}
         onPrint={gift => void handlePrintReceiptConfirm(gift)}

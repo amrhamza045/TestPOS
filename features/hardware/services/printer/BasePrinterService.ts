@@ -1,6 +1,15 @@
 import { ReceiptData, PrinterStatus } from './PrinterTypes';
 import { receiptConfigService } from './ReceiptConfigService';
 import { receiptLayout, RECEIPT_TITLES } from '../../domain/receiptLayout';
+import {
+  applyReceiptSections,
+  receiptBarcodeEnabled,
+  receiptClosingLines,
+  receiptExtraLines,
+  receiptFooterLines,
+} from '../../domain/receiptDocument';
+import { resolveReturnWindowDays } from '../../../returns/domain/returnPolicy';
+
 import { isPrintableBarcodeText, receiptBarcodeCommand, receiptOrderNumber } from '../../../orders-sync/domain/receiptBarcode';
 import { getCommandSet, getCommandSetForModel } from './PrinterCommandSets';
 
@@ -143,9 +152,10 @@ export abstract class AbstractPrinterService implements BasePrinterService {
    * Format receipt data into ESC/POS command buffer
    * @param data Receipt data
    */
-  formatReceiptBuffer(data: ReceiptData): Uint8Array {
-    const cs = data.currencySymbol || '£';
+  formatReceiptBuffer(input: ReceiptData): Uint8Array {
     const config = receiptConfigService.getConfig();
+    const data = applyReceiptSections(input, config);
+    const cs = data.currencySymbol || '£';
     const divider = receiptConfigService.getDividerLine();
     const doubleDivider = receiptConfigService.getDoubleDividerLine();
 
@@ -156,7 +166,8 @@ export abstract class AbstractPrinterService implements BasePrinterService {
     let commands: number[] = [];
     const layout = receiptLayout(data);
     // Fiscal receipts never print the internal order id, so the barcode carries the fiscal number instead
-    const barcodePayload = data.fiscalNumber ?? data.orderId;
+    // Layaway deposits have no sale behind them, so they carry no sale barcode
+    const barcodePayload = data.layawayDeposit ? '' : (data.fiscalNumber ?? data.orderId);
 
     // Initialize printer
     commands.push(...CMD.INIT);
@@ -207,7 +218,9 @@ export abstract class AbstractPrinterService implements BasePrinterService {
 
     // Order info — the fiscal number is the legal document reference
     // when the fiscal module produced one (docs/features/fiscal).
-    commands.push(...stringToBytes(`Order #: ${data.fiscalNumber ?? receiptOrderNumber(data.orderId)}`));
+    commands.push(
+      ...stringToBytes(`${data.layawayDeposit ? 'Layaway #' : 'Order #'}: ${data.fiscalNumber ?? receiptOrderNumber(data.orderId)}`)
+    );
     commands.push(...CMD.NEWLINE);
     commands.push(...stringToBytes(`Date: ${data.date.toLocaleString()}`));
     commands.push(...CMD.NEWLINE);
@@ -219,8 +232,15 @@ export abstract class AbstractPrinterService implements BasePrinterService {
       commands.push(...CMD.NEWLINE);
     }
 
+    // Apparel and loyalty lines (section toggles already applied to data)
+    for (const line of receiptExtraLines(data, config.language, cs)) {
+      commands.push(...stringToBytes(line));
+      commands.push(...CMD.NEWLINE);
+    }
+
     // Receipt barcode: Code 128 of the order id (or fiscal number), scanned back in by returns lookup
-    if (isPrintableBarcodeText(barcodePayload)) {
+    // Respects both the printer barcode option and the receipt barcode section
+    if (receiptBarcodeEnabled(config) && isPrintableBarcodeText(barcodePayload)) {
       commands.push(...CMD.ALIGN_CENTER);
       commands.push(...Array.from(receiptBarcodeCommand(barcodePayload)));
       commands.push(...CMD.ALIGN_LEFT);
@@ -324,18 +344,15 @@ export abstract class AbstractPrinterService implements BasePrinterService {
       commands.push(...CMD.QR_CODE(data.fiscalQr));
     }
 
-    // Footer — from ReceiptConfigService (center aligned)
+    // Return policy and gift note, then the footer in the selected language (center aligned)
+    commands.push(...CMD.ALIGN_LEFT);
+    for (const line of receiptClosingLines(data, config, resolveReturnWindowDays(data.returnWindowDays))) {
+      commands.push(...stringToBytes(line));
+      commands.push(...CMD.NEWLINE);
+    }
     commands.push(...CMD.ALIGN_CENTER);
-    if (config.footer.line1) {
-      commands.push(...stringToBytes(config.footer.line1));
-      commands.push(...CMD.NEWLINE);
-    }
-    if (config.footer.line2) {
-      commands.push(...stringToBytes(config.footer.line2));
-      commands.push(...CMD.NEWLINE);
-    }
-    if (config.footer.line3) {
-      commands.push(...stringToBytes(config.footer.line3));
+    for (const line of receiptFooterLines(config)) {
+      commands.push(...stringToBytes(line));
       commands.push(...CMD.NEWLINE);
     }
     commands.push(...CMD.NEWLINE, ...CMD.NEWLINE);

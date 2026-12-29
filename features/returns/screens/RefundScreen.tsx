@@ -40,7 +40,7 @@ const RefundScreen: React.FC<ReturnsScreenProps> = ({ onGoBack }) => {
     processPaymentRefund,
     processEcommerceRefund,
     processReturn,
-    getRefundHistory,
+    getAllRefunds,
     getReturnableItems,
   } = useRefund();
   const { requestApproval, requestApprovalDetailed, isApproving } = useManagerApproval();
@@ -95,30 +95,36 @@ const RefundScreen: React.FC<ReturnsScreenProps> = ({ onGoBack }) => {
     setReturnableItems(await getReturnableItems(orderId));
   };
 
-  // Fetch refund history when order/transaction ID changes
+  // Fetch all persisted refund history once the service initializes so previous
+  // refunds stay visible when switching to a different order.
   useEffect(() => {
+    if (!isInitialized) return;
+    let cancelled = false;
     async function fetchRefundHistory() {
-      if (!orderId && !transactionId) return;
-
       try {
         setHistoryLoading(true);
-        const id = refundType === 'ecommerce' || refundType === 'return' ? orderId : transactionId;
-        if (id) {
-          const history = await getRefundHistory(id);
+        const history = await getAllRefunds();
+        if (!cancelled) {
           setRefundHistory(history);
         }
       } catch (err) {
         logger.error('Failed to fetch refund history:', err instanceof Error ? err : new Error(String(err)));
       } finally {
-        setHistoryLoading(false);
+        if (!cancelled) {
+          setHistoryLoading(false);
+        }
       }
     }
 
     fetchRefundHistory();
-  }, [orderId, transactionId, refundType, getRefundHistory, logger]);
+    return () => {
+      cancelled = true;
+    };
+  }, [isInitialized, getAllRefunds, logger]);
 
   // Fetch returnable items when order ID changes and return type is selected
   useEffect(() => {
+    if (!isInitialized) return;
     async function fetchReturnableItems() {
       if (refundType !== 'return' || !orderId) {
         setReturnableItems([]);
@@ -137,7 +143,7 @@ const RefundScreen: React.FC<ReturnsScreenProps> = ({ onGoBack }) => {
     }
 
     fetchReturnableItems();
-  }, [orderId, refundType, getReturnableItems, logger]);
+  }, [isInitialized, orderId, refundType, getReturnableItems, logger]);
 
   const [formError, setFormError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -149,7 +155,7 @@ const RefundScreen: React.FC<ReturnsScreenProps> = ({ onGoBack }) => {
       setSuccessMsg(
         `Return processed. ${result.returnIds.length} item(s) returned${issueRefund ? ` with refund of ${formatMoney(result.totalRefund, currency.code)}` : ''}.`
       );
-      const history = await getRefundHistory(orderId);
+      const history = await getAllRefunds();
       setRefundHistory(history);
       setReturnItems([]);
       setReason('');
@@ -216,7 +222,7 @@ const RefundScreen: React.FC<ReturnsScreenProps> = ({ onGoBack }) => {
 
       if (result.success) {
         setSuccessMsg(`Refund of ${formatMoney(parsedAmount, currency.code)} processed successfully.`);
-        const history = await getRefundHistory(transactionId);
+        const history = await getAllRefunds();
         setRefundHistory(history);
         setAmount('');
         setReason('');
@@ -242,7 +248,7 @@ const RefundScreen: React.FC<ReturnsScreenProps> = ({ onGoBack }) => {
 
       if (result.success) {
         setSuccessMsg(`E-commerce refund of ${formatMoney(parsedAmount, currency.code)} processed successfully.`);
-        const history = await getRefundHistory(orderId);
+        const history = await getAllRefunds();
         setRefundHistory(history);
         setAmount('');
         setReason('');
@@ -454,9 +460,9 @@ const RefundScreen: React.FC<ReturnsScreenProps> = ({ onGoBack }) => {
             onPress={handleProcessRefund}
           />
         </View>
-      </ScrollView>
 
-      <RefundHistoryList history={refundHistory} isLoading={historyLoading} currencyCode={currency.code} />
+        <RefundHistoryList history={refundHistory} isLoading={historyLoading} currencyCode={currency.code} />
+      </ScrollView>
     </View>
   );
 };

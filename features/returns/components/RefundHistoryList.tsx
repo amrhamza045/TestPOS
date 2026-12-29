@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, FlatList, ActivityIndicator, StyleSheet } from 'react-native';
+import { View, Text, ActivityIndicator, StyleSheet } from 'react-native';
 import { lightColors, spacing, typography, borderRadius, elevation } from '../../../shared/utils/theme';
 import { formatMoney } from '../../../shared/utils/money';
 import { useDateTimeFormat } from '../../../shared/hooks/useDateTimeFormat';
@@ -51,7 +51,7 @@ export const RefundHistoryList: React.FC<RefundHistoryListProps> = ({ history, i
       {isLoading ? (
         <ActivityIndicator style={styles.historyLoader} />
       ) : history.length > 0 ? (
-        <FlatList data={history} renderItem={renderItem} keyExtractor={item => item.id} />
+        history.map(item => <React.Fragment key={item.id}>{renderItem({ item })}</React.Fragment>)
       ) : (
         <Text style={styles.emptyHistoryText}>No refund history available</Text>
       )}
@@ -61,7 +61,9 @@ export const RefundHistoryList: React.FC<RefundHistoryListProps> = ({ history, i
 
 const styles = StyleSheet.create({
   historyContainer: {
-    flex: 1,
+    marginTop: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.xl,
   },
   sectionTitle: {
     fontSize: typography.fontSize.lg,

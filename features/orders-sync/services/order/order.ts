@@ -12,6 +12,12 @@ export interface PaymentLine {
   last4?: string;
   processedAt: number; // Unix ms
   note?: string;
+  /** Owner-defined method (method 'other'): its id, saved name, and the transfer reference. */
+  customMethodId?: string;
+  customMethodName?: string;
+  reference?: string;
+  /** Local file path of the transfer-confirmation photo. Stays on this device. */
+  proofPhotoUri?: string;
 }
 
 /**

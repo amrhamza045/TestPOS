@@ -1,10 +1,13 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, Pressable, Modal, ScrollView, StyleSheet } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { lightColors, spacing, typography, borderRadius } from '../../../shared/utils/theme';
 import { LocalOrder } from '../../basket/services/BasketServiceInterface';
 import { useCurrency } from '../../platform-clients/hooks/useCurrency';
 import ReceiptTemplate from './ReceiptTemplate';
+import { receiptConfigService, type ReceiptConfig } from '../../hardware/services/printer/ReceiptConfigService';
+import { enrichReceiptExtras } from '../../hardware/services/printer/receiptEnrichment';
+import type { ReceiptExtras } from '../../hardware/domain/receiptDocument';
 import { useTranslate } from '../../../shared/hooks/useTranslate';
 
 interface ReceiptModalProps {
@@ -13,12 +16,49 @@ interface ReceiptModalProps {
   /** gift = print without prices (gift receipt) */
   onPrint: (gift: boolean) => void;
   onClose: () => void;
+  /** Store return window in days, for the policy line */
+  returnWindowDays?: number;
 }
 
-const ReceiptModal: React.FC<ReceiptModalProps> = ({ visible, order, onPrint, onClose }) => {
+const ReceiptModal: React.FC<ReceiptModalProps> = ({ visible, order, onPrint, onClose, returnWindowDays }) => {
   const [giftReceipt, setGiftReceipt] = useState(false);
+  const [extras, setExtras] = useState<ReceiptExtras>({});
   const { t } = useTranslate();
   const currency = useCurrency();
+  // Load persisted settings each time the modal opens, even if Settings → Receipt
+  // has not been visited in this session yet.
+  const [config, setConfig] = useState<ReceiptConfig>(() => receiptConfigService.getConfig());
+  useEffect(() => {
+    if (!visible) return;
+    let cancelled = false;
+    receiptConfigService
+      .initialize()
+      .then(() => {
+        if (!cancelled) setConfig(receiptConfigService.getConfig());
+      })
+      .catch(() => {
+        if (!cancelled) setConfig(receiptConfigService.getConfig());
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [visible]);
+
+  // Salesperson, layaway, alteration and loyalty blocks for this order
+  useEffect(() => {
+    if (!visible || !order) return;
+    let cancelled = false;
+    enrichReceiptExtras(order.id)
+      .then(loaded => {
+        if (!cancelled) setExtras(loaded);
+      })
+      .catch(() => {
+        if (!cancelled) setExtras({});
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [visible, order]);
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.modalOverlay}>
@@ -42,8 +82,17 @@ const ReceiptModal: React.FC<ReceiptModalProps> = ({ visible, order, onPrint, on
             </Text>
           </TouchableOpacity>
 
-          <ScrollView style={styles.receiptScroll} showsVerticalScrollIndicator={false}>
-            {order && <ReceiptTemplate order={order} currencySymbol={currency.symbol} hidePrices={giftReceipt} />}
+          <ScrollView style={styles.receiptScroll} showsVerticalScrollIndicator={true}>
+            {order && (
+              <ReceiptTemplate
+                order={order}
+                currencySymbol={currency.symbol}
+                hidePrices={giftReceipt}
+                config={config}
+                extras={extras}
+                returnWindowDays={returnWindowDays}
+              />
+            )}
           </ScrollView>
 
           <View style={styles.modalButtons}>
@@ -77,7 +126,7 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     width: '90%',
     maxWidth: 450,
-    maxHeight: '85%',
+    maxHeight: '90%',
   },
   modalTitle: {
     fontSize: typography.fontSize.lg,
@@ -87,7 +136,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   receiptScroll: {
-    maxHeight: 400,
+    flexShrink: 1,
     marginVertical: spacing.sm,
   },
   modalButtons: {

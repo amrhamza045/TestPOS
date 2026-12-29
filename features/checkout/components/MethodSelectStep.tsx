@@ -13,6 +13,7 @@ import type { PaymentMethod } from './CheckoutModal';
 import type { TenderMethod } from '../../payments/domain/tenders';
 import { CustomerInsightsCard } from '../../customers/components/CustomerInsightsCard';
 import { CouponField } from './CouponField';
+import { customMethodName, type CustomMethodLanguage, type CustomPaymentMethod } from '../../payments/domain/customPaymentMethods';
 
 // ---------------------------------------------------------------------------
 // Provider → human-readable label + icon
@@ -94,6 +95,10 @@ function buildMethodList(
 }
 
 interface MethodSelectStepProps {
+  /** Owner-defined methods to show as one-tap buttons (already filtered for checkout). */
+  customMethods?: CustomPaymentMethod[];
+  /** Pays the balance with this method right away. */
+  onSelectCustom?: (method: CustomPaymentMethod) => void;
   visible: boolean;
   orderId: string;
   orderTotal: number;
@@ -144,9 +149,12 @@ export const MethodSelectStep: React.FC<MethodSelectStepProps> = ({
   couponCode,
   onApplyCoupon,
   enabledTenders = ['cash', 'card', 'store_credit', 'loyalty', 'gift_card'],
+  customMethods = [],
+  onSelectCustom,
 }) => {
   const currency = useCurrency();
-  const { t } = useTranslate();
+  const { t, i18n } = useTranslate();
+  const methodLang: CustomMethodLanguage = i18n?.language === 'ar' ? 'ar' : 'en';
   const availableMethods = buildMethodList(paymentMode, activeProvider, terminalConnected, enabledTenders, t);
 
   // If the selected method is switched off or no longer offered, move to the first one that is.
@@ -240,6 +248,22 @@ export const MethodSelectStep: React.FC<MethodSelectStepProps> = ({
                   </Pressable>
                 );
               })}
+              {onSelectCustom &&
+                customMethods.map(method => (
+                  <Pressable
+                    key={method.id}
+                    style={state => [styles.paymentOption, interactionStyle(state)]}
+                    onPress={() => onSelectCustom(method)}
+                    accessibilityLabel={t('payment.methods.payWith', { method: customMethodName(method, methodLang) })}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.paymentIcon}>🧾</Text>
+                    <View style={styles.paymentInfo}>
+                      <Text style={styles.paymentLabel}>{customMethodName(method, methodLang)}</Text>
+                      <Text style={styles.paymentDescription}>{t('paymentMethods.quickPayDescription')}</Text>
+                    </View>
+                  </Pressable>
+                ))}
             </View>
           </ScrollView>
 

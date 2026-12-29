@@ -4,12 +4,13 @@
  */
 import type { ReceiptData } from '../services/printer/PrinterTypes';
 
-export type ReceiptTitle = 'gift' | 'exchange' | null;
+export type ReceiptTitle = 'gift' | 'exchange' | 'layaway' | null;
 
 /** Printed titles. Receipt text is printed in English on every backend, like the rest of the receipt. */
 export const RECEIPT_TITLES: Record<Exclude<ReceiptTitle, null>, string> = {
   gift: 'GIFT RECEIPT',
   exchange: 'EXCHANGE RECEIPT',
+  layaway: 'LAYAWAY RECEIPT',
 };
 
 export interface ReceiptLayout {
@@ -19,9 +20,12 @@ export interface ReceiptLayout {
   showPayment: boolean;
 }
 
-export function receiptLayout(data: Pick<ReceiptData, 'gift' | 'exchange'>): ReceiptLayout {
+export function receiptLayout(data: Pick<ReceiptData, 'gift' | 'exchange' | 'layawayDeposit'>): ReceiptLayout {
   if (data.gift) {
     return { title: 'gift', showItemPrices: false, showTotals: false, showPayment: false };
+  }
+  if (data.layawayDeposit) {
+    return { title: 'layaway', showItemPrices: true, showTotals: true, showPayment: true };
   }
   return {
     title: data.exchange ? 'exchange' : null,
