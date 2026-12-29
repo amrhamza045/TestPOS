@@ -127,6 +127,174 @@ describe('OfflineInventoryService on SQLite', () => {
     ]);
   });
 
+  it('C1: retrying the same sale line does not move stock twice', async () => {
+    const line = {
+      productId: 'shirt',
+      variantId: 'shirt-s',
+      quantity: -2,
+      adjustment: true,
+      reason: 'sale' as const,
+      referenceType: 'order' as const,
+      referenceId: 'o1',
+    };
+
+    const first = await service.updateInventory([line]);
+    const second = await service.updateInventory([line]);
+
+    expect(first).toEqual({ successful: 1, failed: 0, errors: [] });
+    expect(second).toEqual({ successful: 1, failed: 0, skipped: 1, errors: [] });
+    expect(await stockOf('shirt-s')).toBe(2);
+    expect(await stockMovementRepository.hasLineMovement('order', 'o1', 'sale', 'shirt', 'shirt-s')).toBe(true);
+    expect(await stockMovementRepository.hasLineMovement('order', 'o1', 'sale', 'shirt', 'shirt-m')).toBe(false);
+    expect((await stockMovementRepository.queryMovements({ reason: 'sale' })).totalCount).toBe(1);
+  });
+
+  it('C1: retrying a partially failed sale applies only the missing line', async () => {
+    const first = await service.updateInventory([
+      {
+        productId: 'shirt',
+        variantId: 'shirt-s',
+        quantity: -1,
+        adjustment: true,
+        reason: 'sale',
+        referenceType: 'order',
+        referenceId: 'o2',
+      },
+      {
+        productId: 'shirt',
+        variantId: 'missing',
+        quantity: -1,
+        adjustment: true,
+        reason: 'sale',
+        referenceType: 'order',
+        referenceId: 'o2',
+      },
+    ]);
+    expect(first.failed).toBe(1);
+    expect(await stockOf('shirt-s')).toBe(3);
+
+    const retry = await service.updateInventory([
+      {
+        productId: 'shirt',
+        variantId: 'shirt-s',
+        quantity: -1,
+        adjustment: true,
+        reason: 'sale',
+        referenceType: 'order',
+        referenceId: 'o2',
+      },
+      {
+        productId: 'shirt',
+        variantId: 'shirt-m',
+        quantity: -1,
+        adjustment: true,
+        reason: 'sale',
+        referenceType: 'order',
+        referenceId: 'o2',
+      },
+    ]);
+
+    expect(retry).toEqual({ successful: 2, failed: 0, skipped: 1, errors: [] });
+    expect(await stockOf('shirt-s')).toBe(3);
+    expect(await stockOf('shirt-m')).toBe(6);
+  });
+
+  it('C1: duplicate lines within a single call both apply, but the whole call is idempotent on retry', async () => {
+    const lines = [
+      {
+        productId: 'shirt',
+        variantId: 'shirt-s',
+        quantity: -1,
+        adjustment: true,
+        reason: 'sale' as const,
+        referenceType: 'order' as const,
+        referenceId: 'o4',
+      },
+      {
+        productId: 'shirt',
+        variantId: 'shirt-s',
+        quantity: -1,
+        adjustment: true,
+        reason: 'sale' as const,
+        referenceType: 'order' as const,
+        referenceId: 'o4',
+      },
+    ];
+
+    await service.updateInventory(lines);
+    expect(await stockOf('shirt-s')).toBe(2);
+
+    const retry = await service.updateInventory(lines);
+    expect(retry.skipped).toBe(2);
+    expect(await stockOf('shirt-s')).toBe(2);
+  });
+
+  it('C1: return and exchange-reversal lines are idempotent per reason', async () => {
+    const returnLine = {
+      productId: 'shirt',
+      variantId: 'shirt-m',
+      quantity: 2,
+      adjustment: true,
+      reason: 'return' as const,
+      referenceType: 'return' as const,
+      referenceId: 'r10',
+    };
+    await service.updateInventory([returnLine]);
+    const returnRetry = await service.updateInventory([returnLine]);
+    expect(returnRetry.skipped).toBe(1);
+    expect(await stockOf('shirt-m')).toBe(9);
+
+    const reversalLine = {
+      productId: 'shirt',
+      variantId: 'shirt-m',
+      quantity: -2,
+      adjustment: true,
+      reason: 'exchange' as const,
+      referenceType: 'return' as const,
+      referenceId: 'r10',
+    };
+    await service.updateInventory([reversalLine]);
+    await service.updateInventory([reversalLine]);
+    expect(await stockOf('shirt-m')).toBe(7);
+  });
+
+  it('C1: updates without a reference always apply', async () => {
+    await service.updateInventory([{ productId: 'shirt', variantId: 'shirt-s', quantity: -1, adjustment: true, reason: 'sale' }]);
+    const second = await service.updateInventory([
+      { productId: 'shirt', variantId: 'shirt-s', quantity: -1, adjustment: true, reason: 'sale' },
+    ]);
+
+    expect(second.skipped).toBeUndefined();
+    expect(await stockOf('shirt-s')).toBe(2);
+  });
+
+  it('C1: purchase_receive against the same PO can arrive in parts', async () => {
+    await service.updateInventory([
+      {
+        productId: 'shirt',
+        variantId: 'shirt-s',
+        quantity: 2,
+        adjustment: true,
+        reason: 'purchase_receive',
+        referenceType: 'purchase_order',
+        referenceId: 'po1',
+      },
+    ]);
+    await service.updateInventory([
+      {
+        productId: 'shirt',
+        variantId: 'shirt-s',
+        quantity: 3,
+        adjustment: true,
+        reason: 'purchase_receive',
+        referenceType: 'purchase_order',
+        referenceId: 'po1',
+      },
+    ]);
+
+    expect(await stockOf('shirt-s')).toBe(9);
+  });
+
   it('a catalogue save with preserveStock keeps counted stock but updates metadata', async () => {
     await productVariantRepository.upsertMany(
       [{ id: 'shirt-s', productId: 'shirt', title: 'S', sku: 'SH-S', price: 25, inventoryQuantity: 99, position: 0 }],
