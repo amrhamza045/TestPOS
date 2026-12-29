@@ -179,3 +179,50 @@ Receipt labels printed on paper and shown on screen and in the designer preview,
 | `receipt.defaults.footerLine2` | Please come again | نتطلع لزيارتكم مجدداً | |
 | `receipt.defaults.returnPolicy` | Returns within {{days}} days with this receipt. Final sale items cannot be returned. | الإرجاع خلال {{days}} يوماً مع هذا الإيصال. البضائع المباعة نهائياً لا تُرجع. | |
 | `receipt.defaults.giftNote` | Gift receipt: no prices shown. | إيصال هدية: الأسعار غير معروضة. | |
+
+## Phase 7: payment methods (40 strings)
+
+Owner-defined payment methods (InstaPay, Vodafone Cash): settings section, checkout buttons, transfer photo and reference messages, and the one-tap label.
+
+| Key | English | Arabic (current) | Reviewer note |
+|---|---|---|---|
+| `paymentMethods.title` | Payment methods | طرق الدفع | |
+| `paymentMethods.hint` | Add the payment methods your store accepts outside the card and cash tenders, such as InstaPay or Vodafone Cash. | أضف طرق الدفع التي يقبلها متجرك غير البطاقة والنقد، مثل إنستاباي أو فودافون كاش. | |
+| `paymentMethods.empty` | No payment methods yet. | لا توجد طرق دفع بعد. | |
+| `paymentMethods.edit` | Edit | تعديل | |
+| `paymentMethods.flags.reference` | Reference required | رقم المرجع مطلوب | |
+| `paymentMethods.flags.photo` | Transfer photo required | صورة التحويل مطلوبة | |
+| `paymentMethods.flags.none` | No reference or photo required | لا يلزم رقم مرجع أو صورة | |
+| `paymentMethods.fields.enabled` | Enabled | مفعّلة | |
+| `paymentMethods.fields.showAtCheckout` | Show at checkout | إظهارها عند الدفع | |
+| `paymentMethods.fields.nameEn` | Name (English) | الاسم (بالإنجليزية) | |
+| `paymentMethods.fields.nameAr` | Name (Arabic) | الاسم (بالعربية) | |
+| `paymentMethods.fields.requiresReference` | Requires a reference number | يتطلب رقم مرجع | |
+| `paymentMethods.fields.requiresPhoto` | Requires a transfer photo | يتطلب صورة للتحويل | |
+| `paymentMethods.form.addTitle` | Add a payment method | إضافة طريقة دفع | |
+| `paymentMethods.form.editTitle` | Edit payment method | تعديل طريقة الدفع | |
+| `paymentMethods.form.add` | Add method | إضافة طريقة | |
+| `paymentMethods.delete.action` | Delete | حذف | |
+| `paymentMethods.delete.confirmTitle` | Delete payment method? | حذف طريقة الدفع؟ | |
+| `paymentMethods.delete.confirmBody` | {{name}} will no longer be offered at checkout. Past sales keep their records. | لن تُعرض {{name}} عند الدفع بعد الآن. تحتفظ المبيعات السابقة بسجلاتها. | |
+| `paymentMethods.errors.nameEnRequired` | Enter the English name. | أدخل الاسم بالإنجليزية. | |
+| `paymentMethods.errors.nameArRequired` | Enter the Arabic name. | أدخل الاسم بالعربية. | |
+| `paymentMethods.errors.nameTooLong` | Names must be 40 characters or fewer. | يجب ألا يتجاوز الاسم 40 حرفاً. | |
+| `paymentMethods.errors.duplicateName` | A payment method with this name already exists. | توجد طريقة دفع بهذا الاسم بالفعل. | |
+| `paymentMethods.errors.notFound` | This payment method no longer exists. | طريقة الدفع هذه لم تعد موجودة. | |
+| `paymentMethods.errors.generic` | Could not save. Try again. | تعذر الحفظ. حاول مرة أخرى. | |
+| `paymentMethods.errors.load` | Could not load payment methods. | تعذر تحميل طرق الدفع. | |
+| `paymentMethods.reference.label` | Transfer reference | رقم مرجع التحويل | |
+| `paymentMethods.reference.placeholder` | Reference (optional) | المرجع (اختياري) | |
+| `paymentMethods.reference.requiredPlaceholder` | Transfer reference | رقم مرجع التحويل | |
+| `paymentMethods.reference.required` | Enter the transfer reference to add this payment. | أدخل رقم مرجع التحويل لإضافة هذه الدفعة. | |
+| `paymentMethods.proof.take` | Take transfer photo | التقاط صورة التحويل | |
+| `paymentMethods.proof.retake` | Retake photo | إعادة التقاط الصورة | |
+| `paymentMethods.proof.remove` | Remove photo | إزالة الصورة | |
+| `paymentMethods.proof.previewLabel` | Transfer photo | صورة التحويل | |
+| `paymentMethods.proof.cameraTitle` | Transfer confirmation | تأكيد التحويل | |
+| `paymentMethods.proof.permissionNeeded` | Camera access is needed to photograph the transfer confirmation. | نحتاج إذن الكاميرا لتصوير تأكيد التحويل. | |
+| `paymentMethods.proof.grantPermission` | Allow camera | السماح بالكاميرا | |
+| `paymentMethods.proof.capture` | Capture | التقاط | |
+| `paymentMethods.proof.failed` | Could not save the photo. Try again. | تعذر حفظ الصورة. حاول مرة أخرى. | |
+| `paymentMethods.quickPayDescription` | Pay the full balance with this method | ادفع الرصيد كاملاً بهذه الطريقة | |

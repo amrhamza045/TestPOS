@@ -7,7 +7,8 @@ import { CashTenderStep } from './CashTenderStep';
 import { SplitTenderStep } from './SplitTenderStep';
 import type { TenderLineInput } from '../domain/tenderLine';
 import { defaultTender, enabledTenders } from '../../payments/domain/tenders';
-import { methodsForCheckout } from '../../payments/domain/customPaymentMethods';
+import { methodsForCheckout, type CustomPaymentMethod } from '../../payments/domain/customPaymentMethods';
+import { sumMoney, subtractMoney } from '../../../shared/utils/money';
 import { usePaymentMethods } from '../../payments/hooks/usePaymentMethods';
 import { posConfig } from '../../platform-clients/services/config/POSConfigService';
 
@@ -111,6 +112,14 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = props => {
   // Owner-defined methods, reloaded each time the checkout opens
   const paymentMethods = usePaymentMethods();
   const checkoutMethods = methodsForCheckout(paymentMethods.methods);
+  // A saved method picked on the first screen opens the split step with it selected
+  const [initialCustomId, setInitialCustomId] = useState<string | null>(null);
+  const handleQuickCustom = (method: CustomPaymentMethod) => {
+    const collectedSoFar = sumMoney(paymentLines.filter(p => p.amount > 0).map(p => p.amount));
+    setInitialCustomId(method.id);
+    setSplitAmountStr(Math.max(0, subtractMoney(orderTotal, collectedSoFar)).toFixed(2));
+    setStep('split_tender');
+  };
   const { reload: reloadPaymentMethods } = paymentMethods;
   React.useEffect(() => {
     if (visible) reloadPaymentMethods();
@@ -129,6 +138,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = props => {
     setTenderedStr('');
     setSplitAmountStr('');
     setSplitMethod('cash');
+    setInitialCustomId(null);
     if (splitMode) {
       setStep('split_tender');
       setSelectedMethod('cash');
@@ -257,6 +267,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = props => {
         paymentMode={paymentMode}
         enabledTenders={enabledTenderList}
         customMethods={checkoutMethods}
+        initialCustomId={initialCustomId}
         customerEmail={customerEmail}
         loyaltyPoints={loyaltyPoints}
         storeCreditDollars={storeCreditDollars}
@@ -265,7 +276,10 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = props => {
         onAddPaymentLine={onAddPaymentLine}
         onRemovePaymentLine={onRemovePaymentLine}
         onCompleteSplit={onCompleteSplit}
-        onBack={() => setStep('method')}
+        onBack={() => {
+          setInitialCustomId(null);
+          setStep('method');
+        }}
         onCancel={handleCancel}
       />
     );
@@ -316,6 +330,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = props => {
       couponCode={couponCode}
       onApplyCoupon={onApplyCoupon}
       enabledTenders={enabledTenderList}
+      customMethods={checkoutMethods}
+      onSelectCustom={handleQuickCustom}
     />
   );
 };

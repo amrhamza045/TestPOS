@@ -1,3 +1,4 @@
+import { reportMethodLabel } from '../services/salesReportAggregator';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useResponsive } from '../../../shared/hooks/useResponsive';
@@ -123,7 +124,7 @@ export const SalesReportTab: React.FC<SalesReportTabProps> = ({ report, currency
               <StackedShareBar
                 segments={report.paymentBreakdown.map(p => ({
                   id: p.method,
-                  label: p.method.replace('_', ' '),
+                  label: reportMethodLabel(p.method),
                   value: p.total,
                   displayValue: fmt(p.total),
                   percent: p.percentage,

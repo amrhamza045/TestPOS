@@ -113,3 +113,15 @@ describe('SplitTenderStep custom payment methods', () => {
     expect(onAddPaymentLine).toHaveBeenCalledWith({ method: 'cash', amount: 50 });
   });
 });
+
+describe('SplitTenderStep opened from a saved method on the first screen', () => {
+  it('starts with that method selected and adds it with its reference', async () => {
+    const onAddPaymentLine = jest.fn();
+    const tree = await renderUi(
+      <SplitTenderStep {...base} splitAmountStr="50" customMethods={[insta]} initialCustomId="pm_1" onAddPaymentLine={onAddPaymentLine} />
+    );
+    act(() => fieldByLabel(tree, 'paymentMethods.reference.label').props.onChangeText('XYZ9'));
+    await pressByText(tree, 'payment.split.addPayment');
+    expect(onAddPaymentLine).toHaveBeenCalledWith(expect.objectContaining({ method: 'other', customMethodId: 'pm_1', reference: 'XYZ9' }));
+  });
+});

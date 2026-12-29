@@ -20,6 +20,18 @@ const logger = LoggerFactory.getInstance().createLogger('salesReportAggregator')
 export interface PaymentLine {
   method?: string;
   amount?: number;
+  /** Set on lines paid with an owner-defined method. */
+  customMethodName?: string;
+}
+
+/** Report key for an owner-defined method. The name keeps its case. */
+export function customReportMethod(name: string): string {
+  return `custom:${name.trim()}`;
+}
+
+/** Text shown for a report method key. */
+export function reportMethodLabel(method: string): string {
+  return method.startsWith('custom:') ? method.slice('custom:'.length) : method.replace(/_/g, ' ');
 }
 
 export interface NormalizedOrderMetrics {
@@ -98,7 +110,7 @@ export function normalizeOrder(order: OrderRow, exchangeOrderIds: Set<string>, c
   const paymentLines: Array<{ method: string; minor: number }> =
     rawLines.length > 0
       ? rawLines.map(l => ({
-          method: normalizePaymentMethod(l.method),
+          method: l.customMethodName?.trim() ? customReportMethod(l.customMethodName) : normalizePaymentMethod(l.method),
           minor: toMinorUnits(l.amount ?? 0, currencyCode),
         }))
       : [{ method: normalizePaymentMethod(order.payment_method), minor: totalMinor }];

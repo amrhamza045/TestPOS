@@ -1747,6 +1747,7 @@
       "grantPermission": "Allow camera",
       "capture": "Capture",
       "failed": "Could not save the photo. Try again."
-    }
+    },
+    "quickPayDescription": "Pay the full balance with this method"
   }
 }

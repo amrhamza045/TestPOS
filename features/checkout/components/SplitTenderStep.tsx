@@ -64,6 +64,8 @@ interface SplitTenderStepProps {
   enabledTenders?: TenderMethod[];
   /** Owner-defined methods the store shows at checkout (already filtered). */
   customMethods?: CustomPaymentMethod[];
+  /** A saved method picked on the first checkout screen, selected as soon as this step opens. */
+  initialCustomId?: string | null;
   customerEmail?: string;
   loyaltyPoints: number;
   storeCreditDollars: number;
@@ -88,6 +90,7 @@ export const SplitTenderStep: React.FC<SplitTenderStepProps> = ({
   paymentMode,
   enabledTenders = ['cash', 'card', 'store_credit', 'loyalty', 'gift_card'],
   customMethods = [],
+  initialCustomId = null,
   customerEmail,
   loyaltyPoints,
   storeCreditDollars,
@@ -102,7 +105,7 @@ export const SplitTenderStep: React.FC<SplitTenderStepProps> = ({
   const currency = useCurrency();
   const { t, i18n } = useTranslate();
   const [giftCardCode, setGiftCardCode] = useState('');
-  const [customId, setCustomId] = useState<string | null>(null);
+  const [customId, setCustomId] = useState<string | null>(initialCustomId);
   const [reference, setReference] = useState('');
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const lang: CustomMethodLanguage = i18n?.language === 'ar' ? 'ar' : 'en';
