@@ -13,6 +13,14 @@ import { CheckoutModalHeader } from './CheckoutModalHeader';
 import { checkoutModalStyles as styles } from './checkoutModalStyles';
 import type { PaymentMethod } from './CheckoutModal';
 import type { TenderLineInput } from '../domain/tenderLine';
+import {
+  customMethodName,
+  referenceError,
+  photoError,
+  type CustomMethodLanguage,
+  type CustomPaymentMethod,
+} from '../../payments/domain/customPaymentMethods';
+import { TransferProofCapture } from '../../payments/components/TransferProofCapture';
 
 /** Button id used by the split-tender picker for each tender. */
 const TENDER_BUTTON: Record<TenderMethod, PaymentMethod> = {
@@ -54,6 +62,8 @@ interface SplitTenderStepProps {
   paymentMode: PaymentMode;
   /** Tenders the store has switched on. */
   enabledTenders?: TenderMethod[];
+  /** Owner-defined methods the store shows at checkout (already filtered). */
+  customMethods?: CustomPaymentMethod[];
   customerEmail?: string;
   loyaltyPoints: number;
   storeCreditDollars: number;
@@ -77,6 +87,7 @@ export const SplitTenderStep: React.FC<SplitTenderStepProps> = ({
   onSplitMethodChange,
   paymentMode,
   enabledTenders = ['cash', 'card', 'store_credit', 'loyalty', 'gift_card'],
+  customMethods = [],
   customerEmail,
   loyaltyPoints,
   storeCreditDollars,
@@ -89,8 +100,20 @@ export const SplitTenderStep: React.FC<SplitTenderStepProps> = ({
   onCancel,
 }) => {
   const currency = useCurrency();
-  const { t } = useTranslate();
+  const { t, i18n } = useTranslate();
   const [giftCardCode, setGiftCardCode] = useState('');
+  const [customId, setCustomId] = useState<string | null>(null);
+  const [reference, setReference] = useState('');
+  const [photoUri, setPhotoUri] = useState<string | null>(null);
+  const lang: CustomMethodLanguage = i18n?.language === 'ar' ? 'ar' : 'en';
+  const customMethod = customMethods.find(m => m.id === customId) ?? null;
+  const customBlocked = !!customMethod && (!!referenceError(customMethod, reference) || !!photoError(customMethod, photoUri));
+
+  // Picking a built-in tender clears any custom method selection
+  const selectBuiltIn = (m: PaymentMethod) => {
+    setCustomId(null);
+    onSplitMethodChange(m);
+  };
   const collected = sumMoney(paymentLines.filter(p => p.amount > 0).map(p => p.amount));
   const remaining = Math.max(0, subtractMoney(orderTotal, collected));
   const splitAmount = parseFloat(splitAmountStr) || 0;
@@ -105,10 +128,30 @@ export const SplitTenderStep: React.FC<SplitTenderStepProps> = ({
     return true;
   });
 
-  const isGiftCard = splitMethod === 'gift_card';
+  const isGiftCard = !customMethod && splitMethod === 'gift_card';
   const needsCode = isGiftCard && giftCardCode.trim().length === 0;
 
+  const handleAddCustomLine = () => {
+    if (!customMethod || !isSplitAmountValid || !onAddPaymentLine || customBlocked) return;
+    onAddPaymentLine({
+      method: 'other',
+      amount: splitAmount,
+      customMethodId: customMethod.id,
+      customMethodName: customMethodName(customMethod, lang),
+      ...(reference.trim() ? { reference: reference.trim() } : {}),
+      ...(photoUri ? { proofPhotoUri: photoUri } : {}),
+    });
+    onSplitAmountChange('');
+    setReference('');
+    setPhotoUri(null);
+    setCustomId(null);
+  };
+
   const handleAddSplitLine = () => {
+    if (customMethod) {
+      handleAddCustomLine();
+      return;
+    }
     if (!isSplitAmountValid || !onAddPaymentLine || needsCode) return;
     const mappedMethod: TenderLineInput['method'] = splitMethod === 'terminal' ? 'card_terminal' : splitMethod;
 
@@ -142,7 +185,7 @@ export const SplitTenderStep: React.FC<SplitTenderStepProps> = ({
               <View style={styles.splitLinesContainer}>
                 {paymentLines.map(line => (
                   <View key={line.id} style={styles.splitLine}>
-                    <Text style={styles.splitLineMethod}>{t(lineMethodKey(line.method as PaymentMethod))}</Text>
+                    <Text style={styles.splitLineMethod}>{line.customMethodName ?? t(lineMethodKey(line.method as PaymentMethod))}</Text>
                     <Text style={styles.splitLineAmount}>{formatMoney(line.amount, currency.code)}</Text>
                     {onRemovePaymentLine && (
                       <Pressable
@@ -186,14 +229,19 @@ export const SplitTenderStep: React.FC<SplitTenderStepProps> = ({
                         <Pressable
                           key={tender}
                           style={state => [
-                            [styles.splitMethodButton, splitMethod === m && styles.splitMethodButtonSelected],
+                            [styles.splitMethodButton, !customMethod && splitMethod === m && styles.splitMethodButtonSelected],
                             interactionStyle(state),
                           ]}
-                          onPress={() => onSplitMethodChange(m)}
+                          onPress={() => selectBuiltIn(m)}
                           accessibilityRole="radio"
-                          accessibilityState={{ selected: splitMethod === m }}
+                          accessibilityState={{ selected: !customMethod && splitMethod === m }}
                         >
-                          <Text style={[styles.splitMethodButtonText, splitMethod === m && styles.splitMethodButtonTextSelected]}>
+                          <Text
+                            style={[
+                              styles.splitMethodButtonText,
+                              !customMethod && splitMethod === m && styles.splitMethodButtonTextSelected,
+                            ]}
+                          >
                             {t(`payment.tenders.${tender}`)}
                           </Text>
                         </Pressable>
@@ -206,15 +254,18 @@ export const SplitTenderStep: React.FC<SplitTenderStepProps> = ({
                     {offered.includes('store_credit') && (
                       <Pressable
                         style={state => [
-                          [styles.splitMethodButton, splitMethod === 'store_credit' && styles.splitMethodButtonSelected],
+                          [styles.splitMethodButton, !customMethod && splitMethod === 'store_credit' && styles.splitMethodButtonSelected],
                           interactionStyle(state),
                         ]}
-                        onPress={() => onSplitMethodChange('store_credit')}
+                        onPress={() => selectBuiltIn('store_credit')}
                         accessibilityRole="radio"
-                        accessibilityState={{ selected: splitMethod === 'store_credit' }}
+                        accessibilityState={{ selected: !customMethod && splitMethod === 'store_credit' }}
                       >
                         <Text
-                          style={[styles.splitMethodButtonText, splitMethod === 'store_credit' && styles.splitMethodButtonTextSelected]}
+                          style={[
+                            styles.splitMethodButtonText,
+                            !customMethod && splitMethod === 'store_credit' && styles.splitMethodButtonTextSelected,
+                          ]}
                         >
                           {t('payment.split.credit', { amount: formatMoney(storeCreditDollars, currency.code) })}
                         </Text>
@@ -223,20 +274,76 @@ export const SplitTenderStep: React.FC<SplitTenderStepProps> = ({
                     {offered.includes('loyalty') && (
                       <Pressable
                         style={state => [
-                          [styles.splitMethodButton, splitMethod === 'loyalty' && styles.splitMethodButtonSelected],
+                          [styles.splitMethodButton, !customMethod && splitMethod === 'loyalty' && styles.splitMethodButtonSelected],
                           interactionStyle(state),
                         ]}
-                        onPress={() => onSplitMethodChange('loyalty')}
+                        onPress={() => selectBuiltIn('loyalty')}
                         accessibilityRole="radio"
-                        accessibilityState={{ selected: splitMethod === 'loyalty' }}
+                        accessibilityState={{ selected: !customMethod && splitMethod === 'loyalty' }}
                       >
-                        <Text style={[styles.splitMethodButtonText, splitMethod === 'loyalty' && styles.splitMethodButtonTextSelected]}>
+                        <Text
+                          style={[
+                            styles.splitMethodButtonText,
+                            !customMethod && splitMethod === 'loyalty' && styles.splitMethodButtonTextSelected,
+                          ]}
+                        >
                           {t('payment.split.points', { points: loyaltyPoints })}
                         </Text>
                       </Pressable>
                     )}
                   </View>
                 ) : null}
+                {customMethods.length > 0 && (
+                  <View style={styles.splitMethodRow}>
+                    {customMethods.map(m => {
+                      const selected = customMethod?.id === m.id;
+                      return (
+                        <Pressable
+                          key={m.id}
+                          style={state => [
+                            [styles.splitMethodButton, selected && styles.splitMethodButtonSelected],
+                            interactionStyle(state),
+                          ]}
+                          onPress={() => setCustomId(m.id)}
+                          accessibilityRole="radio"
+                          accessibilityState={{ selected }}
+                        >
+                          <Text style={[styles.splitMethodButtonText, selected && styles.splitMethodButtonTextSelected]}>
+                            {customMethodName(m, lang)}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                )}
+                {customMethod && (
+                  <View style={styles.splitAddSection}>
+                    <TextInput
+                      style={styles.splitAmountInput}
+                      value={reference}
+                      onChangeText={setReference}
+                      placeholder={t(
+                        customMethod.requiresReference
+                          ? 'paymentMethods.reference.requiredPlaceholder'
+                          : 'paymentMethods.reference.placeholder'
+                      )}
+                      autoCapitalize="characters"
+                      autoCorrect={false}
+                      accessibilityLabel={t('paymentMethods.reference.label')}
+                    />
+                    {customMethod.requiresReference && !reference.trim() && (
+                      <Text style={styles.splitLineRemoveText}>{t('paymentMethods.reference.required')}</Text>
+                    )}
+                    {customMethod.requiresPhoto && (
+                      <TransferProofCapture
+                        photoUri={photoUri}
+                        onCapture={setPhotoUri}
+                        onClear={() => setPhotoUri(null)}
+                        disabled={isProcessing}
+                      />
+                    )}
+                  </View>
+                )}
                 {isGiftCard && (
                   <TextInput
                     style={styles.splitAmountInput}
@@ -261,7 +368,7 @@ export const SplitTenderStep: React.FC<SplitTenderStepProps> = ({
                   variant="primary"
                   fullWidth
                   onPress={handleAddSplitLine}
-                  disabled={!isSplitAmountValid || isProcessing || needsCode}
+                  disabled={!isSplitAmountValid || isProcessing || needsCode || customBlocked}
                 />
               </View>
             )}

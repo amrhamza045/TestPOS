@@ -15,6 +15,7 @@ import { SquareSettingsForm } from '../components/SquareSettingsForm';
 import { AdyenSettingsForm } from '../components/AdyenSettingsForm';
 import { TapPaymentsSettingsForm } from '../components/TapPaymentsSettingsForm';
 import { InstoreApiSettingsForm } from '../components/InstoreApiSettingsForm';
+import { PaymentMethodsSection } from '../components/PaymentMethodsSection';
 
 type ProviderSettingKey<T extends keyof PaymentSettings> = keyof PaymentSettings[T];
 
@@ -193,6 +194,8 @@ const PaymentSettingsTab = () => {
         isLoading={isLoading}
         onSettingChange={(field, value) => handleProviderSettingChange('instore_api', field as keyof PaymentSettings['instore_api'], value)}
       />
+
+      <PaymentMethodsSection />
 
       <View style={styles.optionRow}>
         <Text style={styles.label}>{t('settings.payment.syncInventory')}</Text>

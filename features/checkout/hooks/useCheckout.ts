@@ -367,7 +367,10 @@ export function useCheckout({ platform, onSuccess }: UseCheckoutOptions = {}) {
       } else {
         // Other methods — add directly
         const full: PaymentLine = { ...line, id: generateUUID(), processedAt: Date.now() };
-        setPaymentLines(prev => [...prev, full]);
+        const next = [...paymentLines, full];
+        setPaymentLines(next);
+        // Persist at once, so a crash keeps the reference and proof photo for this line
+        await recordPaymentAttempt(currentOrder.id, { paymentLines: next }).catch(() => {});
       }
     },
     [currentOrder, processPayment, itemCount, basket?.customerEmail, currency.code, paymentLines, recordPaymentAttempt, t]

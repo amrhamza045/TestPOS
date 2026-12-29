@@ -7,6 +7,8 @@ import { CashTenderStep } from './CashTenderStep';
 import { SplitTenderStep } from './SplitTenderStep';
 import type { TenderLineInput } from '../domain/tenderLine';
 import { defaultTender, enabledTenders } from '../../payments/domain/tenders';
+import { methodsForCheckout } from '../../payments/domain/customPaymentMethods';
+import { usePaymentMethods } from '../../payments/hooks/usePaymentMethods';
 import { posConfig } from '../../platform-clients/services/config/POSConfigService';
 
 /** The checkout's preselected method, read from settings when the sale opens. */
@@ -106,6 +108,13 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = props => {
   const defaultTenderId = defaultTender(enabledTenderList, posConfig.values.paymentTenderDefault);
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethod>(defaultTenderId === 'card' ? 'terminal' : 'cash');
   const [step, setStep] = useState<ModalStep>(splitMode ? 'split_tender' : 'method');
+  // Owner-defined methods, reloaded each time the checkout opens
+  const paymentMethods = usePaymentMethods();
+  const checkoutMethods = methodsForCheckout(paymentMethods.methods);
+  const { reload: reloadPaymentMethods } = paymentMethods;
+  React.useEffect(() => {
+    if (visible) reloadPaymentMethods();
+  }, [visible, reloadPaymentMethods]);
   // Cash tendering — stored as a string so the keypad can build it digit by digit
   const [tenderedStr, setTenderedStr] = useState('');
   // Split tender — amount input for the current line being added
@@ -247,6 +256,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = props => {
         onSplitMethodChange={setSplitMethod}
         paymentMode={paymentMode}
         enabledTenders={enabledTenderList}
+        customMethods={checkoutMethods}
         customerEmail={customerEmail}
         loyaltyPoints={loyaltyPoints}
         storeCreditDollars={storeCreditDollars}

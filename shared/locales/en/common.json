@@ -1693,5 +1693,60 @@
     "returnPolicyHeading": "Return policy",
     "giftNoteHeading": "Gift receipt",
     "layawayDeposit": "Layaway deposit"
+  },
+  "paymentMethods": {
+    "title": "Payment methods",
+    "hint": "Add the payment methods your store accepts outside the card and cash tenders, such as InstaPay or Vodafone Cash.",
+    "empty": "No payment methods yet.",
+    "edit": "Edit",
+    "flags": {
+      "reference": "Reference required",
+      "photo": "Transfer photo required",
+      "none": "No reference or photo required"
+    },
+    "fields": {
+      "enabled": "Enabled",
+      "showAtCheckout": "Show at checkout",
+      "nameEn": "Name (English)",
+      "nameAr": "Name (Arabic)",
+      "requiresReference": "Requires a reference number",
+      "requiresPhoto": "Requires a transfer photo"
+    },
+    "form": {
+      "addTitle": "Add a payment method",
+      "editTitle": "Edit payment method",
+      "add": "Add method"
+    },
+    "delete": {
+      "action": "Delete",
+      "confirmTitle": "Delete payment method?",
+      "confirmBody": "{{name}} will no longer be offered at checkout. Past sales keep their records."
+    },
+    "errors": {
+      "nameEnRequired": "Enter the English name.",
+      "nameArRequired": "Enter the Arabic name.",
+      "nameTooLong": "Names must be 40 characters or fewer.",
+      "duplicateName": "A payment method with this name already exists.",
+      "notFound": "This payment method no longer exists.",
+      "generic": "Could not save. Try again.",
+      "load": "Could not load payment methods."
+    },
+    "reference": {
+      "label": "Transfer reference",
+      "placeholder": "Reference (optional)",
+      "requiredPlaceholder": "Transfer reference",
+      "required": "Enter the transfer reference to add this payment."
+    },
+    "proof": {
+      "take": "Take transfer photo",
+      "retake": "Retake photo",
+      "remove": "Remove photo",
+      "previewLabel": "Transfer photo",
+      "cameraTitle": "Transfer confirmation",
+      "permissionNeeded": "Camera access is needed to photograph the transfer confirmation.",
+      "grantPermission": "Allow camera",
+      "capture": "Capture",
+      "failed": "Could not save the photo. Try again."
+    }
   }
 }
