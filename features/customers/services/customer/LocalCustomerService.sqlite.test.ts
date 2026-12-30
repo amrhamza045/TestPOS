@@ -364,4 +364,23 @@ describe('LocalCustomerService.quickAddByPhone on SQLite', () => {
     await expect(service.createCustomer({ name: 'Short Phone', phone: '12345' })).rejects.toThrow('Enter a valid phone number');
     await expect(service.createCustomer({ name: 'Bad Email', email: 'not-an-email' })).rejects.toThrow('Enter a valid email address');
   });
+
+  it('canonicalizes agreed segment casing and preserves custom Other values (#segments)', async () => {
+    const service = LocalCustomerService.getInstance();
+    await service.upsert({ email: 'seg-canonical@example.com', name: 'Seg Canonical' });
+    const customer = await service.findByEmail('seg-canonical@example.com');
+    expect(customer).not.toBeNull();
+
+    await service.update(customer!.id, { segment: ' vip ' }, 'tester');
+    expect((await service.findByEmail('seg-canonical@example.com'))?.segment).toBe('VIP');
+
+    await service.update(customer!.id, { segment: 'regular' }, 'tester');
+    expect((await service.findByEmail('seg-canonical@example.com'))?.segment).toBe('Regular');
+
+    await service.update(customer!.id, { segment: '  Staff ' }, 'tester');
+    expect((await service.findByEmail('seg-canonical@example.com'))?.segment).toBe('Staff');
+
+    await service.update(customer!.id, { segment: '' }, 'tester');
+    expect((await service.findByEmail('seg-canonical@example.com'))?.segment).toBeNull();
+  });
 });

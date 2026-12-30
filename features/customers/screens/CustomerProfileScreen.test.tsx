@@ -1,5 +1,5 @@
 import React from 'react';
-import { renderUi, hasText, pressByText } from '../../../tests/testUtils';
+import { renderUi, hasText, pressByText, act } from '../../../tests/testUtils';
 import CustomerProfileScreen from './CustomerProfileScreen';
 import { localCustomerService } from '../services/customer/LocalCustomerService';
 import { useNavigation } from '../../../tests/__mocks__/uiMocks';
@@ -110,5 +110,32 @@ describe('CustomerProfileScreen', () => {
 
     expect(hasText(tree, 'A customer with this phone number already exists')).toBe(true);
     expect(mockReload).not.toHaveBeenCalled();
+  });
+
+  it('assigns an agreed segment via chips and saves it', async () => {
+    (localCustomerService.update as jest.Mock).mockResolvedValueOnce('alice@example.com');
+    const tree = await renderUi(<CustomerProfileScreen />);
+
+    await pressByText(tree, 'Edit profile');
+    await pressByText(tree, 'Regular');
+    await pressByText(tree, 'Save');
+
+    expect(localCustomerService.update).toHaveBeenCalledWith('c1', expect.objectContaining({ segment: 'Regular' }), 'u1');
+  });
+
+  it('assigns a custom segment through the Other field', async () => {
+    (localCustomerService.update as jest.Mock).mockResolvedValueOnce('alice@example.com');
+    const tree = await renderUi(<CustomerProfileScreen />);
+
+    await pressByText(tree, 'Edit profile');
+    await pressByText(tree, 'Other');
+    const customInput = tree.root.findAll(n => n.type === 'TextInput' && n.props.placeholder === 'Custom segment')[0];
+    expect(customInput).toBeDefined();
+    await act(async () => {
+      customInput.props.onChangeText('Staff');
+    });
+    await pressByText(tree, 'Save');
+
+    expect(localCustomerService.update).toHaveBeenCalledWith('c1', expect.objectContaining({ segment: 'Staff' }), 'u1');
   });
 });

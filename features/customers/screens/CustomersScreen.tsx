@@ -7,8 +7,8 @@
  * Accessible from More → Customers (manager/admin only).
  */
 
-import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, ActivityIndicator } from 'react-native';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { View, Text, StyleSheet, FlatList, ScrollView, TouchableOpacity, TextInput, ActivityIndicator } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useNavigation } from '@react-navigation/native';
 import { lightColors, spacing, borderRadius, typography, elevation } from '../../../shared/utils/theme';
@@ -18,6 +18,7 @@ import { localCustomerService } from '../services/customer/LocalCustomerService'
 import { Button } from '../../../shared/components/Button';
 import { LocalCustomer } from '../repositories/LocalCustomerRepository';
 import { isPhoneCustomerKey, phonesMatch } from '../domain/purchaseInsights';
+import { CUSTOMER_SEGMENTS, OTHER_SEGMENT_FILTER, isCustomerSegment } from '../domain/segments';
 import type { MoreStackScreenProps } from '../../../app/navigation/types';
 
 type Nav = MoreStackScreenProps<'Customers'>['navigation'];
@@ -27,8 +28,8 @@ const CustomersScreen: React.FC = () => {
   const currency = useCurrency();
 
   const [customers, setCustomers] = useState<LocalCustomer[]>([]);
-  const [filtered, setFiltered] = useState<LocalCustomer[]>([]);
   const [query, setQuery] = useState('');
+  const [segmentFilter, setSegmentFilter] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [savingCustomer, setSavingCustomer] = useState(false);
@@ -44,7 +45,6 @@ const CustomersScreen: React.FC = () => {
     try {
       const all = await localCustomerService.findAll();
       setCustomers(all);
-      setFiltered(all);
     } finally {
       setIsLoading(false);
     }
@@ -114,22 +114,28 @@ const CustomersScreen: React.FC = () => {
 
   const handleSearch = (text: string) => {
     setQuery(text);
-    if (!text.trim()) {
-      setFiltered(customers);
-      return;
-    }
-    const q = text.toLowerCase();
-    setFiltered(
-      customers.filter(
-        c =>
-          // Never match the synthetic phone key as if it were an email (C3)
-          (!isPhoneCustomerKey(c.email) && c.email.toLowerCase().includes(q)) ||
-          (c.name ?? '').toLowerCase().includes(q) ||
-          (c.phone ?? '').includes(q) ||
-          (!!c.phone && phonesMatch(c.phone, text))
-      )
-    );
   };
+
+  // Rows derive from the full customer list + active search + segment filter,
+  // so clearing/changing either filter always recomposes correctly.
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return customers.filter(c => {
+      if (segmentFilter) {
+        if (segmentFilter === OTHER_SEGMENT_FILTER) {
+          if (!c.segment || isCustomerSegment(c.segment)) return false;
+        } else if (c.segment !== segmentFilter) return false;
+      }
+      if (!q) return true;
+      return (
+        // Never match the synthetic phone key as if it were an email (C3)
+        (!isPhoneCustomerKey(c.email) && c.email.toLowerCase().includes(q)) ||
+        (c.name ?? '').toLowerCase().includes(q) ||
+        (c.phone ?? '').includes(q) ||
+        (!!c.phone && phonesMatch(c.phone, query))
+      );
+    });
+  }, [customers, query, segmentFilter]);
 
   const renderItem = ({ item }: { item: LocalCustomer }) => {
     const phoneOnly = isPhoneCustomerKey(item.email);
@@ -271,6 +277,33 @@ const CustomersScreen: React.FC = () => {
         </View>
       ) : null}
 
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.segmentFilterBar}
+        contentContainerStyle={styles.segmentFilterContent}
+      >
+        {[
+          { value: null, label: 'All' },
+          ...CUSTOMER_SEGMENTS.map(segment => ({ value: segment as string | null, label: segment })),
+          { value: OTHER_SEGMENT_FILTER as string | null, label: 'Other' },
+        ].map(option => {
+          const selected = segmentFilter === option.value;
+          return (
+            <TouchableOpacity
+              key={option.label}
+              style={[styles.segmentFilterChip, selected && styles.segmentFilterChipSelected]}
+              onPress={() => setSegmentFilter(option.value)}
+              accessibilityRole="button"
+              accessibilityLabel={`${option.label} segment filter`}
+              accessibilityState={{ selected }}
+            >
+              <Text style={[styles.segmentFilterChipText, selected && styles.segmentFilterChipTextSelected]}>{option.label}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+
       {isLoading ? (
         <View style={styles.centered}>
           <ActivityIndicator size="large" color={lightColors.primary} />
@@ -278,9 +311,15 @@ const CustomersScreen: React.FC = () => {
       ) : filtered.length === 0 ? (
         <View style={styles.centered}>
           <Text style={styles.emptyIcon}>👤</Text>
-          <Text style={styles.emptyTitle}>{query ? 'No customers match your search' : 'No customers yet'}</Text>
+          <Text style={styles.emptyTitle}>
+            {query ? 'No customers match your search' : segmentFilter ? 'No customers in this segment' : 'No customers yet'}
+          </Text>
           <Text style={styles.emptyHint}>
-            {query ? 'Try a different search term' : 'Customers are created automatically when attached to an order'}
+            {query
+              ? 'Try a different search term'
+              : segmentFilter
+                ? 'Try a different segment filter'
+                : 'Customers are created automatically when attached to an order'}
           </Text>
         </View>
       ) : (
@@ -359,6 +398,19 @@ const styles = StyleSheet.create({
   createError: { fontSize: typography.fontSize.sm, color: lightColors.error },
   createActions: { flexDirection: 'row', gap: spacing.sm },
   createBtn: { flex: 1 },
+  segmentFilterBar: { flexGrow: 0, marginBottom: spacing.sm },
+  segmentFilterContent: { paddingHorizontal: spacing.md, gap: spacing.xs },
+  segmentFilterChip: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderRadius: borderRadius.md,
+    borderWidth: 1,
+    borderColor: lightColors.border,
+    backgroundColor: lightColors.surface,
+  },
+  segmentFilterChipSelected: { backgroundColor: lightColors.primary, borderColor: lightColors.primary },
+  segmentFilterChipText: { fontSize: typography.fontSize.sm, color: lightColors.textSecondary },
+  segmentFilterChipTextSelected: { color: lightColors.textOnPrimary, fontWeight: '600' },
   list: {
     paddingHorizontal: spacing.md,
     paddingBottom: spacing.xl,

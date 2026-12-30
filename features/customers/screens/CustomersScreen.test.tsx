@@ -153,4 +153,56 @@ describe('CustomersScreen', () => {
     expect(hasText(tree, 'Enter the customer name')).toBe(true);
     expect(localCustomerService.createCustomer).not.toHaveBeenCalled();
   });
+
+  const pressSegmentChip = async (tree: Awaited<ReturnType<typeof renderUi>>, label: string) => {
+    const chip = tree.root.findAll(
+      n => n.props.accessibilityLabel === `${label} segment filter` && typeof n.props.onPress === 'function'
+    )[0];
+    expect(chip).toBeDefined();
+    await act(async () => {
+      chip.props.onPress();
+    });
+  };
+
+  it('filters by segment (including Other) and clearing back to All restores every customer', async () => {
+    const row = (id: string, name: string, segment: string | null) => ({
+      id,
+      email: `${id}@example.com`,
+      name,
+      phone: '07700900000',
+      segment,
+      totalOrders: 1,
+      totalSpend: 10,
+    });
+    (localCustomerService.findAll as jest.Mock).mockResolvedValue([
+      row('s1', 'Alice VIP', 'VIP'),
+      row('s2', 'Bob Regular', 'Regular'),
+      row('s3', 'Carol Staff', 'Staff'),
+    ]);
+
+    const tree = await renderUi(<CustomersScreen />);
+    expect(hasText(tree, 'Alice VIP')).toBe(true);
+    expect(hasText(tree, 'Bob Regular')).toBe(true);
+    expect(hasText(tree, 'Carol Staff')).toBe(true);
+
+    await pressSegmentChip(tree, 'Regular');
+    expect(hasText(tree, 'Bob Regular')).toBe(true);
+    expect(hasText(tree, 'Alice VIP')).toBe(false);
+    expect(hasText(tree, 'Carol Staff')).toBe(false);
+
+    await pressSegmentChip(tree, 'All');
+    expect(hasText(tree, 'Alice VIP')).toBe(true);
+    expect(hasText(tree, 'Bob Regular')).toBe(true);
+    expect(hasText(tree, 'Carol Staff')).toBe(true);
+
+    await pressSegmentChip(tree, 'Other');
+    expect(hasText(tree, 'Carol Staff')).toBe(true);
+    expect(hasText(tree, 'Alice VIP')).toBe(false);
+    expect(hasText(tree, 'Bob Regular')).toBe(false);
+
+    await pressSegmentChip(tree, 'All');
+    expect(hasText(tree, 'Alice VIP')).toBe(true);
+    expect(hasText(tree, 'Bob Regular')).toBe(true);
+    expect(hasText(tree, 'Carol Staff')).toBe(true);
+  });
 });

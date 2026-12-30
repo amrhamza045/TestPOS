@@ -19,6 +19,7 @@ import { Button } from '../../../shared/components/Button';
 import { formatMoney } from '../../../shared/utils/money';
 import { useCurrency } from '../../platform-clients/hooks/useCurrency';
 import { useCustomerProfile } from '../hooks/useCustomerProfile';
+import { CUSTOMER_SEGMENTS, isCustomerSegment } from '../domain/segments';
 import { localCustomerService } from '../services/customer/LocalCustomerService';
 import { loyaltyService } from '../services/loyalty/LoyaltyService';
 import { storeCreditService } from '../services/customer/StoreCreditService';
@@ -45,6 +46,7 @@ const CustomerProfileScreen: React.FC = () => {
   const [editPhone, setEditPhone] = useState('');
   const [editNotes, setEditNotes] = useState('');
   const [editSegment, setEditSegment] = useState('');
+  const [segmentIsOther, setSegmentIsOther] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
 
@@ -63,6 +65,8 @@ const CustomerProfileScreen: React.FC = () => {
     setEditPhone(customer?.phone ?? '');
     setEditNotes(customer?.notes ?? '');
     setEditSegment(customer?.segment ?? '');
+    // Legacy/custom values outside the agreed set open in the "Other" field.
+    setSegmentIsOther(!!customer?.segment && !isCustomerSegment(customer.segment));
     setEditError(null);
     setEditing(true);
   };
@@ -78,7 +82,7 @@ const CustomerProfileScreen: React.FC = () => {
           name: editName || null,
           phone: editPhone || null,
           notes: editNotes || null,
-          segment: editSegment || null,
+          segment: editSegment.trim() || null,
         },
         user?.id
       );
@@ -144,7 +148,62 @@ const CustomerProfileScreen: React.FC = () => {
                 placeholder="Phone"
                 keyboardType="phone-pad"
               />
-              <TextInput style={styles.editInput} value={editSegment} onChangeText={setEditSegment} placeholder="Segment tag" />
+              <View style={styles.segmentPicker}>
+                <TouchableOpacity
+                  style={[styles.segmentChip, !segmentIsOther && !editSegment && styles.segmentChipSelected]}
+                  onPress={() => {
+                    setEditSegment('');
+                    setSegmentIsOther(false);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel="No segment"
+                  accessibilityState={{ selected: !segmentIsOther && !editSegment }}
+                >
+                  <Text style={[styles.segmentChipText, !segmentIsOther && !editSegment && styles.segmentChipTextSelected]}>
+                    No segment
+                  </Text>
+                </TouchableOpacity>
+                {CUSTOMER_SEGMENTS.map(segment => {
+                  const selected = !segmentIsOther && editSegment === segment;
+                  return (
+                    <TouchableOpacity
+                      key={segment}
+                      style={[styles.segmentChip, selected && styles.segmentChipSelected]}
+                      onPress={() => {
+                        setEditSegment(segment);
+                        setSegmentIsOther(false);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={segment}
+                      accessibilityState={{ selected }}
+                    >
+                      <Text style={[styles.segmentChipText, selected && styles.segmentChipTextSelected]}>{segment}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+                <TouchableOpacity
+                  style={[styles.segmentChip, segmentIsOther && styles.segmentChipSelected]}
+                  onPress={() => {
+                    setSegmentIsOther(true);
+                    if (!editSegment || isCustomerSegment(editSegment)) setEditSegment('');
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Other"
+                  accessibilityState={{ selected: segmentIsOther }}
+                >
+                  <Text style={[styles.segmentChipText, segmentIsOther && styles.segmentChipTextSelected]}>Other</Text>
+                </TouchableOpacity>
+              </View>
+              {segmentIsOther ? (
+                <TextInput
+                  style={styles.editInput}
+                  value={editSegment}
+                  onChangeText={setEditSegment}
+                  placeholder="Custom segment"
+                  placeholderTextColor={lightColors.textHint}
+                  accessibilityLabel="Custom segment"
+                />
+              ) : null}
               <TextInput
                 style={[styles.editInput, styles.editInputMulti]}
                 value={editNotes}
@@ -343,6 +402,18 @@ const styles = StyleSheet.create({
   editInputMulti: { minHeight: 48, textAlignVertical: 'top' },
   editActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
   editBtn: { flex: 1 },
+  segmentPicker: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginBottom: spacing.xs },
+  segmentChip: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderRadius: borderRadius.md,
+    borderWidth: 1,
+    borderColor: lightColors.border,
+    backgroundColor: lightColors.surface,
+  },
+  segmentChipSelected: { backgroundColor: lightColors.primary, borderColor: lightColors.primary },
+  segmentChipText: { fontSize: typography.fontSize.sm, color: lightColors.textSecondary },
+  segmentChipTextSelected: { color: lightColors.textOnPrimary, fontWeight: '600' },
   editError: { fontSize: typography.fontSize.sm, color: lightColors.error, marginTop: spacing.xs },
   statsRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md },
   statBox: {

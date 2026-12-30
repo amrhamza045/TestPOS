@@ -26,6 +26,7 @@ import {
   sizeFromOptionSummary,
   summarizePurchases,
 } from '../../domain/purchaseInsights';
+import { normalizeSegment } from '../../domain/segments';
 
 export interface CustomerOrderSummary {
   orderId: string;
@@ -256,6 +257,10 @@ export class LocalCustomerService {
     let phoneRekey: { from: string; to: string } | null = null;
     let normalizedInput = input;
 
+    if (customer && input.segment !== undefined) {
+      normalizedInput = { ...normalizedInput, segment: normalizeSegment(input.segment) };
+    }
+
     if (customer && input.phone !== undefined) {
       const rawPhone = input.phone?.trim() ? input.phone : null;
       const phoneOnly = isPhoneCustomerKey(customer.email);
@@ -264,7 +269,7 @@ export class LocalCustomerService {
         if (phoneOnly) {
           throw new Error('Enter a valid phone number');
         }
-        normalizedInput = { ...input, phone: null };
+        normalizedInput = { ...normalizedInput, phone: null };
       } else {
         const newDigits = rawPhone.replace(/\D/g, '');
         const currentDigits = (customer.phone ?? '').replace(/\D/g, '');
@@ -283,7 +288,7 @@ export class LocalCustomerService {
           }
         }
 
-        normalizedInput = { ...input, phone: newDigits };
+        normalizedInput = { ...normalizedInput, phone: newDigits };
 
         if (phoneOnly && !sameNumber) {
           await localCustomerRepository.rekeyCustomer({
@@ -291,9 +296,9 @@ export class LocalCustomerService {
             oldEmail: customer.email,
             newEmail,
             phone: newDigits,
-            name: input.name,
-            notes: input.notes,
-            segment: input.segment,
+            name: normalizedInput.name,
+            notes: normalizedInput.notes,
+            segment: normalizedInput.segment,
           });
           phoneRekey = { from: customer.email, to: newEmail };
           resultingEmail = newEmail;
