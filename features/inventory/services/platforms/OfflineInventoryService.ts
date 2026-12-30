@@ -3,10 +3,20 @@ import { LoggerFactory } from '../../../../shared/services/logger/LoggerFactory'
 import { withKeyedLock } from '../../../../shared/utils/keyedLock';
 import { productVariantRepository, ProductVariantRow } from '../../../catalogue/repositories/ProductVariantRepository';
 import { keyValueRepository } from '../../../../shared/repositories/KeyValueRepository';
-import { stockMovementRepository } from '../StockMovementRepository';
+import { stockMovementRepository, StockMovementReason } from '../StockMovementRepository';
 import { syncEventBus } from '../../../multi-register/services/sync/SyncEventBus';
 
 type StockItem = InventoryResult['items'][number];
+
+/**
+ * C1 contract: reasons that describe a one-shot business event with exactly
+ * one line per product+variant. For these, `updateInventory` enforces
+ * line-level idempotency when a reference is present, so retrying the same
+ * event never moves stock twice. Other reasons (e.g. `purchase_receive`,
+ * whose PO reference is legitimately reused across partial receipts) are
+ * deliberately not gated — they would need a unique per-event id first.
+ */
+const IDEMPOTENT_REASONS = new Set<StockMovementReason>(['sale', 'return', 'damage', 'exchange']);
 
 /**
  * Offline inventory service for local-first POS operation.
@@ -78,6 +88,10 @@ export class OfflineInventoryService implements InventoryServiceInterface {
 
     return withKeyedLock('offline-inventory', async () => {
       const result: InventoryUpdateResult = { successful: 0, failed: 0, errors: [] };
+      // Keys applied by this call. Duplicate lines inside one call are
+      // separate order/return lines and must all apply; idempotency is
+      // checked against movements recorded by earlier calls only.
+      const appliedInCall = new Set<string>();
 
       for (const update of updates) {
         try {
@@ -90,16 +104,46 @@ export class OfflineInventoryService implements InventoryServiceInterface {
             throw new Error(`Variant not found for product ${update.productId}${update.variantId ? ` / ${update.variantId}` : ''}`);
           }
 
+          // C1 line-level idempotency: a referenced sale/return/damage/
+          // exchange line that was already recorded for this event must not
+          // move stock again on retry. It counts as successful + skipped.
+          // Key and audit rows use the canonical variant.product_id (not the
+          // raw input id): resolveVariant strips an "offline-" prefix, so a
+          // retry mixing prefixed/unprefixed ids must still hit the same row.
+          const { referenceType, referenceId, reason } = update;
+          const idempotencyKey =
+            referenceType && referenceId && reason && IDEMPOTENT_REASONS.has(reason)
+              ? `${referenceType}|${referenceId}|${reason}|${variant.product_id}|${variant.id}`
+              : null;
+          if (idempotencyKey && referenceType && referenceId && reason && !appliedInCall.has(idempotencyKey)) {
+            const alreadyApplied = await stockMovementRepository.hasLineMovement(
+              referenceType,
+              referenceId,
+              reason,
+              variant.product_id,
+              variant.id
+            );
+            if (alreadyApplied) {
+              result.skipped = (result.skipped ?? 0) + 1;
+              result.successful++;
+              this.logger.info(
+                `Skipped already-applied ${update.reason} stock movement for ${variant.id} (${update.referenceType}/${update.referenceId})`
+              );
+              continue;
+            }
+          }
+
           const before = variant.inventory_quantity;
           const delta = Math.trunc(update.quantity);
           const after = Math.max(0, update.adjustment ? before + delta : delta);
           await productVariantRepository.updateInventory(variant.id, after);
+          if (idempotencyKey) appliedInCall.add(idempotencyKey);
 
           const movementDelta = after - before;
           if (movementDelta !== 0 || update.reason) {
             try {
               await stockMovementRepository.recordMovement({
-                productId: update.productId,
+                productId: variant.product_id,
                 variantId: variant.id,
                 sku: update.sku ?? variant.sku ?? null,
                 delta: movementDelta,

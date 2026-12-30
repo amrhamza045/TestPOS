@@ -36,6 +36,13 @@ export interface InventoryUpdate {
 export interface InventoryUpdateResult {
   successful: number;
   failed: number;
+  /**
+   * Lines not re-applied because the same business event was already
+   * recorded (C1 line-level idempotency). Counted in `successful` too:
+   * retrying a partially-applied event is a success for applied lines.
+   * Absent when no line was skipped.
+   */
+  skipped?: number;
   errors: Array<{
     productId: string;
     variantId?: string;

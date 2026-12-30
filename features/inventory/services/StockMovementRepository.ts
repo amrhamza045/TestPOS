@@ -109,6 +109,26 @@ export class StockMovementRepository {
     return (row?.n ?? 0) > 0;
   }
 
+  /**
+   * Line-level variant of {@link hasMovement} for the C1 stock movement
+   * contract: whether this exact product/variant line was already recorded
+   * for the business event. Used inside `updateInventory` so retrying a
+   * partially-applied multi-line event applies only the missing lines.
+   */
+  async hasLineMovement(
+    referenceType: StockMovementRefType,
+    referenceId: string,
+    reason: StockMovementReason,
+    productId: string,
+    variantId: string
+  ): Promise<boolean> {
+    const row = await db.getFirstAsync<{ n: number }>(
+      'SELECT COUNT(*) AS n FROM stock_movements WHERE reference_type = ? AND reference_id = ? AND reason = ? AND product_id = ? AND variant_id = ?',
+      [referenceType, referenceId, reason, productId, variantId]
+    );
+    return (row?.n ?? 0) > 0;
+  }
+
   async recordMovement(input: RecordStockMovementInput): Promise<string> {
     const id = generateUUID();
     const createdAt = input.createdAt ?? Date.now();
