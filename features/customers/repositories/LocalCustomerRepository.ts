@@ -9,6 +9,7 @@
 
 import { db } from '../../../shared/utils/db';
 import { generateUUID } from '../../../shared/utils/uuid';
+import { phonesMatch } from '../domain/purchaseInsights';
 
 export interface LocalCustomerRow {
   id: string;
@@ -105,6 +106,29 @@ export class LocalCustomerRepository {
   async findByEmail(email: string): Promise<LocalCustomer | null> {
     const row = await db.getFirstAsync<LocalCustomerRow>('SELECT * FROM local_customers WHERE email = ?', [email.toLowerCase().trim()]);
     return row ? mapRow(row) : null;
+  }
+
+  /**
+   * Find a customer whose stored phone matches these digits under the C3
+   * last-9-digits rule (see `phonesMatch`), so `+20 100…` and `0100…` resolve
+   * to the same person. Exact digit matches rank first, then most recently
+   * updated. Returns null for numbers with fewer than six digits.
+   */
+  async findByPhoneDigits(digits: string): Promise<LocalCustomer | null> {
+    const normalized = digits.replace(/\D/g, '');
+    if (normalized.length < 6) return null;
+
+    const rows = await db.getAllAsync<LocalCustomerRow>(`SELECT * FROM local_customers WHERE phone IS NOT NULL AND phone <> ''`);
+    const candidates = rows.map(mapRow).filter(c => phonesMatch(c.phone ?? '', normalized));
+    if (candidates.length === 0) return null;
+
+    candidates.sort((a, b) => {
+      const exactA = (a.phone ?? '').replace(/\D/g, '') === normalized ? 0 : 1;
+      const exactB = (b.phone ?? '').replace(/\D/g, '') === normalized ? 0 : 1;
+      if (exactA !== exactB) return exactA - exactB;
+      return b.updatedAt - a.updatedAt;
+    });
+    return candidates[0];
   }
 
   async findById(id: string): Promise<LocalCustomer | null> {

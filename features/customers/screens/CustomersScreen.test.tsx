@@ -1,5 +1,5 @@
 import React from 'react';
-import { renderUi, hasText, pressByText } from '../../../tests/testUtils';
+import { renderUi, hasText, pressByText, getAllText } from '../../../tests/testUtils';
 import CustomersScreen from './CustomersScreen';
 import { localCustomerService } from '../services/customer/LocalCustomerService';
 import { mockNavigate } from '../../../tests/__mocks__/uiMocks';
@@ -37,5 +37,38 @@ describe('CustomersScreen', () => {
 
     await pressByText(tree, 'Alice Smith');
     expect(mockNavigate).toHaveBeenCalledWith('CustomerProfile', { email: 'alice@example.com' });
+  });
+
+  it('shows a phone icon and (no name) for nameless phone-only customers, never the synthetic key or "P"', async () => {
+    (localCustomerService.findAll as jest.Mock).mockResolvedValue([
+      {
+        id: 'c2',
+        email: 'phone-01009990000@no-email.local',
+        name: null,
+        phone: '01009990000',
+        segment: null,
+        totalOrders: 0,
+        totalSpend: 0,
+      },
+      {
+        // Legacy row polluted with the synthetic key stored as the name.
+        id: 'c3',
+        email: 'phone-01008880000@no-email.local',
+        name: 'phone-01008880000@no-email.local',
+        phone: '01008880000',
+        segment: null,
+        totalOrders: 0,
+        totalSpend: 0,
+      },
+    ]);
+
+    const tree = await renderUi(<CustomersScreen />);
+
+    expect(hasText(tree, '(no name)')).toBe(true);
+    expect(hasText(tree, '01009990000')).toBe(true);
+    expect(hasText(tree, '01008880000')).toBe(true);
+    expect(hasText(tree, '@no-email.local')).toBe(false);
+    expect(getAllText(tree).includes('P')).toBe(false);
+    expect(tree.root.findAll(n => n.type === 'MaterialIcons' && n.props.name === 'phone')).toHaveLength(2);
   });
 });
