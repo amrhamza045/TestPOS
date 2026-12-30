@@ -4,6 +4,7 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { lightColors, interactionStyle } from '../../../shared/utils/theme';
 import { useTranslate } from '../../../shared/hooks/useTranslate';
 import { basketPanelStyles as styles } from './basketPanelStyles';
+import { isPhoneCustomerKey } from '../../customers/domain/purchaseInsights';
 
 interface BasketMetaRowProps {
   customerEmail?: string;
@@ -32,13 +33,15 @@ export const BasketMetaRow: React.FC<BasketMetaRowProps> = ({
   onToggleDiscount,
 }) => {
   const { t } = useTranslate();
+  // Unnamed phone-only customers have no display name — never show the synthetic key.
+  const customerLabel = customerName || (customerEmail && isPhoneCustomerKey(customerEmail) ? 'Phone customer' : customerEmail);
   return (
     <View style={styles.metaRow}>
       {customerEmail ? (
         <View style={styles.customerBadge}>
           <MaterialIcons name="person" size={16} color={lightColors.primary} />
           <Text style={styles.customerBadgeName} numberOfLines={1}>
-            {customerName || customerEmail}
+            {customerLabel}
           </Text>
           <Pressable
             onPress={onRemoveCustomer}

@@ -36,4 +36,12 @@ describe('BasketMetaRow', () => {
     await pressByText(tree, 'basket.note');
     expect(onToggleOrderNote).toHaveBeenCalledTimes(1);
   });
+
+  it('shows "Phone customer" instead of the synthetic key for an unnamed phone-only customer', async () => {
+    const tree = await renderUi(
+      <BasketMetaRow {...baseProps} customerEmail="phone-01009990000@no-email.local" onRemoveCustomer={jest.fn()} />
+    );
+    expect(hasText(tree, 'Phone customer')).toBe(true);
+    expect(hasText(tree, '@no-email.local')).toBe(false);
+  });
 });

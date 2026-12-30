@@ -6,6 +6,7 @@ import { LoggerInterface } from '../../../shared/services/logger/LoggerInterface
 import { sumMoney, toCents, toDollars } from '../../../shared/utils/money';
 import { generateUUID } from '../../../shared/utils/uuid';
 import { localCustomerService } from '../../customers/services/customer/LocalCustomerService';
+import { isPhoneCustomerKey } from '../../customers/domain/purchaseInsights';
 import { DiscountServiceFactory } from '../../discounts/services/DiscountServiceFactory';
 import { ECommercePlatform } from '../../../shared/utils/platforms';
 import { withKeyedLock } from '../../../shared/utils/keyedLock';
@@ -194,10 +195,13 @@ export class BasketService implements BasketServiceInterface {
   }
 
   async setCustomer(email?: string, name?: string): Promise<Basket> {
+    // Phone-only customers are keyed by a synthetic email; never let that key
+    // become the display/stored name (unnamed quick-add passes email as name).
+    const displayName = name && email && isPhoneCustomerKey(email) && name.toLowerCase() === email.toLowerCase() ? undefined : name;
     const basket = await this.mutateBasket(async () => {
       const basket = await this.getOrCreateBasket();
       basket.customerEmail = email;
-      basket.customerName = name;
+      basket.customerName = displayName;
       basket.updatedAt = new Date();
       await this.updateBasketInDb(basket);
       return basket;
@@ -205,7 +209,7 @@ export class BasketService implements BasketServiceInterface {
 
     // Upsert local customer profile (non-blocking)
     if (email) {
-      localCustomerService.upsert({ email, name }).catch(() => {});
+      localCustomerService.upsert({ email, name: displayName }).catch(() => {});
     }
 
     return basket;

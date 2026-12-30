@@ -20,6 +20,7 @@ import { formatMoney } from '../../../shared/utils/money';
 import { useCurrency } from '../../platform-clients/hooks/useCurrency';
 import { useCustomerProfile } from '../hooks/useCustomerProfile';
 import { localCustomerService } from '../services/customer/LocalCustomerService';
+import { isPhoneCustomerKey } from '../domain/purchaseInsights';
 import { loyaltyService } from '../services/loyalty/LoyaltyService';
 import { storeCreditService } from '../services/customer/StoreCreditService';
 import { useAuthContext } from '../../authentication/contexts/AuthProvider';
@@ -38,6 +39,10 @@ const CustomerProfileScreen: React.FC = () => {
 
   const { email } = route.params;
   const { customer, orderHistory, loyaltyBalance, storeCreditDollars, isLoading, reload } = useCustomerProfile(email);
+  const isPhoneOnly = isPhoneCustomerKey(customer?.email ?? email);
+  // Legacy rows may carry the synthetic key AS the name (unnamed quick-add once
+  // fell back to email-as-name) — treat those as unnamed everywhere.
+  const hasRealName = customer != null && !!customer.name && !(isPhoneOnly && customer.name === customer.email);
 
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState('');
@@ -57,7 +62,7 @@ const CustomerProfileScreen: React.FC = () => {
   const [creditReason, setCreditReason] = useState('');
 
   const startEdit = () => {
-    setEditName(customer?.name ?? '');
+    setEditName(customer?.name && hasRealName ? customer.name : '');
     setEditPhone(customer?.phone ?? '');
     setEditNotes(customer?.notes ?? '');
     setEditSegment(customer?.segment ?? '');
@@ -119,7 +124,11 @@ const CustomerProfileScreen: React.FC = () => {
       {/* Profile header */}
       <View style={styles.profileCard}>
         <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{(customer?.name?.[0] || email[0] || '?').toUpperCase()}</Text>
+          {isPhoneOnly && !hasRealName ? (
+            <MaterialIcons name="phone" size={24} color={lightColors.primary} />
+          ) : (
+            <Text style={styles.avatarText}>{(customer?.name?.[0] || email[0] || '?').toUpperCase()}</Text>
+          )}
         </View>
         <View style={styles.profileInfo}>
           {editing ? (
@@ -155,8 +164,9 @@ const CustomerProfileScreen: React.FC = () => {
             </>
           ) : (
             <>
-              <Text style={styles.profileName}>{customer?.name || '(no name)'}</Text>
-              <Text style={styles.profileEmail}>{email}</Text>
+              <Text style={styles.profileName}>{customer?.name && hasRealName ? customer.name : '(no name)'}</Text>
+              {/* Phone-only customers have no real email — never show the synthetic key */}
+              {!isPhoneOnly && <Text style={styles.profileEmail}>{email}</Text>}
               {customer?.phone ? <Text style={styles.profileMeta}>{customer.phone}</Text> : null}
               {customer?.segment ? (
                 <View style={styles.segmentTag}>

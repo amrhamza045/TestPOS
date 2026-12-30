@@ -38,4 +38,22 @@ describe('CustomersScreen', () => {
     await pressByText(tree, 'Alice Smith');
     expect(mockNavigate).toHaveBeenCalledWith('CustomerProfile', { email: 'alice@example.com' });
   });
+
+  it('shows a phone icon avatar for an unnamed phone-only customer', async () => {
+    (localCustomerService.findAll as jest.Mock).mockResolvedValue([
+      {
+        id: 'c2',
+        email: 'phone-01009990000@no-email.local',
+        // Legacy pollution: unnamed quick-add once stored the key as the name
+        name: 'phone-01009990000@no-email.local',
+        phone: '01009990000',
+        segment: null,
+        totalOrders: 0,
+        totalSpend: 0,
+      },
+    ]);
+    const tree = await renderUi(<CustomersScreen />);
+    expect(hasText(tree, '(no name)')).toBe(true);
+    expect(tree.root.findAll(n => n.props?.name === 'phone').length).toBeGreaterThan(0);
+  });
 });

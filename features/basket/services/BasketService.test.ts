@@ -17,6 +17,7 @@ jest.mock('../../customers/services/customer/LocalCustomerService', () => ({
 }));
 
 import { BasketService } from './BasketService';
+import { localCustomerService } from '../../customers/services/customer/LocalCustomerService';
 import { BasketRepository, BasketRow } from '../repositories/BasketRepository';
 import { LoggerInterface } from '../../../shared/services/logger/LoggerInterface';
 
@@ -186,6 +187,26 @@ describe('BasketService', () => {
 
       expect(basket.customerEmail).toBe('test@example.com');
       expect(basket.customerName).toBe('Test User');
+    });
+
+    it('never stores the synthetic phone key as the customer name', async () => {
+      await service.initialize();
+      (localCustomerService.upsert as jest.Mock).mockClear();
+
+      const basket = await service.setCustomer('phone-01009990000@no-email.local', 'phone-01009990000@no-email.local');
+
+      expect(basket.customerName).toBeUndefined();
+      expect(localCustomerService.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({ email: 'phone-01009990000@no-email.local', name: undefined })
+      );
+    });
+
+    it('keeps a real name for a phone-only customer', async () => {
+      await service.initialize();
+
+      const basket = await service.setCustomer('phone-201005550001@no-email.local', 'Mona Ali');
+
+      expect(basket.customerName).toBe('Mona Ali');
     });
   });
 
