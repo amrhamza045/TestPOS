@@ -9,7 +9,7 @@ import { QRHardwareScannerService } from './QRHardwareScannerService';
 import { QRHardwareScannerMockService } from './mock/QRHardwareScannerMockService';
 import { ElectronScannerService } from './ElectronScannerService';
 import { LoggerFactory } from '../../../../shared/services/logger/LoggerFactory';
-import { isElectron } from '../../../../shared/utils/electron';
+import { isElectron, isWeb } from '../../../../shared/utils/electron';
 import { USE_MOCK_SCANNER } from '@env';
 import { isMockFlagEnabled } from '../../../../shared/utils/mockFlags';
 
@@ -44,7 +44,8 @@ export class ScannerServiceFactory {
   private initializeServices(): void {
     const useMock = isMockFlagEnabled(USE_MOCK_SCANNER);
     const runningInElectron = isElectron();
-    this.logger.info(`Initializing scanner services (mock=${useMock}, electron=${runningInElectron})`);
+    const runningOnWeb = isWeb();
+    this.logger.info(`Initializing scanner services (mock=${useMock}, electron=${runningInElectron}, web=${runningOnWeb})`);
 
     if (useMock) {
       this.services.set(ScannerType.CAMERA, CameraScannerMockService.getInstance());
@@ -54,13 +55,19 @@ export class ScannerServiceFactory {
       return;
     }
 
-    if (runningInElectron) {
-      // On Electron desktop:
-      //  - Camera: not available (no expo-camera) → use mock as placeholder
-      //  - Bluetooth BLE: react-native-ble-plx is mobile-only → use mock as placeholder
-      //  - USB + QR Hardware: use ElectronScannerService (DOM keydown + IPC HID listener)
+    if (runningInElectron || runningOnWeb) {
+      // On Electron desktop and in a browser on web:
+      //  - Bluetooth BLE: react-native-ble-plx is mobile-only and Metro stubs
+      //    it to an empty module on web → use mock as placeholder. Constructing
+      //    the real BluetoothScannerService here throws
+      //    "require(...).BleManager is not a constructor" and crashes startup
+      //    (production web builds also disable the dev-only mock flag).
+      //  - Camera: unavailable in Electron → mock placeholder there; in a
+      //    browser the real expo-camera service works (permission on demand).
+      //  - USB + QR Hardware: use ElectronScannerService (DOM keydown HID
+      //    burst detection works in browsers too; Electron IPC is optional).
       const electronScanner = new ElectronScannerService();
-      this.services.set(ScannerType.CAMERA, CameraScannerMockService.getInstance());
+      this.services.set(ScannerType.CAMERA, runningInElectron ? CameraScannerMockService.getInstance() : new CameraScannerService());
       this.services.set(ScannerType.BLUETOOTH, BluetoothScannerMockService.getInstance());
       this.services.set(ScannerType.USB, electronScanner);
       this.services.set(ScannerType.QR_HARDWARE, electronScanner);
