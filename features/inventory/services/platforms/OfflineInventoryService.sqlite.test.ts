@@ -258,6 +258,34 @@ describe('OfflineInventoryService on SQLite', () => {
     expect(await stockOf('shirt-m')).toBe(7);
   });
 
+  it('C1: offline- prefixed and unprefixed product ids share one idempotent line', async () => {
+    const saleLine = (productId: string, variantId: string, referenceId: string) => ({
+      productId,
+      variantId,
+      quantity: -2,
+      adjustment: true,
+      reason: 'sale' as const,
+      referenceType: 'order' as const,
+      referenceId,
+    });
+
+    // Prefixed first, unprefixed retry: must skip, not double-apply.
+    const first = await service.updateInventory([saleLine('offline-shirt', 'shirt-s', 'o-prefix')]);
+    const second = await service.updateInventory([saleLine('shirt', 'shirt-s', 'o-prefix')]);
+    expect(first).toEqual({ successful: 1, failed: 0, errors: [] });
+    expect(second).toEqual({ successful: 1, failed: 0, skipped: 1, errors: [] });
+    expect(await stockOf('shirt-s')).toBe(2);
+    expect(await stockMovementRepository.hasLineMovement('order', 'o-prefix', 'sale', 'shirt', 'shirt-s')).toBe(true);
+    expect((await stockMovementRepository.queryMovements({ productId: 'shirt', reason: 'sale' })).totalCount).toBe(1);
+
+    // Reverse order on another order/variant: unprefixed first, prefixed retry.
+    const third = await service.updateInventory([saleLine('shirt', 'shirt-m', 'o-prefix-2')]);
+    const fourth = await service.updateInventory([saleLine('offline-shirt', 'shirt-m', 'o-prefix-2')]);
+    expect(third.successful).toBe(1);
+    expect(fourth.skipped).toBe(1);
+    expect(await stockOf('shirt-m')).toBe(5);
+  });
+
   it('C1: updates without a reference always apply', async () => {
     await service.updateInventory([{ productId: 'shirt', variantId: 'shirt-s', quantity: -1, adjustment: true, reason: 'sale' }]);
     const second = await service.updateInventory([

@@ -107,17 +107,20 @@ export class OfflineInventoryService implements InventoryServiceInterface {
           // C1 line-level idempotency: a referenced sale/return/damage/
           // exchange line that was already recorded for this event must not
           // move stock again on retry. It counts as successful + skipped.
+          // Key and audit rows use the canonical variant.product_id (not the
+          // raw input id): resolveVariant strips an "offline-" prefix, so a
+          // retry mixing prefixed/unprefixed ids must still hit the same row.
           const { referenceType, referenceId, reason } = update;
           const idempotencyKey =
             referenceType && referenceId && reason && IDEMPOTENT_REASONS.has(reason)
-              ? `${referenceType}|${referenceId}|${reason}|${update.productId}|${variant.id}`
+              ? `${referenceType}|${referenceId}|${reason}|${variant.product_id}|${variant.id}`
               : null;
           if (idempotencyKey && referenceType && referenceId && reason && !appliedInCall.has(idempotencyKey)) {
             const alreadyApplied = await stockMovementRepository.hasLineMovement(
               referenceType,
               referenceId,
               reason,
-              update.productId,
+              variant.product_id,
               variant.id
             );
             if (alreadyApplied) {
@@ -140,7 +143,7 @@ export class OfflineInventoryService implements InventoryServiceInterface {
           if (movementDelta !== 0 || update.reason) {
             try {
               await stockMovementRepository.recordMovement({
-                productId: update.productId,
+                productId: variant.product_id,
                 variantId: variant.id,
                 sku: update.sku ?? variant.sku ?? null,
                 delta: movementDelta,
