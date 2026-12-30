@@ -7,10 +7,10 @@
  * Accessible from More → Customers (manager/admin only).
  */
 
-import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, ActivityIndicator } from 'react-native';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, ActivityIndicator, RefreshControl } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { lightColors, spacing, borderRadius, typography, elevation } from '../../../shared/utils/theme';
 import { formatMoney } from '../../../shared/utils/money';
 import { useCurrency } from '../../platform-clients/hooks/useCurrency';
@@ -26,40 +26,66 @@ const CustomersScreen: React.FC = () => {
   const currency = useCurrency();
 
   const [customers, setCustomers] = useState<LocalCustomer[]>([]);
-  const [filtered, setFiltered] = useState<LocalCustomer[]>([]);
   const [query, setQuery] = useState('');
   const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const hasReceivedFocusRef = useRef(false);
 
-  const load = useCallback(async () => {
-    setIsLoading(true);
+  const load = useCallback(async (mode: 'initial' | 'silent' | 'refresh' = 'initial') => {
+    if (mode === 'initial') {
+      setIsLoading(true);
+    }
+    if (mode === 'refresh') {
+      setIsRefreshing(true);
+    }
     setLoadError(null);
     try {
       const all = await localCustomerService.findAll();
       setCustomers(all);
-      setFiltered(all);
     } catch {
-      // A failed load must never masquerade as an empty customer list.
+      // A failed load must never masquerade as an empty customer list. When
+      // existing rows are on screen, the error is shown as a banner instead.
       setLoadError('Could not load customers. Please try again.');
     } finally {
-      setIsLoading(false);
+      if (mode === 'initial') {
+        setIsLoading(false);
+      }
+      if (mode === 'refresh') {
+        setIsRefreshing(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    load();
+    void load('initial');
   }, [load]);
+
+  // Initial mount is handled by the effect above. Later focuses (for example,
+  // returning from CustomerProfile after an edit) silently reload so the list
+  // never stays stale, without replacing the visible rows with a spinner.
+  useFocusEffect(
+    useCallback(() => {
+      if (!hasReceivedFocusRef.current) {
+        hasReceivedFocusRef.current = true;
+        return;
+      }
+      void load('silent');
+    }, [load])
+  );
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) {
+      return customers;
+    }
+    return customers.filter(
+      c => c.email.toLowerCase().includes(q) || (c.name ?? '').toLowerCase().includes(q) || (c.phone ?? '').includes(q)
+    );
+  }, [customers, query]);
 
   const handleSearch = (text: string) => {
     setQuery(text);
-    if (!text.trim()) {
-      setFiltered(customers);
-      return;
-    }
-    const q = text.toLowerCase();
-    setFiltered(
-      customers.filter(c => c.email.toLowerCase().includes(q) || (c.name ?? '').toLowerCase().includes(q) || (c.phone ?? '').includes(q))
-    );
   };
 
   const renderItem = ({ item }: { item: LocalCustomer }) => (
@@ -112,16 +138,24 @@ const CustomersScreen: React.FC = () => {
         />
       </View>
 
+      {loadError && customers.length > 0 ? (
+        <View style={styles.errorBanner}>
+          <MaterialIcons name="error-outline" size={20} color={lightColors.error} />
+          <Text style={styles.errorBannerText}>{loadError}</Text>
+          <Button title="Retry" variant="primary" size="sm" onPress={() => void load('refresh')} />
+        </View>
+      ) : null}
+
       {isLoading ? (
         <View style={styles.centered}>
           <ActivityIndicator size="large" color={lightColors.primary} />
         </View>
-      ) : loadError ? (
+      ) : loadError && customers.length === 0 ? (
         <View style={styles.centered}>
           <MaterialIcons name="error-outline" size={48} color={lightColors.error} style={styles.errorIcon} />
           <Text style={styles.emptyTitle}>Couldn't load customers</Text>
           <Text style={styles.emptyHint}>{loadError}</Text>
-          <Button title="Retry" variant="primary" onPress={() => void load()} style={styles.retryButton} />
+          <Button title="Retry" variant="primary" onPress={() => void load('initial')} style={styles.retryButton} />
         </View>
       ) : filtered.length === 0 ? (
         <View style={styles.centered}>
@@ -138,6 +172,9 @@ const CustomersScreen: React.FC = () => {
           renderItem={renderItem}
           contentContainerStyle={styles.list}
           showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl refreshing={isRefreshing} onRefresh={() => void load('refresh')} tintColor={lightColors.primary} />
+          }
           ItemSeparatorComponent={() => <View style={styles.separator} />}
         />
       )}
@@ -244,6 +281,23 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     padding: spacing.xl,
+  },
+  errorBanner: {
+    marginHorizontal: spacing.md,
+    marginBottom: spacing.sm,
+    padding: spacing.sm,
+    borderRadius: borderRadius.md,
+    borderWidth: 1,
+    borderColor: lightColors.error + '40',
+    backgroundColor: lightColors.error + '10',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  errorBannerText: {
+    flex: 1,
+    fontSize: typography.fontSize.sm,
+    color: lightColors.error,
   },
   errorIcon: {
     marginBottom: spacing.md,
