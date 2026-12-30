@@ -220,7 +220,8 @@ describe('LocalCustomerService.quickAddByPhone on SQLite', () => {
     const result = await service.update(customer!.id, { phone: '0100 444 5555' }, 'tester');
 
     expect(result).toBe(key);
-    expect((await service.findByEmail(key))?.phone).toBe('0100 444 5555');
+    // Normalized to digits-only, like quick-add stores it.
+    expect((await service.findByEmail(key))?.phone).toBe('01004445555');
     expect(await service.findByEmail('phone-01004445555@no-email.local')).toBeNull();
     expect(await countForEmail('orders', key)).toBe(1);
   });
@@ -235,9 +236,66 @@ describe('LocalCustomerService.quickAddByPhone on SQLite', () => {
     const result = await service.update(customer!.id, { phone: '+20 100 222 3333' }, 'tester');
 
     expect(result).toBe('real-rekey@example.com');
-    expect((await service.findByEmail('real-rekey@example.com'))?.phone).toBe('+20 100 222 3333');
+    expect((await service.findByEmail('real-rekey@example.com'))?.phone).toBe('201002223333');
     for (const table of LINKED_TABLES) {
       expect(await countForEmail(table, 'real-rekey@example.com')).toBe(1);
     }
+  });
+
+  it('rejects letters-only, too-short, and cleared phone input for phone-only customers (#19)', async () => {
+    const service = LocalCustomerService.getInstance();
+    const key = await service.quickAddByPhone('+20 100 121 9999', 'Phone Valid');
+    const customer = await service.findByEmail(key);
+    expect(customer).not.toBeNull();
+
+    await expect(service.update(customer!.id, { phone: 'abcdef-ghijkl' }, 'tester')).rejects.toThrow('Enter a valid phone number');
+    await expect(service.update(customer!.id, { phone: '12345' }, 'tester')).rejects.toThrow('Enter a valid phone number');
+    // A phone-only customer's key derives from the number, so it cannot be cleared.
+    await expect(service.update(customer!.id, { phone: null }, 'tester')).rejects.toThrow('Enter a valid phone number');
+
+    expect((await service.findByEmail(key))?.phone).toBe('201001219999');
+  });
+
+  it('rejects letters-only and too-short phone input for real-email customers, leaving the stored number unchanged', async () => {
+    const service = LocalCustomerService.getInstance();
+    await service.upsert({ email: 'valid-phone@example.com', name: 'Valid Phone', phone: '0100 121 3434' });
+    const customer = await service.findByEmail('valid-phone@example.com');
+    expect(customer).not.toBeNull();
+
+    await expect(service.update(customer!.id, { phone: 'abcdef-ghijkl' }, 'tester')).rejects.toThrow('Enter a valid phone number');
+    await expect(service.update(customer!.id, { phone: '12345' }, 'tester')).rejects.toThrow('Enter a valid phone number');
+    await expect(service.update(customer!.id, { phone: 'call-me' }, 'tester')).rejects.toThrow('Enter a valid phone number');
+
+    expect((await service.findByEmail('valid-phone@example.com'))?.phone).toBe('0100 121 3434');
+
+    // Clearing the phone remains allowed for real-email customers.
+    await service.update(customer!.id, { phone: null }, 'tester');
+    expect((await service.findByEmail('valid-phone@example.com'))?.phone).toBeNull();
+  });
+
+  it('normalizes a valid formatted number to digits-only, like quick-add (#19)', async () => {
+    const service = LocalCustomerService.getInstance();
+    await service.upsert({ email: 'format-real@example.com', name: 'Format Real', phone: '0100 000 1111' });
+    const customer = await service.findByEmail('format-real@example.com');
+    expect(customer).not.toBeNull();
+
+    const result = await service.update(customer!.id, { phone: '+20 (100) 999-1212' }, 'tester');
+
+    expect(result).toBe('format-real@example.com');
+    expect((await service.findByEmail('format-real@example.com'))?.phone).toBe('201009991212');
+  });
+
+  it("blocks assigning another customer's number (in a different format) to a real-email customer (#19)", async () => {
+    const service = LocalCustomerService.getInstance();
+    await service.upsert({ email: 'owner@example.com', name: 'Owner', phone: '201006667777' });
+    await service.upsert({ email: 'second@example.com', name: 'Second', phone: '0100 000 2222' });
+    const second = await service.findByEmail('second@example.com');
+    expect(second).not.toBeNull();
+
+    await expect(service.update(second!.id, { phone: '+20 100 666 7777' }, 'tester')).rejects.toThrow(
+      'A customer with this phone number already exists'
+    );
+
+    expect((await service.findByEmail('second@example.com'))?.phone).toBe('0100 000 2222');
   });
 });

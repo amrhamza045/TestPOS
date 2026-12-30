@@ -147,54 +147,73 @@ export class LocalCustomerService {
    * Update a customer profile. Returns the customer's email key after the
    * update (unchanged except when a phone-only customer's number changed).
    *
+   * Phone input follows the same rules as quick-add for every customer type:
+   * non-digits are stripped (the stored phone is digits-only), at least six
+   * digits are required when a number is entered, and a number that already
+   * belongs to another customer (exact synthetic key or last-9 match) is
+   * rejected. Clearing the phone is allowed for real-email customers, but
+   * not for phone-only customers, whose key is derived from the number.
+   *
    * Phone-only customers are keyed by a synthetic email derived from their
    * phone number, so changing the number must atomically re-key the customer
    * row plus every linked order/loyalty/store-credit record (see
-   * LocalCustomerRepository.rekeyCustomer). The change is blocked when the
-   * new number already belongs to another customer, and a format-only change
-   * to the same number (e.g. +20… vs 0100…) does not re-key. Real-email
-   * customers keep their email key — their phone is just a field.
+   * LocalCustomerRepository.rekeyCustomer). A format-only change to the same
+   * number (e.g. +20… vs 0100…) does not re-key. Real-email customers keep
+   * their email key — their phone is just a (now normalized) field.
    */
   async update(id: string, input: UpdateLocalCustomerInput, updatedBy?: string): Promise<string> {
     const customer = await localCustomerRepository.findById(id);
     let resultingEmail = customer?.email ?? '';
     let phoneRekey: { from: string; to: string } | null = null;
+    let normalizedInput = input;
 
-    if (customer && isPhoneCustomerKey(customer.email) && input.phone !== undefined) {
-      if (!input.phone) {
-        throw new Error('Enter a valid phone number');
-      }
-      const newDigits = input.phone.replace(/\D/g, '');
-      if (newDigits.length < 6) {
-        throw new Error('Enter a valid phone number');
-      }
+    if (customer && input.phone !== undefined) {
+      const rawPhone = input.phone?.trim() ? input.phone : null;
+      const phoneOnly = isPhoneCustomerKey(customer.email);
 
-      const newEmail = phoneCustomerKey(newDigits);
-      const sameNumber = newEmail === customer.email || (!!customer.phone && phonesMatch(customer.phone, newDigits));
-
-      if (!sameNumber) {
-        const conflict =
-          (await localCustomerRepository.findByEmail(newEmail)) ?? (await localCustomerRepository.findByPhoneDigits(newDigits));
-        if (conflict && conflict.id !== customer.id) {
-          throw new Error('A customer with this phone number already exists');
+      if (rawPhone === null) {
+        if (phoneOnly) {
+          throw new Error('Enter a valid phone number');
+        }
+        normalizedInput = { ...input, phone: null };
+      } else {
+        const newDigits = rawPhone.replace(/\D/g, '');
+        const currentDigits = (customer.phone ?? '').replace(/\D/g, '');
+        if (newDigits !== currentDigits && newDigits.length < 6) {
+          throw new Error('Enter a valid phone number');
         }
 
-        await localCustomerRepository.rekeyCustomer({
-          id: customer.id,
-          oldEmail: customer.email,
-          newEmail,
-          phone: newDigits,
-          name: input.name,
-          notes: input.notes,
-          segment: input.segment,
-        });
-        phoneRekey = { from: customer.email, to: newEmail };
-        resultingEmail = newEmail;
+        const newEmail = phoneCustomerKey(newDigits);
+        const sameNumber = newEmail === customer.email || (!!customer.phone && phonesMatch(customer.phone, newDigits));
+
+        if (!sameNumber) {
+          const conflict =
+            (await localCustomerRepository.findByEmail(newEmail)) ?? (await localCustomerRepository.findByPhoneDigits(newDigits));
+          if (conflict && conflict.id !== customer.id) {
+            throw new Error('A customer with this phone number already exists');
+          }
+        }
+
+        normalizedInput = { ...input, phone: newDigits };
+
+        if (phoneOnly && !sameNumber) {
+          await localCustomerRepository.rekeyCustomer({
+            id: customer.id,
+            oldEmail: customer.email,
+            newEmail,
+            phone: newDigits,
+            name: input.name,
+            notes: input.notes,
+            segment: input.segment,
+          });
+          phoneRekey = { from: customer.email, to: newEmail };
+          resultingEmail = newEmail;
+        }
       }
     }
 
     if (!phoneRekey) {
-      await localCustomerRepository.update(id, input);
+      await localCustomerRepository.update(id, normalizedInput);
     }
 
     await auditLogService.log('customer:updated', {
