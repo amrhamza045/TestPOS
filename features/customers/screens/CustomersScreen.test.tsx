@@ -38,4 +38,22 @@ describe('CustomersScreen', () => {
     await pressByText(tree, 'Alice Smith');
     expect(mockNavigate).toHaveBeenCalledWith('CustomerProfile', { email: 'alice@example.com' });
   });
+
+  it('shows an error state with Retry when loading fails (not the empty state), and recovers on retry', async () => {
+    (localCustomerService.findAll as jest.Mock).mockRejectedValueOnce(new Error('db gone'));
+    const tree = await renderUi(<CustomersScreen />);
+    expect(hasText(tree, "Couldn't load customers")).toBe(true);
+    expect(hasText(tree, 'No customers yet')).toBe(false);
+
+    await pressByText(tree, 'Retry');
+    expect(hasText(tree, 'Alice Smith')).toBe(true);
+    expect(hasText(tree, "Couldn't load customers")).toBe(false);
+  });
+
+  it('shows the genuine empty state when there are simply no customers', async () => {
+    (localCustomerService.findAll as jest.Mock).mockResolvedValue([]);
+    const tree = await renderUi(<CustomersScreen />);
+    expect(hasText(tree, 'No customers yet')).toBe(true);
+    expect(hasText(tree, "Couldn't load customers")).toBe(false);
+  });
 });

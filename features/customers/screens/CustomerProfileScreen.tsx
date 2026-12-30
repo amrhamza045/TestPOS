@@ -37,7 +37,7 @@ const CustomerProfileScreen: React.FC = () => {
   const canIssueStoreCredit = permissionService.canByRole(user?.role, 'store_credit:issue');
 
   const { email } = route.params;
-  const { customer, orderHistory, loyaltyBalance, storeCreditDollars, isLoading, reload } = useCustomerProfile(email);
+  const { customer, orderHistory, loyaltyBalance, storeCreditDollars, isLoading, error, reload } = useCustomerProfile(email);
 
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState('');
@@ -110,6 +110,18 @@ const CustomerProfileScreen: React.FC = () => {
     return (
       <View style={styles.centered}>
         <ActivityIndicator size="large" color={lightColors.primary} />
+      </View>
+    );
+  }
+
+  // A failed load must never render as zeroed balances / empty history.
+  if (error || !customer) {
+    return (
+      <View style={styles.centered}>
+        <MaterialIcons name="error-outline" size={48} color={lightColors.error} style={styles.errorIcon} />
+        <Text style={styles.errorTitle}>{error ? "Couldn't load customer" : 'Customer not found'}</Text>
+        <Text style={styles.errorHint}>{error ?? 'This customer may have been removed.'}</Text>
+        <Button title="Retry" variant="primary" onPress={reload} style={styles.retryButton} />
       </View>
     );
   }
@@ -282,7 +294,17 @@ const CustomerProfileScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: lightColors.background },
   content: { padding: spacing.md, paddingBottom: spacing.xl },
-  centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  centered: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: spacing.xl },
+  errorIcon: { marginBottom: spacing.md },
+  errorTitle: {
+    fontSize: typography.fontSize.md,
+    fontWeight: '600',
+    color: lightColors.textPrimary,
+    textAlign: 'center',
+    marginBottom: spacing.xs,
+  },
+  errorHint: { fontSize: typography.fontSize.sm, color: lightColors.textSecondary, textAlign: 'center' },
+  retryButton: { marginTop: spacing.md, minWidth: 140 },
   profileCard: {
     flexDirection: 'row',
     backgroundColor: lightColors.surface,

@@ -16,6 +16,7 @@ import { formatMoney } from '../../../shared/utils/money';
 import { useCurrency } from '../../platform-clients/hooks/useCurrency';
 import { localCustomerService } from '../services/customer/LocalCustomerService';
 import { LocalCustomer } from '../repositories/LocalCustomerRepository';
+import { Button } from '../../../shared/components/Button';
 import type { MoreStackScreenProps } from '../../../app/navigation/types';
 
 type Nav = MoreStackScreenProps<'Customers'>['navigation'];
@@ -28,13 +29,18 @@ const CustomersScreen: React.FC = () => {
   const [filtered, setFiltered] = useState<LocalCustomer[]>([]);
   const [query, setQuery] = useState('');
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setIsLoading(true);
+    setLoadError(null);
     try {
       const all = await localCustomerService.findAll();
       setCustomers(all);
       setFiltered(all);
+    } catch {
+      // A failed load must never masquerade as an empty customer list.
+      setLoadError('Could not load customers. Please try again.');
     } finally {
       setIsLoading(false);
     }
@@ -109,6 +115,13 @@ const CustomersScreen: React.FC = () => {
       {isLoading ? (
         <View style={styles.centered}>
           <ActivityIndicator size="large" color={lightColors.primary} />
+        </View>
+      ) : loadError ? (
+        <View style={styles.centered}>
+          <MaterialIcons name="error-outline" size={48} color={lightColors.error} style={styles.errorIcon} />
+          <Text style={styles.emptyTitle}>Couldn't load customers</Text>
+          <Text style={styles.emptyHint}>{loadError}</Text>
+          <Button title="Retry" variant="primary" onPress={() => void load()} style={styles.retryButton} />
         </View>
       ) : filtered.length === 0 ? (
         <View style={styles.centered}>
@@ -231,6 +244,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     padding: spacing.xl,
+  },
+  errorIcon: {
+    marginBottom: spacing.md,
+  },
+  retryButton: {
+    marginTop: spacing.md,
+    minWidth: 140,
   },
   emptyIcon: {
     fontSize: 48,
