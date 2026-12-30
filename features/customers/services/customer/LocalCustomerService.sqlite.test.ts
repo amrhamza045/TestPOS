@@ -298,4 +298,70 @@ describe('LocalCustomerService.quickAddByPhone on SQLite', () => {
 
     expect((await service.findByEmail('second@example.com'))?.phone).toBe('0100 000 2222');
   });
+
+  it('createCustomer: creates a phone-only customer that appears in the list data (#manual-create)', async () => {
+    const service = LocalCustomerService.getInstance();
+
+    const result = await service.createCustomer({ name: 'Created Mona', phone: '+20 100 121 0001', notes: 'From list' });
+
+    expect(result.created).toBe(true);
+    expect(result.customer.email).toBe('phone-201001210001@no-email.local');
+    expect(result.customer.name).toBe('Created Mona');
+    expect(result.customer.phone).toBe('201001210001');
+    expect(result.customer.notes).toBe('From list');
+    expect((await service.findAll()).some(c => c.id === result.customer.id)).toBe(true);
+  });
+
+  it('createCustomer: reuses the existing customer for a known phone in another format, without renaming (#manual-create)', async () => {
+    const service = LocalCustomerService.getInstance();
+    const first = await service.createCustomer({ name: 'Reuse Mona', phone: '+20 100 121 0002' });
+    expect(first.created).toBe(true);
+
+    const second = await service.createCustomer({ name: 'Different Name', phone: '0100 121 0002' });
+
+    expect(second.created).toBe(false);
+    expect(second.duplicatePhone).toBeFalsy();
+    expect(second.customer.id).toBe(first.customer.id);
+    expect(second.customer.name).toBe('Reuse Mona');
+    const matches = (await service.findAll()).filter(c => c.id === first.customer.id);
+    expect(matches).toHaveLength(1);
+  });
+
+  it('createCustomer: flags when the phone belongs to a different customer than the email (#manual-create)', async () => {
+    const service = LocalCustomerService.getInstance();
+    const owner = await service.createCustomer({ name: 'Phone Owner', phone: '+20 100 121 0003' });
+
+    const dup = await service.createCustomer({
+      name: 'Email New',
+      phone: '0100 121 0003',
+      email: 'someone-else@example.com',
+    });
+
+    expect(dup.created).toBe(false);
+    expect(dup.duplicatePhone).toBe(true);
+    expect(dup.customer.id).toBe(owner.customer.id);
+    expect(await service.findByEmail('someone-else@example.com')).toBeNull();
+  });
+
+  it('createCustomer: creates and reuses email customers (phone/notes optional) (#manual-create)', async () => {
+    const service = LocalCustomerService.getInstance();
+
+    const created = await service.createCustomer({ name: 'Email Exist', email: 'exist@example.com', notes: 'hello' });
+    expect(created.created).toBe(true);
+    expect(created.customer.email).toBe('exist@example.com');
+    expect(created.customer.notes).toBe('hello');
+
+    const again = await service.createCustomer({ name: 'Email Exist', email: 'EXIST@example.com' });
+    expect(again.created).toBe(false);
+    expect(again.customer.id).toBe(created.customer.id);
+  });
+
+  it('createCustomer: validates name, phone, and email (#manual-create)', async () => {
+    const service = LocalCustomerService.getInstance();
+
+    await expect(service.createCustomer({ phone: '+20 100 121 0004' })).rejects.toThrow('Enter the customer name');
+    await expect(service.createCustomer({ name: 'No Contact' })).rejects.toThrow('Enter a valid phone number');
+    await expect(service.createCustomer({ name: 'Short Phone', phone: '12345' })).rejects.toThrow('Enter a valid phone number');
+    await expect(service.createCustomer({ name: 'Bad Email', email: 'not-an-email' })).rejects.toThrow('Enter a valid email address');
+  });
 });

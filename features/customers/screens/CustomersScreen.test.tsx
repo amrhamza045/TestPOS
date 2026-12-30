@@ -1,5 +1,5 @@
 import React from 'react';
-import { renderUi, hasText, pressByText, getAllText } from '../../../tests/testUtils';
+import { renderUi, hasText, pressByText, getAllText, act } from '../../../tests/testUtils';
 import CustomersScreen from './CustomersScreen';
 import { localCustomerService } from '../services/customer/LocalCustomerService';
 import { mockNavigate } from '../../../tests/__mocks__/uiMocks';
@@ -11,6 +11,7 @@ jest.mock('../../platform-clients/hooks/useCurrency', () => ({
 jest.mock('../services/customer/LocalCustomerService', () => ({
   localCustomerService: {
     findAll: jest.fn(),
+    createCustomer: jest.fn(),
   },
 }));
 
@@ -70,5 +71,86 @@ describe('CustomersScreen', () => {
     expect(hasText(tree, '@no-email.local')).toBe(false);
     expect(getAllText(tree).includes('P')).toBe(false);
     expect(tree.root.findAll(n => n.type === 'MaterialIcons' && n.props.name === 'phone')).toHaveLength(2);
+  });
+
+  const findInputByPlaceholder = (tree: Awaited<ReturnType<typeof renderUi>>, placeholder: string) =>
+    tree.root.findAll(n => n.type === 'TextInput' && n.props.placeholder === placeholder)[0];
+
+  it('creates a customer from the list form and shows it immediately', async () => {
+    const alice = {
+      id: 'c1',
+      email: 'alice@example.com',
+      name: 'Alice Smith',
+      phone: '07700900000',
+      segment: 'VIP',
+      totalOrders: 4,
+      totalSpend: 120.5,
+    };
+    const created = {
+      id: 'c9',
+      email: 'phone-201001210001@no-email.local',
+      name: 'Created Mona',
+      phone: '201001210001',
+      segment: null,
+      totalOrders: 0,
+      totalSpend: 0,
+    };
+    (localCustomerService.createCustomer as jest.Mock).mockResolvedValueOnce({ customer: created, created: true });
+
+    const tree = await renderUi(<CustomersScreen />);
+    await pressByText(tree, 'Add customer');
+
+    await act(async () => {
+      findInputByPlaceholder(tree, 'Name').props.onChangeText('Created Mona');
+      findInputByPlaceholder(tree, 'Phone').props.onChangeText('+20 100 121 0001');
+      findInputByPlaceholder(tree, 'Notes (optional)').props.onChangeText('From list');
+    });
+
+    (localCustomerService.findAll as jest.Mock).mockResolvedValue([alice, created]);
+    await pressByText(tree, 'Create customer');
+
+    expect(localCustomerService.createCustomer).toHaveBeenCalledWith({
+      name: 'Created Mona',
+      phone: '+20 100 121 0001',
+      email: null,
+      notes: 'From list',
+    });
+    expect(hasText(tree, 'Created Mona')).toBe(true);
+    expect(hasText(tree, 'Customer added')).toBe(true);
+  });
+
+  it('flags an existing customer when the phone number is reused', async () => {
+    (localCustomerService.createCustomer as jest.Mock).mockResolvedValueOnce({
+      customer: {
+        id: 'c1',
+        email: 'alice@example.com',
+        name: 'Alice Smith',
+        phone: '07700900000',
+        segment: 'VIP',
+        totalOrders: 4,
+        totalSpend: 120.5,
+      },
+      created: false,
+    });
+
+    const tree = await renderUi(<CustomersScreen />);
+    await pressByText(tree, 'Add customer');
+    await act(async () => {
+      findInputByPlaceholder(tree, 'Name').props.onChangeText('Duplicate Alice');
+      findInputByPlaceholder(tree, 'Phone').props.onChangeText('07700900000');
+    });
+    await pressByText(tree, 'Create customer');
+
+    expect(localCustomerService.createCustomer).toHaveBeenCalled();
+    expect(hasText(tree, 'Existing customer found')).toBe(true);
+  });
+
+  it('shows a validation error without calling createCustomer when the name is missing', async () => {
+    const tree = await renderUi(<CustomersScreen />);
+    await pressByText(tree, 'Add customer');
+    await pressByText(tree, 'Create customer');
+
+    expect(hasText(tree, 'Enter the customer name')).toBe(true);
+    expect(localCustomerService.createCustomer).not.toHaveBeenCalled();
   });
 });

@@ -15,6 +15,7 @@ import { lightColors, spacing, borderRadius, typography, elevation } from '../..
 import { formatMoney } from '../../../shared/utils/money';
 import { useCurrency } from '../../platform-clients/hooks/useCurrency';
 import { localCustomerService } from '../services/customer/LocalCustomerService';
+import { Button } from '../../../shared/components/Button';
 import { LocalCustomer } from '../repositories/LocalCustomerRepository';
 import { isPhoneCustomerKey, phonesMatch } from '../domain/purchaseInsights';
 import type { MoreStackScreenProps } from '../../../app/navigation/types';
@@ -29,6 +30,14 @@ const CustomersScreen: React.FC = () => {
   const [filtered, setFiltered] = useState<LocalCustomer[]>([]);
   const [query, setQuery] = useState('');
   const [isLoading, setIsLoading] = useState(true);
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [savingCustomer, setSavingCustomer] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [createMessage, setCreateMessage] = useState<string | null>(null);
+  const [newName, setNewName] = useState('');
+  const [newPhone, setNewPhone] = useState('');
+  const [newEmail, setNewEmail] = useState('');
+  const [newNotes, setNewNotes] = useState('');
 
   const load = useCallback(async () => {
     setIsLoading(true);
@@ -44,6 +53,64 @@ const CustomersScreen: React.FC = () => {
   useEffect(() => {
     load();
   }, [load]);
+
+  const resetCreateForm = useCallback(() => {
+    setNewName('');
+    setNewPhone('');
+    setNewEmail('');
+    setNewNotes('');
+    setCreateError(null);
+  }, []);
+
+  const handleCreateCustomer = useCallback(async () => {
+    const name = newName.trim();
+    const phone = newPhone.trim();
+    const email = newEmail.trim();
+    if (!name) {
+      setCreateError('Enter the customer name');
+      return;
+    }
+    if (phone && phone.replace(/\D/g, '').length < 6) {
+      setCreateError('Enter a valid phone number');
+      return;
+    }
+    if (!email && !phone) {
+      setCreateError('Enter a valid phone number');
+      return;
+    }
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setCreateError('Enter a valid email address');
+      return;
+    }
+
+    setSavingCustomer(true);
+    setCreateError(null);
+    setCreateMessage(null);
+    try {
+      const result = await localCustomerService.createCustomer({
+        name,
+        phone: phone || null,
+        email: email || null,
+        notes: newNotes.trim() || null,
+      });
+      setShowCreateForm(false);
+      resetCreateForm();
+      if (result.duplicatePhone) {
+        setCreateMessage('A customer with this phone number already exists');
+      } else if (!result.created) {
+        setCreateMessage('Existing customer found');
+      } else {
+        setCreateMessage('Customer added');
+      }
+      // Reload so a created/reused customer appears in the list immediately.
+      setQuery('');
+      await load();
+    } catch (err) {
+      setCreateError(err instanceof Error ? err.message : 'Could not create customer. Please try again.');
+    } finally {
+      setSavingCustomer(false);
+    }
+  }, [load, newEmail, newName, newNotes, newPhone, resetCreateForm]);
 
   const handleSearch = (text: string) => {
     setQuery(text);
@@ -126,6 +193,84 @@ const CustomersScreen: React.FC = () => {
         />
       </View>
 
+      <View style={styles.headerActions}>
+        <Button
+          title="Add customer"
+          variant="primary"
+          size="sm"
+          onPress={() => {
+            setCreateError(null);
+            setCreateMessage(null);
+            setShowCreateForm(true);
+          }}
+        />
+      </View>
+      {createMessage ? <Text style={styles.createMessage}>{createMessage}</Text> : null}
+
+      {showCreateForm ? (
+        <View style={styles.createForm}>
+          <TextInput
+            style={styles.createInput}
+            value={newName}
+            onChangeText={setNewName}
+            placeholder="Name"
+            placeholderTextColor={lightColors.textHint}
+            autoCapitalize="words"
+            accessibilityLabel="Customer name"
+          />
+          <TextInput
+            style={styles.createInput}
+            value={newPhone}
+            onChangeText={setNewPhone}
+            placeholder="Phone"
+            placeholderTextColor={lightColors.textHint}
+            keyboardType="phone-pad"
+            accessibilityLabel="Customer phone"
+          />
+          <TextInput
+            style={styles.createInput}
+            value={newEmail}
+            onChangeText={setNewEmail}
+            placeholder="Email (optional)"
+            placeholderTextColor={lightColors.textHint}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            accessibilityLabel="Customer email"
+          />
+          <TextInput
+            style={[styles.createInput, styles.createInputMulti]}
+            value={newNotes}
+            onChangeText={setNewNotes}
+            placeholder="Notes (optional)"
+            placeholderTextColor={lightColors.textHint}
+            multiline
+            numberOfLines={2}
+            accessibilityLabel="Customer notes"
+          />
+          {createError ? <Text style={styles.createError}>{createError}</Text> : null}
+          <View style={styles.createActions}>
+            <Button
+              title="Cancel"
+              variant="outline"
+              size="sm"
+              style={styles.createBtn}
+              onPress={() => {
+                setShowCreateForm(false);
+                resetCreateForm();
+              }}
+            />
+            <Button
+              title={savingCustomer ? 'Creating…' : 'Create customer'}
+              variant="primary"
+              size="sm"
+              loading={savingCustomer}
+              style={styles.createBtn}
+              onPress={() => void handleCreateCustomer()}
+            />
+          </View>
+        </View>
+      ) : null}
+
       {isLoading ? (
         <View style={styles.centered}>
           <ActivityIndicator size="large" color={lightColors.primary} />
@@ -177,6 +322,43 @@ const styles = StyleSheet.create({
     fontSize: typography.fontSize.md,
     color: lightColors.textPrimary,
   },
+  headerActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    paddingHorizontal: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  createMessage: {
+    marginHorizontal: spacing.md,
+    marginBottom: spacing.sm,
+    fontSize: typography.fontSize.sm,
+    fontWeight: '600',
+    color: lightColors.primary,
+  },
+  createForm: {
+    marginHorizontal: spacing.md,
+    marginBottom: spacing.md,
+    padding: spacing.md,
+    backgroundColor: lightColors.surface,
+    borderRadius: borderRadius.md,
+    borderWidth: 1,
+    borderColor: lightColors.border,
+    gap: spacing.sm,
+    ...elevation.low,
+  },
+  createInput: {
+    backgroundColor: lightColors.inputBackground,
+    borderRadius: borderRadius.sm,
+    padding: spacing.sm,
+    fontSize: typography.fontSize.md,
+    color: lightColors.textPrimary,
+    borderWidth: 1,
+    borderColor: lightColors.border,
+  },
+  createInputMulti: { minHeight: 44, textAlignVertical: 'top' },
+  createError: { fontSize: typography.fontSize.sm, color: lightColors.error },
+  createActions: { flexDirection: 'row', gap: spacing.sm },
+  createBtn: { flex: 1 },
   list: {
     paddingHorizontal: spacing.md,
     paddingBottom: spacing.xl,

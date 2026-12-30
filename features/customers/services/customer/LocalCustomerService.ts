@@ -36,6 +36,21 @@ export interface CustomerOrderSummary {
   items: Array<{ name: string; quantity: number; price: number; optionSummary?: string | null }>;
 }
 
+export interface CreateCustomerInput {
+  name?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  notes?: string | null;
+}
+
+export interface CreateCustomerResult {
+  customer: LocalCustomer;
+  /** True when a new record was created; false when an existing one was reused. */
+  created: boolean;
+  /** True when the supplied phone already belongs to a different customer. */
+  duplicatePhone?: boolean;
+}
+
 export class LocalCustomerService {
   private static instance: LocalCustomerService;
   private logger = LoggerFactory.getInstance().createLogger('LocalCustomerService');
@@ -84,6 +99,80 @@ export class LocalCustomerService {
 
     await localCustomerRepository.upsert({ email: key, phone: digits, name: name?.trim() || null });
     return key;
+  }
+
+  /**
+   * Manually create a customer from the Customers list.
+   *
+   * A name is required. The customer is identified by email when one is
+   * given, otherwise by phone (same digits-only normalization and >=6-digit
+   * validation as quick-add, reusing its find-or-create path so a phone can
+   * never create a second record). When the phone already belongs to an
+   * existing customer, that record is returned unchanged (notes aside) with
+   * `created: false` instead of creating a duplicate — `duplicatePhone` is
+   * set when a different email was also supplied. An existing email record
+   * is likewise reused rather than duplicated.
+   */
+  async createCustomer(input: CreateCustomerInput): Promise<CreateCustomerResult> {
+    const name = input.name?.trim() || null;
+    if (!name) {
+      throw new Error('Enter the customer name');
+    }
+    const email = input.email?.trim().toLowerCase() || null;
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      throw new Error('Enter a valid email address');
+    }
+    const rawPhone = input.phone?.trim() ? input.phone : null;
+    const phoneDigits = rawPhone ? rawPhone.replace(/\D/g, '') : null;
+    if (phoneDigits && phoneDigits.length < 6) {
+      throw new Error('Enter a valid phone number');
+    }
+    if (!email && !phoneDigits) {
+      throw new Error('Enter a valid phone number');
+    }
+    const notes = input.notes?.trim() || null;
+
+    const applyNotes = async (customer: LocalCustomer): Promise<LocalCustomer> => {
+      if (!notes || notes === customer.notes) return customer;
+      await localCustomerRepository.update(customer.id, { notes });
+      return (await localCustomerRepository.findById(customer.id)) ?? customer;
+    };
+
+    if (phoneDigits) {
+      const owner =
+        (await localCustomerRepository.findByEmail(phoneCustomerKey(phoneDigits))) ??
+        (await localCustomerRepository.findByPhoneDigits(phoneDigits));
+      if (owner && (!email || owner.email !== email)) {
+        return {
+          customer: await applyNotes(owner),
+          created: false,
+          duplicatePhone: email !== null && owner.email !== email,
+        };
+      }
+    }
+
+    if (email) {
+      const existing = await localCustomerRepository.findByEmail(email);
+      if (existing) {
+        return { customer: await applyNotes(existing), created: false };
+      }
+      await localCustomerRepository.upsert({ email, name, phone: phoneDigits, notes });
+      const customer = await localCustomerRepository.findByEmail(email);
+      if (!customer) {
+        throw new Error('Could not create customer');
+      }
+      return { customer, created: true };
+    }
+
+    if (!phoneDigits) {
+      throw new Error('Enter a valid phone number');
+    }
+    const key = await this.quickAddByPhone(phoneDigits, name);
+    const customer = await localCustomerRepository.findByEmail(key);
+    if (!customer) {
+      throw new Error('Could not create customer');
+    }
+    return { customer: await applyNotes(customer), created: true };
   }
 
   /**
