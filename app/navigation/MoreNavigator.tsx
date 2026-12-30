@@ -319,7 +319,7 @@ export const MoreNavigator: React.FC<MoreNavigatorProps> = ({ userRole, onLogout
       <Stack.Screen name="Customers" options={{ title: t('nav.Customers') }}>
         {() => (
           <Suspense fallback={<LazyFallback />}>
-            <PermissionGate action="customer:edit">
+            <PermissionGate action="customer:view">
               <CustomersScreen />
             </PermissionGate>
           </Suspense>
@@ -328,7 +328,7 @@ export const MoreNavigator: React.FC<MoreNavigatorProps> = ({ userRole, onLogout
       <Stack.Screen name="CustomerProfile" options={{ title: t('nav.CustomerProfile') }}>
         {() => (
           <Suspense fallback={<LazyFallback />}>
-            <PermissionGate action="customer:edit">
+            <PermissionGate action="customer:view">
               <CustomerProfileScreen />
             </PermissionGate>
           </Suspense>

@@ -45,6 +45,7 @@ const CustomerProfileScreen: React.FC = () => {
   const [editNotes, setEditNotes] = useState('');
   const [editSegment, setEditSegment] = useState('');
   const [saving, setSaving] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
 
   // Loyalty adjustment
   const [showLoyaltyAdj, setShowLoyaltyAdj] = useState(false);
@@ -57,6 +58,7 @@ const CustomerProfileScreen: React.FC = () => {
   const [creditReason, setCreditReason] = useState('');
 
   const startEdit = () => {
+    setEditError(null);
     setEditName(customer?.name ?? '');
     setEditPhone(customer?.phone ?? '');
     setEditNotes(customer?.notes ?? '');
@@ -67,6 +69,7 @@ const CustomerProfileScreen: React.FC = () => {
   const saveEdit = async () => {
     if (!customer) return;
     setSaving(true);
+    setEditError(null);
     try {
       await localCustomerService.update(
         customer.id,
@@ -80,6 +83,8 @@ const CustomerProfileScreen: React.FC = () => {
       );
       setEditing(false);
       reload();
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : 'Could not save changes');
     } finally {
       setSaving(false);
     }
@@ -141,6 +146,7 @@ const CustomerProfileScreen: React.FC = () => {
                 multiline
                 numberOfLines={2}
               />
+              {editError ? <Text style={styles.editError}>{editError}</Text> : null}
               <View style={styles.editActions}>
                 <Button title="Cancel" variant="outline" size="sm" onPress={() => setEditing(false)} style={styles.editBtn} />
                 <Button
@@ -328,6 +334,7 @@ const styles = StyleSheet.create({
     borderColor: lightColors.border,
   },
   editInputMulti: { minHeight: 48, textAlignVertical: 'top' },
+  editError: { color: lightColors.error, fontSize: typography.fontSize.sm, marginTop: spacing.xs },
   editActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
   editBtn: { flex: 1 },
   statsRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md },

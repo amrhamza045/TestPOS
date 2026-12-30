@@ -31,6 +31,7 @@ export const ACTION_REGISTRY: readonly ActionDefinition[] = [
   { key: 'inventory:adjust', description: 'Manually adjust stock levels', defaultMinRole: 'manager' },
   { key: 'inventory:count', description: 'Start or finalise an inventory count', defaultMinRole: 'manager' },
   { key: 'price:override', description: 'Override the price of a basket item', defaultMinRole: 'manager' },
+  { key: 'customer:view', description: 'Look up customers and view customer profiles', defaultMinRole: 'cashier' },
   { key: 'customer:edit', description: 'Edit a customer profile', defaultMinRole: 'manager' },
   { key: 'loyalty:adjust', description: 'Manually adjust loyalty points', defaultMinRole: 'manager' },
   { key: 'store_credit:issue', description: 'Issue store credit to a customer', defaultMinRole: 'manager' },

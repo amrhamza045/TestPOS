@@ -76,4 +76,12 @@ describe('AUTH-02 — registry key enforcement coverage', () => {
       ...reservedWithSites.map(k => `${k} (reserved key gained call sites — enforce it)`),
     ]).toEqual([]);
   });
+
+  it('customer:view defaults to cashier while customer edits stay manager+', () => {
+    const byKey = new Map(ACTION_REGISTRY.map(d => [d.key, d]));
+    expect(byKey.get('customer:view')?.defaultMinRole).toBe('cashier');
+    expect(byKey.get('customer:edit')?.defaultMinRole).toBe('manager');
+    expect(byKey.get('loyalty:adjust')?.defaultMinRole).toBe('manager');
+    expect(byKey.get('store_credit:issue')?.defaultMinRole).toBe('manager');
+  });
 });

@@ -77,4 +77,13 @@ describe('CustomerProfileScreen', () => {
     expect(hasText(tree, 'Adjust')).toBe(false);
     expect(hasText(tree, 'Issue')).toBe(false);
   });
+
+  it('shows the service rejection reason when saving an edit fails', async () => {
+    const { localCustomerService } = jest.requireMock('../services/customer/LocalCustomerService');
+    localCustomerService.update.mockRejectedValueOnce(new Error('Permission denied: customer:edit'));
+    const tree = await renderUi(<CustomerProfileScreen />);
+    await pressByText(tree, 'Edit profile');
+    await pressByText(tree, 'Save');
+    expect(hasText(tree, 'Permission denied: customer:edit')).toBe(true);
+  });
 });

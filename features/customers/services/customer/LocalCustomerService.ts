@@ -18,6 +18,7 @@ import { getOrderRepository } from '../../../orders-sync/repositories/OrderRepos
 import { getOrderItemRepository } from '../../../orders-sync/repositories/OrderItemRepository';
 import { auditLogService } from '../../../../shared/services/audit/AuditLogService';
 import { LoggerFactory } from '../../../../shared/services/logger/LoggerFactory';
+import { permissionService } from '../../../authentication/services/permissions/PermissionService';
 import { PurchaseInsights, phoneCustomerKey, sizeFromOptionSummary, summarizePurchases } from '../../domain/purchaseInsights';
 
 export interface CustomerOrderSummary {
@@ -94,6 +95,12 @@ export class LocalCustomerService {
   }
 
   async update(id: string, input: UpdateLocalCustomerInput, updatedBy?: string): Promise<void> {
+    // customer:edit is a registered action key — profile edits must come from
+    // an identified, permissioned actor (AUTH-02). Viewing customers is
+    // cashier-allowed via customer:view; editing stays manager+.
+    if (!updatedBy || !(await permissionService.can(updatedBy, 'customer:edit'))) {
+      throw new Error('Permission denied: customer:edit');
+    }
     await localCustomerRepository.update(id, input);
     await auditLogService.log('customer:updated', {
       userId: updatedBy,
