@@ -235,4 +235,44 @@ describe('CustomersScreen', () => {
     expect(hasText(tree, 'Bob Regular')).toBe(true);
     expect(hasText(tree, 'Carol Staff')).toBe(true);
   });
+
+  it('searches by reversed name tokens and formatted phone fragment, and clearing restores the list', async () => {
+    const row = (id: string, name: string, phone: string) => ({
+      id,
+      email: `${id}@example.com`,
+      name,
+      phone,
+      segment: null,
+      totalOrders: 1,
+      totalSpend: 10,
+    });
+    (localCustomerService.findAll as jest.Mock).mockResolvedValue([
+      row('s1', 'Alice Smith', '07700900000'),
+      row('s2', 'Bob Jones', '07700111111'),
+    ]);
+
+    const tree = await renderUi(<CustomersScreen />);
+    const searchInput = () => findInputByPlaceholder(tree, 'Search by name, email or phone…');
+
+    await act(async () => {
+      searchInput().props.onChangeText('smith alice');
+    });
+    expect(hasText(tree, 'Alice Smith')).toBe(true);
+    expect(hasText(tree, 'Bob Jones')).toBe(false);
+
+    await act(async () => {
+      searchInput().props.onChangeText('07700 900');
+    });
+    expect(hasText(tree, 'Alice Smith')).toBe(true);
+    expect(hasText(tree, 'Bob Jones')).toBe(false);
+
+    await act(async () => {
+      searchInput().props.onChangeText('zzz');
+    });
+    expect(hasText(tree, 'No customers match your search')).toBe(true);
+
+    await pressByText(tree, 'Clear search and filters');
+    expect(hasText(tree, 'Alice Smith')).toBe(true);
+    expect(hasText(tree, 'Bob Jones')).toBe(true);
+  });
 });

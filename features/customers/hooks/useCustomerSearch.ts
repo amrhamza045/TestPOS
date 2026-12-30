@@ -60,7 +60,7 @@ export function useCustomerSearch(platform: ECommercePlatform | undefined, debou
 
       try {
         const result = await service.searchCustomers({
-          query,
+          query: query.trim(),
           limit: 10,
           cursor,
         });
@@ -68,11 +68,21 @@ export function useCustomerSearch(platform: ECommercePlatform | undefined, debou
         // Ignore stale responses
         if (callId !== abortRef.current) return;
 
+        const dedupe = (list: PlatformCustomer[]) => {
+          const seen = new Set<string>();
+          return list.filter(c => {
+            const key = String(c.id || c.email);
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+          });
+        };
         if (cursor) {
-          // Appending to existing results
-          setCustomers(prev => [...prev, ...result.customers]);
+          // Appending to existing results; repeated onEndReached events or a
+          // repeating cursor must not duplicate rows the cashier can tap.
+          setCustomers(prev => dedupe([...prev, ...result.customers]));
         } else {
-          setCustomers(result.customers);
+          setCustomers(dedupe(result.customers));
         }
         setHasMore(result.hasMore);
         setNextCursor(result.nextCursor);
@@ -90,20 +100,31 @@ export function useCustomerSearch(platform: ECommercePlatform | undefined, debou
 
   const search = useCallback(
     (query: string) => {
-      setLastQuery(query);
+      const trimmed = query.trim();
+      setLastQuery(trimmed);
 
-      if (!query.trim()) {
+      if (!trimmed) {
+        // Cancel a pending debounce and ignore any in-flight response, or
+        // results for the deleted query pop back after the cashier cleared it.
+        if (debounceTimer.current) clearTimeout(debounceTimer.current);
+        abortRef.current += 1;
         setCustomers([]);
         setHasMore(false);
         setNextCursor(undefined);
         setError(null);
+        setIsSearching(false);
         return;
       }
+
+      // Searching from the first keystroke, including the debounce window,
+      // so the lookup shows progress instead of silently keeping old results.
+      setIsSearching(true);
+      setError(null);
 
       // Debounce
       if (debounceTimer.current) clearTimeout(debounceTimer.current);
       debounceTimer.current = setTimeout(() => {
-        performSearch(query);
+        performSearch(trimmed);
       }, debounceMs);
     },
     [performSearch, debounceMs]

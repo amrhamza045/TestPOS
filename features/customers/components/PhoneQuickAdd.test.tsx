@@ -32,6 +32,12 @@ function findInput(tree: Awaited<ReturnType<typeof renderUi>>, label: string) {
   return tree.root.findAll(n => n.props.accessibilityLabel === label && typeof n.props.onChangeText === 'function')[0];
 }
 
+// The local lookup is debounced like the remote one; let the window elapse.
+const pastLocalDebounce = () =>
+  act(async () => {
+    await new Promise(resolve => setTimeout(resolve, 250));
+  });
+
 describe('PhoneQuickAdd (inside CustomerSearchModal)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -43,6 +49,7 @@ describe('PhoneQuickAdd (inside CustomerSearchModal)', () => {
       <CustomerSearchModal visible platform={ECommercePlatform.OFFLINE} onClose={jest.fn()} onSelect={jest.fn()} />
     );
 
+    await pressByText(tree, 'customerSearch.addByPhone');
     await act(async () => {
       findInput(tree, 'customerSearch.phone.label').props.onChangeText('12-34');
     });
@@ -70,6 +77,7 @@ describe('PhoneQuickAdd (inside CustomerSearchModal)', () => {
     const onClose = jest.fn();
     const tree = await renderUi(<CustomerSearchModal visible platform={ECommercePlatform.OFFLINE} onClose={onClose} onSelect={onSelect} />);
 
+    await pressByText(tree, 'customerSearch.addByPhone');
     await act(async () => {
       findInput(tree, 'customerSearch.phone.label').props.onChangeText('0123 456 789');
       findInput(tree, 'customerSearch.phone.nameLabel').props.onChangeText('Sara');
@@ -107,8 +115,9 @@ describe('PhoneQuickAdd (inside CustomerSearchModal)', () => {
     await act(async () => {
       findInput(tree, 'customerSearch.searchLabel').props.onChangeText('Mona');
     });
+    await pastLocalDebounce();
 
-    expect(localCustomerService.searchLocalCustomers).toHaveBeenCalledWith('Mona', 5);
+    expect(localCustomerService.searchLocalCustomers).toHaveBeenCalledWith('Mona', 20);
     expect(hasText(tree, 'Mona Ali')).toBe(true);
     expect(hasText(tree, '201005550001')).toBe(true);
     expect(hasText(tree, 'phone-01005550001@no-email.local')).toBe(false);
@@ -151,6 +160,7 @@ describe('PhoneQuickAdd (inside CustomerSearchModal)', () => {
     await act(async () => {
       findInput(tree, 'customerSearch.searchLabel').props.onChangeText('0100');
     });
+    await pastLocalDebounce();
 
     expect(getAllText(tree).filter(t => t === '01005550002')).toHaveLength(1);
     expect(hasText(tree, 'phone-01005550002@no-email.local')).toBe(false);
@@ -195,9 +205,11 @@ describe('PhoneQuickAdd (inside CustomerSearchModal)', () => {
     await act(async () => {
       findInput(tree, 'customerSearch.searchLabel').props.onChangeText('Mona');
     });
+    await pastLocalDebounce();
     await act(async () => {
       findInput(tree, 'customerSearch.searchLabel').props.onChangeText('Sara');
     });
+    await pastLocalDebounce();
 
     await act(async () => {
       resolveSecond([{ ...baseRow, id: 'cust-sara', email: 'sara@example.com', name: 'Sara Search', phone: '01007770000' }]);

@@ -27,6 +27,7 @@ import {
   summarizePurchases,
 } from '../../domain/purchaseInsights';
 import { normalizeSegment } from '../../domain/segments';
+import { filterAndRankCustomers } from '../../domain/customerSearch';
 
 export interface CustomerOrderSummary {
   orderId: string;
@@ -183,24 +184,13 @@ export class LocalCustomerService {
    * (through the stored `phone` field), never by their key text.
    */
   async searchLocalCustomers(query: string, limit = 10): Promise<LocalCustomer[]> {
-    const q = query.trim().toLowerCase();
-    if (!q) return [];
+    if (!query.trim()) return [];
 
-    const qDigits = q.replace(/\D/g, '');
-    // Only treat the query as a phone fragment when it is phone-like (digits
-    // and phone punctuation only, at least 3 digits). Otherwise a name query
-    // with a stray digit ("ali 2") would match every phone containing "2".
-    const isPhoneLikeQuery = qDigits.length >= 3 && q.replace(/[\d\s().+-]/g, '').length === 0;
     const all = await localCustomerRepository.findAll();
-    return all
-      .filter(c => {
-        if ((c.name ?? '').toLowerCase().includes(q)) return true;
-        if (!isPhoneCustomerKey(c.email) && c.email.toLowerCase().includes(q)) return true;
-        const phoneDigits = (c.phone ?? '').replace(/\D/g, '');
-        if (isPhoneLikeQuery && phoneDigits.includes(qDigits)) return true;
-        return !!c.phone && phonesMatch(c.phone, q);
-      })
-      .slice(0, limit);
+    // Shared matcher/ranking: tokenized name+email, format-insensitive
+    // phone, synthetic keys never matched as text, best matches first so
+    // the limit cannot crowd out the customer the cashier wants.
+    return filterAndRankCustomers(all, query, limit);
   }
 
   /** Purchase figures and the usual size for a customer, from their order history. */

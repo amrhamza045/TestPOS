@@ -118,6 +118,12 @@ describe('LocalCustomerService.quickAddByPhone on SQLite', () => {
     const byName = await service.searchLocalCustomers('search mona');
     expect(byName.some(c => c.email === 'search-mona@example.com')).toBe(true);
 
+    // Token order does not matter, and a name token can combine with a phone fragment.
+    const reversed = await service.searchLocalCustomers('mona search');
+    expect(reversed.some(c => c.email === 'search-mona@example.com')).toBe(true);
+    const mixed = await service.searchLocalCustomers('search 0100');
+    expect(mixed.some(c => c.email === 'search-mona@example.com')).toBe(true);
+
     const byPhone = await service.searchLocalCustomers('+20 100 123 4567');
     expect(byPhone.some(c => c.email === 'search-mona@example.com')).toBe(true);
 

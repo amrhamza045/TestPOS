@@ -94,4 +94,75 @@ describe('useCustomerSearch', () => {
     });
     expect(get().customers).toHaveLength(0);
   });
+
+  it('cancels a pending debounce when the query is cleared before it fires', async () => {
+    const { get } = mountHook();
+
+    act(() => {
+      get().search('jane');
+    });
+    act(() => {
+      get().search('');
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(1000);
+    });
+
+    expect(mockSearchCustomers).not.toHaveBeenCalled();
+    expect(get().customers).toHaveLength(0);
+    expect(get().isSearching).toBe(false);
+  });
+
+  it('ignores an in-flight response after the query is cleared', async () => {
+    let resolveSearch: (value: unknown) => void = () => undefined;
+    mockSearchCustomers.mockReturnValue(
+      new Promise(resolve => {
+        resolveSearch = resolve;
+      })
+    );
+    const { get } = mountHook();
+
+    act(() => {
+      get().search('jane');
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(100);
+    });
+    expect(mockSearchCustomers).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      get().search('');
+    });
+    await act(async () => {
+      resolveSearch({ customers: [{ id: 'c1', email: 'jane@example.com' }], hasMore: false });
+    });
+
+    expect(get().customers).toHaveLength(0);
+    expect(get().isSearching).toBe(false);
+  });
+
+  it('de-duplicates rows when loadMore returns an overlapping page', async () => {
+    mockSearchCustomers
+      .mockResolvedValueOnce({ customers: [{ id: 'c1', email: 'a@b.com' }], hasMore: true, nextCursor: 'cur-2' })
+      .mockResolvedValueOnce({
+        customers: [
+          { id: 'c1', email: 'a@b.com' },
+          { id: 'c2', email: 'c@d.com' },
+        ],
+        hasMore: false,
+      });
+    const { get } = mountHook();
+
+    act(() => {
+      get().search('test');
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(100);
+    });
+    await act(async () => {
+      get().loadMore();
+    });
+
+    expect(get().customers.map(c => c.id)).toEqual(['c1', 'c2']);
+  });
 });

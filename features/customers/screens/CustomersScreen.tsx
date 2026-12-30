@@ -18,7 +18,8 @@ import { useTranslate } from '../../../shared/hooks/useTranslate';
 import { localCustomerService } from '../services/customer/LocalCustomerService';
 import { Button } from '../../../shared/components/Button';
 import { LocalCustomer } from '../repositories/LocalCustomerRepository';
-import { isPhoneCustomerKey, phonesMatch } from '../domain/purchaseInsights';
+import { isPhoneCustomerKey } from '../domain/purchaseInsights';
+import { filterAndRankCustomers } from '../domain/customerSearch';
 import { CUSTOMER_SEGMENTS, OTHER_SEGMENT_FILTER, customerSegmentLabel, isCustomerSegment } from '../domain/segments';
 import { customerErrorTranslationKey } from '../domain/customerErrors';
 import type { MoreStackScreenProps } from '../../../app/navigation/types';
@@ -126,22 +127,16 @@ const CustomersScreen: React.FC = () => {
   // Rows derive from the full customer list + active search + segment filter,
   // so clearing/changing either filter always recomposes correctly.
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return customers.filter(c => {
-      if (segmentFilter) {
-        if (segmentFilter === OTHER_SEGMENT_FILTER) {
-          if (!c.segment || isCustomerSegment(c.segment)) return false;
-        } else if (c.segment !== segmentFilter) return false;
+    const segmented = customers.filter(c => {
+      if (!segmentFilter) return true;
+      if (segmentFilter === OTHER_SEGMENT_FILTER) {
+        return !!c.segment && !isCustomerSegment(c.segment);
       }
-      if (!q) return true;
-      return (
-        // Never match the synthetic phone key as if it were an email (C3)
-        (!isPhoneCustomerKey(c.email) && c.email.toLowerCase().includes(q)) ||
-        (c.name ?? '').toLowerCase().includes(q) ||
-        (c.phone ?? '').includes(q) ||
-        (!!c.phone && phonesMatch(c.phone, query))
-      );
+      return c.segment === segmentFilter;
     });
+    // Same matcher as checkout lookup: tokenized name/email, formatted
+    // phone fragments, synthetic keys never matched as text, best first.
+    return filterAndRankCustomers(segmented, query);
   }, [customers, query, segmentFilter]);
 
   const renderItem = ({ item }: { item: LocalCustomer }) => {
@@ -202,8 +197,19 @@ const CustomersScreen: React.FC = () => {
           placeholderTextColor={lightColors.textHint}
           autoCapitalize="none"
           autoCorrect={false}
-          clearButtonMode="while-editing"
+          returnKeyType="search"
+          accessibilityLabel={t('customers.list.searchLabel')}
         />
+        {query.length > 0 ? (
+          <TouchableOpacity
+            style={styles.searchClearButton}
+            onPress={() => setQuery('')}
+            accessibilityLabel={t('customers.list.clearSearch')}
+            accessibilityRole="button"
+          >
+            <MaterialIcons name="close" size={18} color={lightColors.textSecondary} />
+          </TouchableOpacity>
+        ) : null}
       </View>
 
       <View style={styles.headerActions}>
@@ -333,6 +339,18 @@ const CustomersScreen: React.FC = () => {
                 ? t('customers.list.segmentEmptyHint')
                 : t('customers.list.emptyHint')}
           </Text>
+          {query || segmentFilter ? (
+            <Button
+              title={t('customers.list.clearFilters')}
+              variant="outline"
+              size="sm"
+              style={styles.clearFiltersButton}
+              onPress={() => {
+                setQuery('');
+                setSegmentFilter(null);
+              }}
+            />
+          ) : null}
         </View>
       ) : (
         <FlatList
@@ -372,6 +390,13 @@ const styles = StyleSheet.create({
     height: 44,
     fontSize: typography.fontSize.md,
     color: lightColors.textPrimary,
+  },
+  searchClearButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   headerActions: {
     flexDirection: 'row',
@@ -523,6 +548,9 @@ const styles = StyleSheet.create({
     fontSize: typography.fontSize.sm,
     color: lightColors.textSecondary,
     textAlign: 'center',
+  },
+  clearFiltersButton: {
+    marginTop: spacing.md,
   },
 });
 
