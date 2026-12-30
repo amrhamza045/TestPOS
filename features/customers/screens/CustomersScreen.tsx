@@ -64,39 +64,50 @@ const CustomersScreen: React.FC = () => {
     );
   };
 
-  const renderItem = ({ item }: { item: LocalCustomer }) => (
-    <TouchableOpacity
-      style={styles.row}
-      onPress={() => navigation.navigate('CustomerProfile', { email: item.email })}
-      accessibilityRole="button"
-      accessibilityLabel={`${item.name ?? (isPhoneCustomerKey(item.email) ? item.phone : item.email) ?? ''}, ${item.totalOrders} orders`}
-    >
-      <View style={styles.avatar}>
-        <Text style={styles.avatarText}>{(item.name?.[0] || item.email[0] || '?').toUpperCase()}</Text>
-      </View>
-      <View style={styles.info}>
-        <Text style={styles.name} numberOfLines={1}>
-          {item.name || '(no name)'}
-        </Text>
-        <Text style={styles.email} numberOfLines={1}>
-          {/* Phone-only customers have no email: show the phone, never the synthetic key (C3) */}
-          {isPhoneCustomerKey(item.email) ? (item.phone ?? '') : item.email}
-        </Text>
-        {item.segment ? (
-          <View style={styles.segmentTag}>
-            <Text style={styles.segmentText}>{item.segment}</Text>
-          </View>
-        ) : null}
-      </View>
-      <View style={styles.stats}>
-        <Text style={styles.statValue}>{item.totalOrders}</Text>
-        <Text style={styles.statLabel}>orders</Text>
-        <Text style={styles.statValue}>{formatMoney(item.totalSpend, currency.code)}</Text>
-        <Text style={styles.statLabel}>spent</Text>
-      </View>
-      <MaterialIcons name="chevron-right" size={20} color={lightColors.textSecondary} />
-    </TouchableOpacity>
-  );
+  const renderItem = ({ item }: { item: LocalCustomer }) => {
+    const phoneOnly = isPhoneCustomerKey(item.email);
+    // Legacy rows can have the synthetic key stored as the name; treat those
+    // as nameless so the key is never shown as a name/initial either.
+    const hasRealName = !!item.name && !(phoneOnly && item.name === item.email);
+    const displayLabel = hasRealName ? item.name : phoneOnly ? item.phone : item.email;
+    return (
+      <TouchableOpacity
+        style={styles.row}
+        onPress={() => navigation.navigate('CustomerProfile', { email: item.email })}
+        accessibilityRole="button"
+        accessibilityLabel={`${displayLabel ?? ''}, ${item.totalOrders} orders`}
+      >
+        <View style={styles.avatar}>
+          {phoneOnly && !hasRealName ? (
+            <MaterialIcons name="phone" size={20} color={lightColors.primary} />
+          ) : (
+            <Text style={styles.avatarText}>{((hasRealName ? item.name?.[0] : item.email[0]) || '?').toUpperCase()}</Text>
+          )}
+        </View>
+        <View style={styles.info}>
+          <Text style={styles.name} numberOfLines={1}>
+            {hasRealName ? item.name : '(no name)'}
+          </Text>
+          <Text style={styles.email} numberOfLines={1}>
+            {/* Phone-only customers have no email: show the phone, never the synthetic key (C3) */}
+            {isPhoneCustomerKey(item.email) ? (item.phone ?? '') : item.email}
+          </Text>
+          {item.segment ? (
+            <View style={styles.segmentTag}>
+              <Text style={styles.segmentText}>{item.segment}</Text>
+            </View>
+          ) : null}
+        </View>
+        <View style={styles.stats}>
+          <Text style={styles.statValue}>{item.totalOrders}</Text>
+          <Text style={styles.statLabel}>orders</Text>
+          <Text style={styles.statValue}>{formatMoney(item.totalSpend, currency.code)}</Text>
+          <Text style={styles.statLabel}>spent</Text>
+        </View>
+        <MaterialIcons name="chevron-right" size={20} color={lightColors.textSecondary} />
+      </TouchableOpacity>
+    );
+  };
 
   return (
     <View style={styles.container}>

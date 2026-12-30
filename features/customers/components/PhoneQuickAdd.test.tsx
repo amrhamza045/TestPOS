@@ -1,5 +1,5 @@
 import React from 'react';
-import { renderUi, hasText, pressByText, act } from '../../../tests/testUtils';
+import { renderUi, hasText, pressByText, act, getAllText } from '../../../tests/testUtils';
 import CustomerSearchModal from './CustomerSearchModal';
 import { useCustomerSearch } from '../hooks/useCustomerSearch';
 import { localCustomerService } from '../services/customer/LocalCustomerService';
@@ -126,5 +126,90 @@ describe('PhoneQuickAdd (inside CustomerSearchModal)', () => {
     expect(onSelect).toHaveBeenCalledWith(
       expect.objectContaining({ email: 'phone-01005550001@no-email.local', firstName: 'Mona Ali', phone: '201005550001' })
     );
+  });
+
+  it('shows a nameless phone-only result once — no duplicated phone, synthetic key, or "P" avatar', async () => {
+    (useCustomerSearch as jest.Mock).mockReturnValue({ ...searchState, isAvailable: false });
+    (localCustomerService.searchLocalCustomers as jest.Mock).mockResolvedValue([
+      {
+        id: 'cust-nameless',
+        email: 'phone-01005550002@no-email.local',
+        name: null,
+        phone: '01005550002',
+        notes: null,
+        segment: null,
+        totalOrders: 0,
+        totalSpend: 0,
+        createdAt: 1,
+        updatedAt: 2,
+      },
+    ]);
+    const tree = await renderUi(
+      <CustomerSearchModal visible platform={ECommercePlatform.OFFLINE} onClose={jest.fn()} onSelect={jest.fn()} />
+    );
+
+    await act(async () => {
+      findInput(tree, 'customerSearch.searchLabel').props.onChangeText('0100');
+    });
+
+    expect(getAllText(tree).filter(t => t === '01005550002')).toHaveLength(1);
+    expect(hasText(tree, 'phone-01005550002@no-email.local')).toBe(false);
+    expect(getAllText(tree).includes('P')).toBe(false);
+    expect(tree.root.findAll(n => n.type === 'MaterialIcons' && n.props.name === 'phone').length).toBeGreaterThan(0);
+
+    const itemNode = tree.root.findAll(
+      n =>
+        typeof n.props.accessibilityLabel === 'string' &&
+        typeof n.props.onPress === 'function' &&
+        n.props.accessibilityLabel.includes('01005550002')
+    )[0];
+    expect(itemNode.props.accessibilityLabel).toBe('01005550002');
+  });
+
+  it('ignores stale offline search results when a newer query supersedes them', async () => {
+    (useCustomerSearch as jest.Mock).mockReturnValue({ ...searchState, isAvailable: false });
+    let resolveFirst: (value: unknown[]) => void = () => undefined;
+    let resolveSecond: (value: unknown[]) => void = () => undefined;
+    const firstPromise = new Promise<unknown[]>(resolve => {
+      resolveFirst = resolve;
+    });
+    const secondPromise = new Promise<unknown[]>(resolve => {
+      resolveSecond = resolve;
+    });
+    (localCustomerService.searchLocalCustomers as jest.Mock).mockImplementation((q: string) =>
+      q === 'Mona' ? firstPromise : secondPromise
+    );
+
+    const baseRow = {
+      notes: null,
+      segment: null,
+      totalOrders: 0,
+      totalSpend: 0,
+      createdAt: 1,
+      updatedAt: 2,
+    };
+    const tree = await renderUi(
+      <CustomerSearchModal visible platform={ECommercePlatform.OFFLINE} onClose={jest.fn()} onSelect={jest.fn()} />
+    );
+
+    await act(async () => {
+      findInput(tree, 'customerSearch.searchLabel').props.onChangeText('Mona');
+    });
+    await act(async () => {
+      findInput(tree, 'customerSearch.searchLabel').props.onChangeText('Sara');
+    });
+
+    await act(async () => {
+      resolveSecond([{ ...baseRow, id: 'cust-sara', email: 'sara@example.com', name: 'Sara Search', phone: '01007770000' }]);
+      await secondPromise;
+    });
+    expect(hasText(tree, 'Sara Search')).toBe(true);
+
+    await act(async () => {
+      resolveFirst([{ ...baseRow, id: 'cust-mona', email: 'mona@example.com', name: 'Mona Stale', phone: '01006660000' }]);
+      await firstPromise;
+    });
+    expect(hasText(tree, 'Sara Search')).toBe(true);
+    expect(hasText(tree, 'Mona Stale')).toBe(false);
   });
 });

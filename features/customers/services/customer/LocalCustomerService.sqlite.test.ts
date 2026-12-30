@@ -77,12 +77,22 @@ describe('LocalCustomerService.quickAddByPhone on SQLite', () => {
 
   it('searches local customers by name and by phone format, without matching synthetic keys (C3)', async () => {
     const service = LocalCustomerService.getInstance();
+    // Self-contained rows so this test also passes when run on its own (-t).
+    await service.upsert({ email: 'search-mona@example.com', name: 'Search Mona', phone: '0100 123 4567' });
+    const phoneOnlyKey = await service.quickAddByPhone('+20 100 999 8888', 'Search Phoneonly');
 
-    const byName = await service.searchLocalCustomers('mona');
-    expect(byName.some(c => c.name === 'Mona Ali')).toBe(true);
+    const byName = await service.searchLocalCustomers('search mona');
+    expect(byName.some(c => c.email === 'search-mona@example.com')).toBe(true);
 
     const byPhone = await service.searchLocalCustomers('+20 100 123 4567');
-    expect(byPhone.some(c => c.email === 'phone-201001234567@no-email.local')).toBe(true);
+    expect(byPhone.some(c => c.email === 'search-mona@example.com')).toBe(true);
+
+    const byPhoneOnlyPhone = await service.searchLocalCustomers('0100 999 8888');
+    expect(byPhoneOnlyPhone.some(c => c.email === phoneOnlyKey)).toBe(true);
+
+    // A stray digit in a name query must not match every phone containing it.
+    const byStrayDigit = await service.searchLocalCustomers('search 2');
+    expect(byStrayDigit.some(c => c.email === 'search-mona@example.com')).toBe(false);
 
     const bySyntheticKey = await service.searchLocalCustomers('no-email');
     expect(bySyntheticKey).toEqual([]);

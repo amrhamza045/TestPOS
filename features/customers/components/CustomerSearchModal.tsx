@@ -1,5 +1,6 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { View, Text, Modal, StyleSheet, TouchableOpacity, FlatList, ActivityIndicator, TextInput } from 'react-native';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { lightColors, spacing, typography, borderRadius, elevation } from '../../../shared/utils/theme';
 import { PlatformCustomer } from '../services/customer/CustomerServiceInterface';
 import { useCustomerSearch } from '../hooks/useCustomerSearch';
@@ -95,19 +96,26 @@ const CustomerSearchModal: React.FC<CustomerSearchModalProps> = ({ visible, plat
   const [query, setQuery] = useState('');
   const [localQuery, setLocalQuery] = useState('');
   const [localResults, setLocalResults] = useState<LocalCustomer[]>([]);
+  // Monotonic sequence so a slower earlier search cannot overwrite results
+  // for a newer query (or a cleared search).
+  const localSearchSeqRef = useRef(0);
 
   const clearLocalSearch = useCallback(() => {
+    localSearchSeqRef.current += 1;
     setLocalQuery('');
     setLocalResults([]);
   }, []);
 
   const handleLocalQueryChange = useCallback(async (text: string) => {
+    const seq = ++localSearchSeqRef.current;
     setLocalQuery(text);
     if (!text.trim()) {
       setLocalResults([]);
       return;
     }
-    setLocalResults(await localCustomerService.searchLocalCustomers(text, 5));
+    const results = await localCustomerService.searchLocalCustomers(text, 5);
+    if (localSearchSeqRef.current !== seq) return;
+    setLocalResults(results);
   }, []);
 
   const handleChangeText = (text: string) => {
@@ -141,30 +149,42 @@ const CustomerSearchModal: React.FC<CustomerSearchModalProps> = ({ visible, plat
 
   const secondaryText = (c: PlatformCustomer) => (isPhoneOnly(c) ? (c.phone ?? '') : c.email);
 
-  const renderCustomerItem = ({ item }: { item: PlatformCustomer }) => (
-    <TouchableOpacity
-      style={styles.customerItem}
-      onPress={() => handleSelect(item)}
-      accessibilityLabel={secondaryText(item) ? `${displayName(item)}, ${secondaryText(item)}` : displayName(item)}
-      accessibilityRole="button"
-      accessibilityHint={t('customerSearch.selectHint')}
-    >
-      <View style={styles.customerAvatar}>
-        <Text style={styles.avatarText}>{(item.firstName?.[0] || item.email[0] || '?').toUpperCase()}</Text>
-      </View>
-      <View style={styles.customerInfo}>
-        <Text style={styles.customerName}>{displayName(item)}</Text>
-        {!isPhoneOnly(item) && <Text style={styles.customerEmail}>{item.email}</Text>}
-        {item.phone && <Text style={styles.customerPhone}>{item.phone}</Text>}
-      </View>
-      {item.orderCount !== undefined && (
-        <View style={styles.customerStats}>
-          <Text style={styles.statValue}>{item.orderCount}</Text>
-          <Text style={styles.statLabel}>{t('customerSearch.orders')}</Text>
+  const renderCustomerItem = ({ item }: { item: PlatformCustomer }) => {
+    const name = displayName(item);
+    const secondary = secondaryText(item);
+    const hasName = !!(item.firstName || item.lastName);
+    // For a nameless phone-only customer the display name IS the phone, so
+    // the secondary line and accessibility label must not repeat it.
+    const showSecondary = !!secondary && secondary !== name;
+    return (
+      <TouchableOpacity
+        style={styles.customerItem}
+        onPress={() => handleSelect(item)}
+        accessibilityLabel={showSecondary ? `${name}, ${secondary}` : name}
+        accessibilityRole="button"
+        accessibilityHint={t('customerSearch.selectHint')}
+      >
+        <View style={styles.customerAvatar}>
+          {isPhoneOnly(item) && !hasName ? (
+            <MaterialIcons name="phone" size={18} color={lightColors.primary} />
+          ) : (
+            <Text style={styles.avatarText}>{(item.firstName?.[0] || item.email[0] || '?').toUpperCase()}</Text>
+          )}
         </View>
-      )}
-    </TouchableOpacity>
-  );
+        <View style={styles.customerInfo}>
+          <Text style={styles.customerName}>{name}</Text>
+          {!isPhoneOnly(item) && <Text style={styles.customerEmail}>{item.email}</Text>}
+          {item.phone && item.phone !== name && <Text style={styles.customerPhone}>{item.phone}</Text>}
+        </View>
+        {item.orderCount !== undefined && (
+          <View style={styles.customerStats}>
+            <Text style={styles.statValue}>{item.orderCount}</Text>
+            <Text style={styles.statLabel}>{t('customerSearch.orders')}</Text>
+          </View>
+        )}
+      </TouchableOpacity>
+    );
+  };
 
   const toPlatformCustomer = (c: LocalCustomer): PlatformCustomer => ({
     id: c.email,

@@ -97,13 +97,17 @@ export class LocalCustomerService {
     if (!q) return [];
 
     const qDigits = q.replace(/\D/g, '');
+    // Only treat the query as a phone fragment when it is phone-like (digits
+    // and phone punctuation only, at least 3 digits). Otherwise a name query
+    // with a stray digit ("ali 2") would match every phone containing "2".
+    const isPhoneLikeQuery = qDigits.length >= 3 && q.replace(/[\d\s().+-]/g, '').length === 0;
     const all = await localCustomerRepository.findAll();
     return all
       .filter(c => {
         if ((c.name ?? '').toLowerCase().includes(q)) return true;
         if (!isPhoneCustomerKey(c.email) && c.email.toLowerCase().includes(q)) return true;
         const phoneDigits = (c.phone ?? '').replace(/\D/g, '');
-        if (qDigits && phoneDigits.includes(qDigits)) return true;
+        if (isPhoneLikeQuery && phoneDigits.includes(qDigits)) return true;
         return !!c.phone && phonesMatch(c.phone, q);
       })
       .slice(0, limit);
