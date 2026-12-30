@@ -2,7 +2,7 @@ import React from 'react';
 import { renderUi, hasText, pressByText, act } from '../../../tests/testUtils';
 import CustomerProfileScreen from './CustomerProfileScreen';
 import { localCustomerService } from '../services/customer/LocalCustomerService';
-import { useNavigation } from '../../../tests/__mocks__/uiMocks';
+import { mockNavigate, useNavigation } from '../../../tests/__mocks__/uiMocks';
 
 const mockReplace = jest.fn();
 
@@ -33,6 +33,7 @@ jest.mock('../hooks/useCustomerProfile', () => ({
         orderId: 'order-12345678',
         total: 15,
         status: 'paid',
+        paymentMethod: 'cash',
         createdAt: 1700000000000,
         items: [{ name: 'Latte', quantity: 2 }],
       },
@@ -71,6 +72,25 @@ describe('CustomerProfileScreen', () => {
 
     await pressByText(tree, 'Edit profile');
     expect(hasText(tree, 'Save')).toBe(true);
+  });
+
+  it('shows the payment method and navigates from recent orders and View all to Order History', async () => {
+    (useNavigation as jest.Mock).mockReturnValue({
+      navigate: mockNavigate,
+      replace: mockReplace,
+      goBack: jest.fn(),
+      setOptions: jest.fn(),
+      addListener: jest.fn(() => jest.fn()),
+    });
+
+    const tree = await renderUi(<CustomerProfileScreen />);
+    expect(hasText(tree, 'cash')).toBe(true);
+
+    await pressByText(tree, '#12345678');
+    expect(mockNavigate).toHaveBeenCalledWith('OrderHistory', { orderId: 'order-12345678' });
+
+    await pressByText(tree, 'View all');
+    expect(mockNavigate).toHaveBeenCalledWith('OrderHistory');
   });
 
   it('hides edit, loyalty adjust, and store credit issue actions for cashiers', async () => {

@@ -51,9 +51,11 @@ const sampleOrder = {
 };
 
 const mockOrders = [sampleOrder];
+let mockFocusedOrder: typeof sampleOrder | null = null;
 jest.mock('../hooks/useOrderHistory', () => ({
   useOrderHistory: () => ({
     orders: mockOrders,
+    focusedOrder: mockFocusedOrder,
     refreshing: false,
     dayOffset: 0,
     isToday: true,
@@ -73,6 +75,7 @@ jest.mock('../hooks/useOrderHistory', () => ({
 describe('OrderHistoryScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockFocusedOrder = null;
   });
 
   it('renders order history list, pending sync count, and opens ShiftModal on Open Shift', async () => {
@@ -83,5 +86,17 @@ describe('OrderHistoryScreen', () => {
 
     await pressByText(tree, 'Open Shift');
     expect(hasText(tree, 'Enter the opening cash amount in the drawer.')).toBe(true);
+  });
+
+  it('opens the matching order receipt when opened with an orderId', async () => {
+    mockFocusedOrder = sampleOrder;
+    const props = {
+      navigation: {} as never,
+      route: { params: { orderId: sampleOrder.id } } as never,
+    };
+
+    const tree = await renderUi(<OrderHistoryScreen {...props} />);
+
+    expect(hasText(tree, 'Cappuccino')).toBe(true);
   });
 });

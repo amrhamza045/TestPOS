@@ -38,7 +38,7 @@ export type MoreStackParamList = {
   Refund: { orderId?: string; preApproved?: boolean } | undefined;
   Printer: undefined;
   PaymentTerminal: { amount?: number; items?: { id: string; name: string; price: number; quantity: number }[] };
-  OrderHistory: undefined;
+  OrderHistory: { orderId?: string } | undefined;
   SyncQueue: undefined;
   Reports: undefined;
   Theme: undefined;

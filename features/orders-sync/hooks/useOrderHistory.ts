@@ -9,6 +9,7 @@ import { useCheckoutContext } from '../../checkout/contexts/CheckoutProvider';
 
 interface UseOrderHistoryReturn {
   orders: LocalOrder[];
+  focusedOrder: LocalOrder | null;
   isLoading: boolean;
   refreshing: boolean;
   dayOffset: number;
@@ -25,7 +26,7 @@ interface UseOrderHistoryReturn {
   getDayStart: (offset?: number) => number;
 }
 
-export function useOrderHistory(): UseOrderHistoryReturn {
+export function useOrderHistory(focusedOrderId?: string): UseOrderHistoryReturn {
   const { getLocalOrders, syncOrderToPlatform } = useCheckoutContext();
   const { user } = useAuthContext();
   const logger = useLogger('useOrderHistory');
@@ -35,6 +36,7 @@ export function useOrderHistory(): UseOrderHistoryReturn {
   const isCashier = userRole === 'cashier';
 
   const [orders, setOrders] = useState<LocalOrder[]>([]);
+  const [focusedOrder, setFocusedOrder] = useState<LocalOrder | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [dayOffset, setDayOffset] = useState(0);
@@ -51,13 +53,17 @@ export function useOrderHistory(): UseOrderHistoryReturn {
       const rowIds = new Set(rows.map(r => r.id));
       const filtered = filterAndSortOrders(allOrders, rowIds);
       setOrders(filtered);
+      const focused = focusedOrderId ? allOrders.find(order => order.id === focusedOrderId) : undefined;
+      // A deep-linked order may fall outside the currently selected day. Still
+      // respect the cashier restriction to today's own orders in that case.
+      setFocusedOrder(focused && (!isCashier || filtered.some(order => order.id === focused.id)) ? focused : null);
     } catch (error) {
       logger.error('Failed to load orders:', error instanceof Error ? error : new Error(String(error)));
       Alert.alert('Error', 'Failed to load orders');
     } finally {
       setIsLoading(false);
     }
-  }, [dayOffset, isCashier, user?.id, getLocalOrders, logger]);
+  }, [dayOffset, focusedOrderId, isCashier, user?.id, getLocalOrders, logger]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -123,6 +129,7 @@ export function useOrderHistory(): UseOrderHistoryReturn {
 
   return {
     orders,
+    focusedOrder,
     isLoading,
     refreshing,
     dayOffset,

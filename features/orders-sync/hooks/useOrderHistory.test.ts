@@ -35,10 +35,10 @@ jest.mock('../../checkout/contexts/CheckoutProvider', () => ({
 const mockGetLocalOrders = jest.fn();
 const mockSyncOrderToPlatform = jest.fn();
 
-async function mountHook() {
+async function mountHook(focusedOrderId?: string) {
   let latest: ReturnType<typeof useOrderHistory> | null = null;
   function Harness() {
-    latest = useOrderHistory();
+    latest = useOrderHistory(focusedOrderId);
     return null;
   }
   await act(async () => {
@@ -88,5 +88,30 @@ describe('useOrderHistory', () => {
       await get().handleResyncOrder('o1');
     });
     expect(mockSyncOrderToPlatform).toHaveBeenCalledWith('o1');
+  });
+
+  it('resolves a deep-linked order outside the selected day for non-cashiers', async () => {
+    (useAuthContext as jest.Mock).mockReturnValue({ user: { id: 'admin-1', role: 'admin' } });
+    mockGetLocalOrders.mockResolvedValue([
+      { id: 'o1', createdAt: new Date(1000) },
+      { id: 'o2', createdAt: new Date(2000) },
+    ]);
+
+    const { get } = await mountHook('o2');
+
+    expect(get().orders.map(order => order.id)).toEqual(['o1']);
+    expect(get().focusedOrder?.id).toBe('o2');
+  });
+
+  it('does not expose a deep-linked order outside a cashier today list', async () => {
+    (useAuthContext as jest.Mock).mockReturnValue({ user: { id: 'cashier-1', role: 'cashier' } });
+    mockGetLocalOrders.mockResolvedValue([
+      { id: 'o1', createdAt: new Date(1000) },
+      { id: 'o2', createdAt: new Date(2000) },
+    ]);
+
+    const { get } = await mountHook('o2');
+
+    expect(get().focusedOrder).toBeNull();
   });
 });

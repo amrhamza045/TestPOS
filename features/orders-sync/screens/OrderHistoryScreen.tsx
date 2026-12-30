@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { formatDate as formatDisplayDate } from '../../../shared/utils/dateTimeFormat';
 import { useDateTimeFormat } from '../../../shared/hooks/useDateTimeFormat';
 import { receiptPrintItemFields } from '../../hardware/domain/receiptDocument';
@@ -40,10 +40,11 @@ const formatDate = (timestamp: number): string => {
   return formatDisplayDate(timestamp);
 };
 
-const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = () => {
+const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = ({ route }: OrderHistoryScreenProps) => {
   const { getSyncQueueStatus, unsyncedOrdersCount } = useCheckoutContext();
   const { user } = useAuthContext();
   const navigation = useNavigation<MoreStackScreenProps<'OrderHistory'>['navigation']>();
+  const focusedOrderId = route?.params?.orderId;
   const { currentShift, openShift, closeShift, generateReport, getReportLines } = useDailyReport();
   const logger = useLogger('OrderHistoryScreen');
   const currency = useCurrency();
@@ -53,6 +54,7 @@ const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = () => {
 
   const {
     orders,
+    focusedOrder,
     refreshing,
     dayOffset,
     isToday,
@@ -66,7 +68,7 @@ const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = () => {
     handleDeleteOrder,
     loadOrders,
     getDayStart: getOffset,
-  } = useOrderHistory();
+  } = useOrderHistory(focusedOrderId);
 
   useFocusEffect(
     useCallback(() => {
@@ -87,6 +89,7 @@ const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = () => {
   // Receipt preview state
   const [selectedOrder, setSelectedOrder] = useState<LocalOrder | null>(null);
   const [showReceiptModal, setShowReceiptModal] = useState(false);
+  const handledFocusedOrderIdRef = useRef<string | null>(null);
   const [showAlterationModal, setShowAlterationModal] = useState(false);
   const [showPromotionModal, setShowPromotionModal] = useState(false);
   const { requestApproval } = useManagerApproval();
@@ -95,6 +98,15 @@ const OrderHistoryScreen: React.FC<OrderHistoryScreenProps> = () => {
     setSelectedOrder(order);
     setShowReceiptModal(true);
   }, []);
+
+  // Deep link from a customer's Recent Orders row: open that order's receipt
+  // details once it has loaded. The ref stops the modal reopening after the
+  // user closes it and the history reloads.
+  useEffect(() => {
+    if (!focusedOrder || handledFocusedOrderIdRef.current === focusedOrder.id) return;
+    handledFocusedOrderIdRef.current = focusedOrder.id;
+    handlePrintReceipt(focusedOrder);
+  }, [focusedOrder, handlePrintReceipt]);
 
   const handleExchange = useCallback(
     async (orderId: string) => {

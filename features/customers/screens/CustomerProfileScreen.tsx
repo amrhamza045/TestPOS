@@ -329,22 +329,44 @@ const CustomerProfileScreen: React.FC = () => {
 
       {/* Order history */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Recent Orders</Text>
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Recent Orders</Text>
+          {orderHistory.length > 0 ? (
+            <TouchableOpacity
+              onPress={() => navigation.navigate('OrderHistory')}
+              accessibilityRole="button"
+              accessibilityLabel="View all orders"
+            >
+              <Text style={styles.actionLink}>View all</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
         {orderHistory.length === 0 ? (
           <Text style={styles.emptyText}>No orders yet</Text>
         ) : (
-          orderHistory.map(order => (
-            <View key={order.orderId} style={styles.orderRow}>
-              <View style={styles.orderInfo}>
-                <Text style={styles.orderId}>#{order.orderId.slice(-8)}</Text>
-                <Text style={styles.orderMeta}>
-                  {new Date(order.createdAt).toLocaleDateString()} · {order.status}
-                </Text>
-                <Text style={styles.orderItems}>{order.items.map(i => `${i.name} ×${i.quantity}`).join(', ')}</Text>
-              </View>
-              <Text style={styles.orderTotal}>{formatMoney(order.total, currency.code)}</Text>
-            </View>
-          ))
+          orderHistory.map(order => {
+            const paymentMethod = order.paymentMethod?.trim();
+            return (
+              <TouchableOpacity
+                key={order.orderId}
+                style={styles.orderRow}
+                onPress={() => navigation.navigate('OrderHistory', { orderId: order.orderId })}
+                accessibilityRole="button"
+                accessibilityLabel={`View order #${order.orderId.slice(-8)} details`}
+              >
+                <View style={styles.orderInfo}>
+                  <Text style={styles.orderId}>#{order.orderId.slice(-8)}</Text>
+                  <Text style={styles.orderMeta}>
+                    {new Date(order.createdAt).toLocaleDateString()} · {order.status}
+                    {paymentMethod ? ` · ${paymentMethod}` : ''}
+                  </Text>
+                  <Text style={styles.orderItems}>{order.items.map(i => `${i.name} ×${i.quantity}`).join(', ')}</Text>
+                </View>
+                <Text style={styles.orderTotal}>{formatMoney(order.total, currency.code)}</Text>
+                <MaterialIcons name="chevron-right" size={20} color={lightColors.textHint} style={styles.orderChevron} />
+              </TouchableOpacity>
+            );
+          })
         )}
       </View>
     </ScrollView>
@@ -452,6 +474,7 @@ const styles = StyleSheet.create({
   orderMeta: { fontSize: typography.fontSize.xs, color: lightColors.textSecondary, marginTop: 2 },
   orderItems: { fontSize: typography.fontSize.xs, color: lightColors.textHint, marginTop: 2 },
   orderTotal: { fontSize: typography.fontSize.md, fontWeight: '700', color: lightColors.textPrimary },
+  orderChevron: { marginLeft: spacing.xs, marginTop: 2 },
   emptyText: { fontSize: typography.fontSize.sm, color: lightColors.textSecondary, textAlign: 'center', paddingVertical: spacing.md },
 });
 
