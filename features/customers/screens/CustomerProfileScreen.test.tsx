@@ -1,6 +1,10 @@
 import React from 'react';
 import { renderUi, hasText, pressByText } from '../../../tests/testUtils';
 import CustomerProfileScreen from './CustomerProfileScreen';
+import { localCustomerService } from '../services/customer/LocalCustomerService';
+import { useNavigation } from '../../../tests/__mocks__/uiMocks';
+
+const mockReplace = jest.fn();
 
 const mockUseAuthContext = jest.fn(() => ({ user: { id: 'u1', role: 'admin' } }));
 jest.mock('../../authentication/contexts/AuthProvider', () => ({
@@ -76,5 +80,35 @@ describe('CustomerProfileScreen', () => {
     expect(hasText(tree, 'Edit profile')).toBe(false);
     expect(hasText(tree, 'Adjust')).toBe(false);
     expect(hasText(tree, 'Issue')).toBe(false);
+  });
+
+  it('follows a phone rekey to the new customer key after save', async () => {
+    (useNavigation as jest.Mock).mockReturnValue({
+      navigate: jest.fn(),
+      replace: mockReplace,
+      goBack: jest.fn(),
+      setOptions: jest.fn(),
+      addListener: jest.fn(() => jest.fn()),
+    });
+    (localCustomerService.update as jest.Mock).mockResolvedValueOnce('phone-01009998888@no-email.local');
+
+    const tree = await renderUi(<CustomerProfileScreen />);
+    await pressByText(tree, 'Edit profile');
+    await pressByText(tree, 'Save');
+
+    expect(localCustomerService.update).toHaveBeenCalled();
+    expect(mockReplace).toHaveBeenCalledWith('CustomerProfile', { email: 'phone-01009998888@no-email.local' });
+    expect(mockReload).not.toHaveBeenCalled();
+  });
+
+  it('shows the save error and stays in edit mode when the update is rejected', async () => {
+    (localCustomerService.update as jest.Mock).mockRejectedValueOnce(new Error('A customer with this phone number already exists'));
+
+    const tree = await renderUi(<CustomerProfileScreen />);
+    await pressByText(tree, 'Edit profile');
+    await pressByText(tree, 'Save');
+
+    expect(hasText(tree, 'A customer with this phone number already exists')).toBe(true);
+    expect(mockReload).not.toHaveBeenCalled();
   });
 });

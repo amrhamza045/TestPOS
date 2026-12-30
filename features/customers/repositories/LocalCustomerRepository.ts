@@ -52,6 +52,33 @@ export interface UpdateLocalCustomerInput {
   segment?: string | null;
 }
 
+export interface RekeyCustomerInput {
+  id: string;
+  oldEmail: string;
+  newEmail: string;
+  phone: string;
+  name?: string | null;
+  notes?: string | null;
+  segment?: string | null;
+}
+
+/**
+ * Local tables keyed by `customer_email`. Phone-only customers use their
+ * synthetic email as the identity key for orders, loyalty, and store credit,
+ * so a phone change must move every one of these rows to the new key in the
+ * same transaction — otherwise history splits across the old/new keys.
+ * (The migration-only `orders_v13` temp table is deliberately excluded.)
+ */
+const CUSTOMER_EMAIL_TABLES = [
+  'orders',
+  'loyalty_accounts',
+  'loyalty_transactions',
+  'store_credit_ledger',
+  'held_sales',
+  'layaways',
+  'baskets',
+] as const;
+
 function mapRow(row: LocalCustomerRow): LocalCustomer {
   return {
     id: row.id,
@@ -170,6 +197,43 @@ export class LocalCustomerRepository {
     values.push(now, id);
 
     await db.runAsync(`UPDATE local_customers SET ${fields.join(', ')} WHERE id = ?`, values as (string | number | null)[]);
+  }
+
+  /**
+   * Atomically re-key a phone-only customer from oldEmail to newEmail and
+   * apply the accompanying profile fields. Runs in one transaction: any
+   * failure (e.g. a unique-constraint clash in loyalty_accounts) rolls back
+   * every table, so records are never split across the old and new keys.
+   */
+  async rekeyCustomer(input: RekeyCustomerInput): Promise<void> {
+    const now = Date.now();
+    const oldEmail = input.oldEmail.toLowerCase().trim();
+    const newEmail = input.newEmail.toLowerCase().trim();
+    if (oldEmail === newEmail) return;
+
+    const fields: string[] = ['email = ?', 'phone = ?'];
+    const values: unknown[] = [newEmail, input.phone];
+    if (input.name !== undefined) {
+      fields.push('name = ?');
+      values.push(input.name);
+    }
+    if (input.notes !== undefined) {
+      fields.push('notes = ?');
+      values.push(input.notes);
+    }
+    if (input.segment !== undefined) {
+      fields.push('segment = ?');
+      values.push(input.segment);
+    }
+    fields.push('updated_at = ?');
+    values.push(now, input.id);
+
+    await db.withTransactionAsync(async () => {
+      await db.runAsync(`UPDATE local_customers SET ${fields.join(', ')} WHERE id = ?`, values as (string | number | null)[]);
+      for (const table of CUSTOMER_EMAIL_TABLES) {
+        await db.runAsync(`UPDATE ${table} SET customer_email = ? WHERE customer_email = ? COLLATE NOCASE`, [newEmail, oldEmail]);
+      }
+    });
   }
 
   /** Increment order count and add to total spend after a completed order */

@@ -143,13 +143,71 @@ export class LocalCustomerService {
     return localCustomerRepository.findAll(segment);
   }
 
-  async update(id: string, input: UpdateLocalCustomerInput, updatedBy?: string): Promise<void> {
-    await localCustomerRepository.update(id, input);
+  /**
+   * Update a customer profile. Returns the customer's email key after the
+   * update (unchanged except when a phone-only customer's number changed).
+   *
+   * Phone-only customers are keyed by a synthetic email derived from their
+   * phone number, so changing the number must atomically re-key the customer
+   * row plus every linked order/loyalty/store-credit record (see
+   * LocalCustomerRepository.rekeyCustomer). The change is blocked when the
+   * new number already belongs to another customer, and a format-only change
+   * to the same number (e.g. +20… vs 0100…) does not re-key. Real-email
+   * customers keep their email key — their phone is just a field.
+   */
+  async update(id: string, input: UpdateLocalCustomerInput, updatedBy?: string): Promise<string> {
+    const customer = await localCustomerRepository.findById(id);
+    let resultingEmail = customer?.email ?? '';
+    let phoneRekey: { from: string; to: string } | null = null;
+
+    if (customer && isPhoneCustomerKey(customer.email) && input.phone !== undefined) {
+      if (!input.phone) {
+        throw new Error('Enter a valid phone number');
+      }
+      const newDigits = input.phone.replace(/\D/g, '');
+      if (newDigits.length < 6) {
+        throw new Error('Enter a valid phone number');
+      }
+
+      const newEmail = phoneCustomerKey(newDigits);
+      const sameNumber = newEmail === customer.email || (!!customer.phone && phonesMatch(customer.phone, newDigits));
+
+      if (!sameNumber) {
+        const conflict =
+          (await localCustomerRepository.findByEmail(newEmail)) ?? (await localCustomerRepository.findByPhoneDigits(newDigits));
+        if (conflict && conflict.id !== customer.id) {
+          throw new Error('A customer with this phone number already exists');
+        }
+
+        await localCustomerRepository.rekeyCustomer({
+          id: customer.id,
+          oldEmail: customer.email,
+          newEmail,
+          phone: newDigits,
+          name: input.name,
+          notes: input.notes,
+          segment: input.segment,
+        });
+        phoneRekey = { from: customer.email, to: newEmail };
+        resultingEmail = newEmail;
+      }
+    }
+
+    if (!phoneRekey) {
+      await localCustomerRepository.update(id, input);
+    }
+
     await auditLogService.log('customer:updated', {
       userId: updatedBy,
       details: `Customer ${id} profile updated`,
-      metadata: { customerId: id, fields: Object.keys(input) },
+      metadata: {
+        customerId: id,
+        fields: Object.keys(input),
+        ...(phoneRekey ? { rekeyedFrom: phoneRekey.from, rekeyedTo: phoneRekey.to, phoneChanged: true } : {}),
+      },
     });
+
+    return resultingEmail;
   }
 
   /**

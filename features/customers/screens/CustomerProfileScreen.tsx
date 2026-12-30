@@ -13,7 +13,7 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TextInput, TouchableOpacity, ActivityIndicator } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { useRoute } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { lightColors, spacing, borderRadius, typography, elevation } from '../../../shared/utils/theme';
 import { Button } from '../../../shared/components/Button';
 import { formatMoney } from '../../../shared/utils/money';
@@ -30,6 +30,7 @@ type Props = MoreStackScreenProps<'CustomerProfile'>;
 
 const CustomerProfileScreen: React.FC = () => {
   const route = useRoute<Props['route']>();
+  const navigation = useNavigation<Props['navigation']>();
   const { user } = useAuthContext();
   const currency = useCurrency();
   const canEditCustomer = permissionService.canByRole(user?.role, 'customer:edit');
@@ -45,6 +46,7 @@ const CustomerProfileScreen: React.FC = () => {
   const [editNotes, setEditNotes] = useState('');
   const [editSegment, setEditSegment] = useState('');
   const [saving, setSaving] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
 
   // Loyalty adjustment
   const [showLoyaltyAdj, setShowLoyaltyAdj] = useState(false);
@@ -61,14 +63,16 @@ const CustomerProfileScreen: React.FC = () => {
     setEditPhone(customer?.phone ?? '');
     setEditNotes(customer?.notes ?? '');
     setEditSegment(customer?.segment ?? '');
+    setEditError(null);
     setEditing(true);
   };
 
   const saveEdit = async () => {
     if (!customer) return;
     setSaving(true);
+    setEditError(null);
     try {
-      await localCustomerService.update(
+      const nextEmail = await localCustomerService.update(
         customer.id,
         {
           name: editName || null,
@@ -79,7 +83,15 @@ const CustomerProfileScreen: React.FC = () => {
         user?.id
       );
       setEditing(false);
+      // A phone-number change on a phone-only customer re-keys the customer;
+      // follow the profile to its new key so history/balances keep loading.
+      if (nextEmail && nextEmail !== email && navigation.replace) {
+        navigation.replace('CustomerProfile', { email: nextEmail });
+        return;
+      }
       reload();
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : 'Could not save customer. Please try again.');
     } finally {
       setSaving(false);
     }
@@ -152,6 +164,7 @@ const CustomerProfileScreen: React.FC = () => {
                   style={styles.editBtn}
                 />
               </View>
+              {editError ? <Text style={styles.editError}>{editError}</Text> : null}
             </>
           ) : (
             <>
@@ -330,6 +343,7 @@ const styles = StyleSheet.create({
   editInputMulti: { minHeight: 48, textAlignVertical: 'top' },
   editActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
   editBtn: { flex: 1 },
+  editError: { fontSize: typography.fontSize.sm, color: lightColors.error, marginTop: spacing.xs },
   statsRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md },
   statBox: {
     flex: 1,
