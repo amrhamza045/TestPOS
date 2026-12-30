@@ -4,6 +4,22 @@ import CustomerProfileScreen from './CustomerProfileScreen';
 import { localCustomerService } from '../services/customer/LocalCustomerService';
 import { mockNavigate, useNavigation } from '../../../tests/__mocks__/uiMocks';
 
+let mockLanguage = 'en';
+jest.mock('../../../shared/hooks/useTranslate', () => {
+  const en = jest.requireActual('../../../shared/locales/en/common.json');
+  const ar = jest.requireActual('../../../shared/locales/ar/common.json');
+  const lookup = (key: string, params?: Record<string, unknown>) => {
+    const dict = mockLanguage === 'ar' ? ar : en;
+    let value = key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown>)?.[part], dict) as string;
+    if (typeof value !== 'string') value = key;
+    if (params) {
+      for (const [name, param] of Object.entries(params)) value = value.replaceAll(`{{${name}}}`, String(param));
+    }
+    return value;
+  };
+  return { useTranslate: () => ({ t: lookup }) };
+});
+
 const mockReplace = jest.fn();
 
 const mockUseAuthContext = jest.fn(() => ({ user: { id: 'u1', role: 'admin' } }));
@@ -61,6 +77,7 @@ jest.mock('../services/customer/StoreCreditService', () => ({
 describe('CustomerProfileScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockLanguage = 'en';
   });
 
   it('renders customer details, loyalty points, store credit, order history, and opens edit form', async () => {
@@ -72,6 +89,20 @@ describe('CustomerProfileScreen', () => {
 
     await pressByText(tree, 'Edit profile');
     expect(hasText(tree, 'Save')).toBe(true);
+  });
+
+  it('renders profile and edit-form labels in Arabic when the app language is Arabic', async () => {
+    mockLanguage = 'ar';
+    const tree = await renderUi(<CustomerProfileScreen />);
+
+    expect(hasText(tree, 'تعديل الملف')).toBe(true);
+    expect(hasText(tree, 'نقاط الولاء')).toBe(true);
+    expect(hasText(tree, 'آخر الطلبات')).toBe(true);
+
+    await pressByText(tree, 'تعديل الملف');
+    expect(tree.root.findAll(n => n.type === 'TextInput' && n.props.placeholder === 'الهاتف')[0]).toBeDefined();
+    expect(hasText(tree, 'حفظ')).toBe(true);
+    expect(hasText(tree, 'إلغاء')).toBe(true);
   });
 
   it('shows the payment method and navigates from recent orders and View all to Order History', async () => {

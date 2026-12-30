@@ -4,6 +4,22 @@ import CustomersScreen from './CustomersScreen';
 import { localCustomerService } from '../services/customer/LocalCustomerService';
 import { mockNavigate } from '../../../tests/__mocks__/uiMocks';
 
+let mockLanguage = 'en';
+jest.mock('../../../shared/hooks/useTranslate', () => {
+  const en = jest.requireActual('../../../shared/locales/en/common.json');
+  const ar = jest.requireActual('../../../shared/locales/ar/common.json');
+  const lookup = (key: string, params?: Record<string, unknown>) => {
+    const dict = mockLanguage === 'ar' ? ar : en;
+    let value = key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown>)?.[part], dict) as string;
+    if (typeof value !== 'string') value = key;
+    if (params) {
+      for (const [name, param] of Object.entries(params)) value = value.replaceAll(`{{${name}}}`, String(param));
+    }
+    return value;
+  };
+  return { useTranslate: () => ({ t: lookup }) };
+});
+
 jest.mock('../../platform-clients/hooks/useCurrency', () => ({
   useCurrency: () => ({ code: 'GBP', symbol: '£' }),
 }));
@@ -18,6 +34,7 @@ jest.mock('../services/customer/LocalCustomerService', () => ({
 describe('CustomersScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockLanguage = 'en';
     (localCustomerService.findAll as jest.Mock).mockResolvedValue([
       {
         id: 'c1',
@@ -38,6 +55,19 @@ describe('CustomersScreen', () => {
 
     await pressByText(tree, 'Alice Smith');
     expect(mockNavigate).toHaveBeenCalledWith('CustomerProfile', { email: 'alice@example.com' });
+  });
+
+  it('renders list and create-form labels in Arabic when the app language is Arabic', async () => {
+    mockLanguage = 'ar';
+    const tree = await renderUi(<CustomersScreen />);
+
+    expect(tree.root.findAll(n => n.type === 'TextInput' && n.props.placeholder === 'ابحث بالاسم أو البريد أو الهاتف…')[0]).toBeDefined();
+    expect(hasText(tree, 'إضافة عميل')).toBe(true);
+
+    await pressByText(tree, 'إضافة عميل');
+    expect(tree.root.findAll(n => n.type === 'TextInput' && n.props.placeholder === 'الاسم')[0]).toBeDefined();
+    expect(hasText(tree, 'إنشاء العميل')).toBe(true);
+    expect(hasText(tree, 'إلغاء')).toBe(true);
   });
 
   it('shows a phone icon and (no name) for nameless phone-only customers, never the synthetic key or "P"', async () => {

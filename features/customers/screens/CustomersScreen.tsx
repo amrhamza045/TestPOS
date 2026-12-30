@@ -14,11 +14,13 @@ import { useNavigation } from '@react-navigation/native';
 import { lightColors, spacing, borderRadius, typography, elevation } from '../../../shared/utils/theme';
 import { formatMoney } from '../../../shared/utils/money';
 import { useCurrency } from '../../platform-clients/hooks/useCurrency';
+import { useTranslate } from '../../../shared/hooks/useTranslate';
 import { localCustomerService } from '../services/customer/LocalCustomerService';
 import { Button } from '../../../shared/components/Button';
 import { LocalCustomer } from '../repositories/LocalCustomerRepository';
 import { isPhoneCustomerKey, phonesMatch } from '../domain/purchaseInsights';
-import { CUSTOMER_SEGMENTS, OTHER_SEGMENT_FILTER, isCustomerSegment } from '../domain/segments';
+import { CUSTOMER_SEGMENTS, OTHER_SEGMENT_FILTER, customerSegmentLabel, isCustomerSegment } from '../domain/segments';
+import { customerErrorTranslationKey } from '../domain/customerErrors';
 import type { MoreStackScreenProps } from '../../../app/navigation/types';
 
 type Nav = MoreStackScreenProps<'Customers'>['navigation'];
@@ -26,11 +28,13 @@ type Nav = MoreStackScreenProps<'Customers'>['navigation'];
 const CustomersScreen: React.FC = () => {
   const navigation = useNavigation<Nav>();
   const currency = useCurrency();
+  const { t } = useTranslate();
 
   const [customers, setCustomers] = useState<LocalCustomer[]>([]);
   const [query, setQuery] = useState('');
   const [segmentFilter, setSegmentFilter] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [savingCustomer, setSavingCustomer] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
@@ -42,9 +46,12 @@ const CustomersScreen: React.FC = () => {
 
   const load = useCallback(async () => {
     setIsLoading(true);
+    setLoadFailed(false);
     try {
       const all = await localCustomerService.findAll();
       setCustomers(all);
+    } catch {
+      setLoadFailed(true);
     } finally {
       setIsLoading(false);
     }
@@ -67,19 +74,19 @@ const CustomersScreen: React.FC = () => {
     const phone = newPhone.trim();
     const email = newEmail.trim();
     if (!name) {
-      setCreateError('Enter the customer name');
+      setCreateError('customers.validation.nameRequired');
       return;
     }
     if (phone && phone.replace(/\D/g, '').length < 6) {
-      setCreateError('Enter a valid phone number');
+      setCreateError('customers.validation.validPhone');
       return;
     }
     if (!email && !phone) {
-      setCreateError('Enter a valid phone number');
+      setCreateError('customers.validation.validPhone');
       return;
     }
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setCreateError('Enter a valid email address');
+      setCreateError('customers.validation.validEmail');
       return;
     }
 
@@ -96,21 +103,21 @@ const CustomersScreen: React.FC = () => {
       setShowCreateForm(false);
       resetCreateForm();
       if (result.duplicatePhone) {
-        setCreateMessage('A customer with this phone number already exists');
+        setCreateMessage('customers.validation.duplicatePhone');
       } else if (!result.created) {
-        setCreateMessage('Existing customer found');
+        setCreateMessage('customers.create.existingFound');
       } else {
-        setCreateMessage('Customer added');
+        setCreateMessage('customers.create.added');
       }
       // Reload so a created/reused customer appears in the list immediately.
       setQuery('');
       await load();
     } catch (err) {
-      setCreateError(err instanceof Error ? err.message : 'Could not create customer. Please try again.');
+      setCreateError(customerErrorTranslationKey(err, 'customers.create.failed'));
     } finally {
       setSavingCustomer(false);
     }
-  }, [load, newEmail, newName, newNotes, newPhone, resetCreateForm]);
+  }, [load, newEmail, newName, newNotes, newPhone, resetCreateForm, t]);
 
   const handleSearch = (text: string) => {
     setQuery(text);
@@ -148,7 +155,7 @@ const CustomersScreen: React.FC = () => {
         style={styles.row}
         onPress={() => navigation.navigate('CustomerProfile', { email: item.email })}
         accessibilityRole="button"
-        accessibilityLabel={`${displayLabel ?? ''}, ${item.totalOrders} orders`}
+        accessibilityLabel={t('customers.list.customerLabel', { name: displayLabel ?? '', count: item.totalOrders })}
       >
         <View style={styles.avatar}>
           {phoneOnly && !hasRealName ? (
@@ -159,7 +166,7 @@ const CustomersScreen: React.FC = () => {
         </View>
         <View style={styles.info}>
           <Text style={styles.name} numberOfLines={1}>
-            {hasRealName ? item.name : '(no name)'}
+            {hasRealName ? item.name : t('customers.common.noName')}
           </Text>
           <Text style={styles.email} numberOfLines={1}>
             {/* Phone-only customers have no email: show the phone, never the synthetic key (C3) */}
@@ -167,15 +174,15 @@ const CustomersScreen: React.FC = () => {
           </Text>
           {item.segment ? (
             <View style={styles.segmentTag}>
-              <Text style={styles.segmentText}>{item.segment}</Text>
+              <Text style={styles.segmentText}>{customerSegmentLabel(t, item.segment)}</Text>
             </View>
           ) : null}
         </View>
         <View style={styles.stats}>
           <Text style={styles.statValue}>{item.totalOrders}</Text>
-          <Text style={styles.statLabel}>orders</Text>
+          <Text style={styles.statLabel}>{t('customers.list.orders')}</Text>
           <Text style={styles.statValue}>{formatMoney(item.totalSpend, currency.code)}</Text>
-          <Text style={styles.statLabel}>spent</Text>
+          <Text style={styles.statLabel}>{t('customers.list.spent')}</Text>
         </View>
         <MaterialIcons name="chevron-right" size={20} color={lightColors.textSecondary} />
       </TouchableOpacity>
@@ -191,7 +198,7 @@ const CustomersScreen: React.FC = () => {
           style={styles.searchInput}
           value={query}
           onChangeText={handleSearch}
-          placeholder="Search by name, email or phone…"
+          placeholder={t('customers.list.searchPlaceholder')}
           placeholderTextColor={lightColors.textHint}
           autoCapitalize="none"
           autoCorrect={false}
@@ -201,7 +208,7 @@ const CustomersScreen: React.FC = () => {
 
       <View style={styles.headerActions}>
         <Button
-          title="Add customer"
+          title={t('customers.list.addCustomer')}
           variant="primary"
           size="sm"
           onPress={() => {
@@ -211,7 +218,8 @@ const CustomersScreen: React.FC = () => {
           }}
         />
       </View>
-      {createMessage ? <Text style={styles.createMessage}>{createMessage}</Text> : null}
+      {createMessage ? <Text style={styles.createMessage}>{t(createMessage)}</Text> : null}
+      {loadFailed && !isLoading ? <Text style={styles.loadError}>{t('customers.list.loadFailed')}</Text> : null}
 
       {showCreateForm ? (
         <View style={styles.createForm}>
@@ -219,44 +227,44 @@ const CustomersScreen: React.FC = () => {
             style={styles.createInput}
             value={newName}
             onChangeText={setNewName}
-            placeholder="Name"
+            placeholder={t('customers.common.name')}
             placeholderTextColor={lightColors.textHint}
             autoCapitalize="words"
-            accessibilityLabel="Customer name"
+            accessibilityLabel={t('customers.common.customerNameLabel')}
           />
           <TextInput
             style={styles.createInput}
             value={newPhone}
             onChangeText={setNewPhone}
-            placeholder="Phone"
+            placeholder={t('customers.common.phone')}
             placeholderTextColor={lightColors.textHint}
             keyboardType="phone-pad"
-            accessibilityLabel="Customer phone"
+            accessibilityLabel={t('customers.common.customerPhoneLabel')}
           />
           <TextInput
             style={styles.createInput}
             value={newEmail}
             onChangeText={setNewEmail}
-            placeholder="Email (optional)"
+            placeholder={t('customers.common.emailOptional')}
             placeholderTextColor={lightColors.textHint}
             keyboardType="email-address"
             autoCapitalize="none"
-            accessibilityLabel="Customer email"
+            accessibilityLabel={t('customers.common.customerEmailLabel')}
           />
           <TextInput
             style={[styles.createInput, styles.createInputMulti]}
             value={newNotes}
             onChangeText={setNewNotes}
-            placeholder="Notes (optional)"
+            placeholder={t('customers.common.notesOptional')}
             placeholderTextColor={lightColors.textHint}
             multiline
             numberOfLines={2}
-            accessibilityLabel="Customer notes"
+            accessibilityLabel={t('customers.common.customerNotesLabel')}
           />
-          {createError ? <Text style={styles.createError}>{createError}</Text> : null}
+          {createError ? <Text style={styles.createError}>{t(createError)}</Text> : null}
           <View style={styles.createActions}>
             <Button
-              title="Cancel"
+              title={t('common.cancel')}
               variant="outline"
               size="sm"
               style={styles.createBtn}
@@ -266,7 +274,7 @@ const CustomersScreen: React.FC = () => {
               }}
             />
             <Button
-              title={savingCustomer ? 'Creating…' : 'Create customer'}
+              title={savingCustomer ? t('customers.create.creating') : t('customers.create.submit')}
               variant="primary"
               size="sm"
               loading={savingCustomer}
@@ -284,9 +292,9 @@ const CustomersScreen: React.FC = () => {
         contentContainerStyle={styles.segmentFilterContent}
       >
         {[
-          { value: null, label: 'All' },
-          ...CUSTOMER_SEGMENTS.map(segment => ({ value: segment as string | null, label: segment })),
-          { value: OTHER_SEGMENT_FILTER as string | null, label: 'Other' },
+          { value: null, label: t('customers.segments.all') },
+          ...CUSTOMER_SEGMENTS.map(segment => ({ value: segment as string | null, label: customerSegmentLabel(t, segment) })),
+          { value: OTHER_SEGMENT_FILTER as string | null, label: t('customers.segments.other') },
         ].map(option => {
           const selected = segmentFilter === option.value;
           return (
@@ -295,7 +303,7 @@ const CustomersScreen: React.FC = () => {
               style={[styles.segmentFilterChip, selected && styles.segmentFilterChipSelected]}
               onPress={() => setSegmentFilter(option.value)}
               accessibilityRole="button"
-              accessibilityLabel={`${option.label} segment filter`}
+              accessibilityLabel={t('customers.segments.filterLabel', { segment: option.label })}
               accessibilityState={{ selected }}
             >
               <Text style={[styles.segmentFilterChipText, selected && styles.segmentFilterChipTextSelected]}>{option.label}</Text>
@@ -306,20 +314,24 @@ const CustomersScreen: React.FC = () => {
 
       {isLoading ? (
         <View style={styles.centered}>
-          <ActivityIndicator size="large" color={lightColors.primary} />
+          <ActivityIndicator size="large" color={lightColors.primary} accessibilityLabel={t('common.loading')} />
         </View>
       ) : filtered.length === 0 ? (
         <View style={styles.centered}>
           <Text style={styles.emptyIcon}>👤</Text>
           <Text style={styles.emptyTitle}>
-            {query ? 'No customers match your search' : segmentFilter ? 'No customers in this segment' : 'No customers yet'}
+            {query
+              ? t('customers.list.searchEmptyTitle')
+              : segmentFilter
+                ? t('customers.list.segmentEmptyTitle')
+                : t('customers.list.emptyTitle')}
           </Text>
           <Text style={styles.emptyHint}>
             {query
-              ? 'Try a different search term'
+              ? t('customers.list.searchEmptyHint')
               : segmentFilter
-                ? 'Try a different segment filter'
-                : 'Customers are created automatically when attached to an order'}
+                ? t('customers.list.segmentEmptyHint')
+                : t('customers.list.emptyHint')}
           </Text>
         </View>
       ) : (
@@ -363,6 +375,7 @@ const styles = StyleSheet.create({
   },
   headerActions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'flex-end',
     paddingHorizontal: spacing.md,
     marginBottom: spacing.sm,
@@ -373,6 +386,14 @@ const styles = StyleSheet.create({
     fontSize: typography.fontSize.sm,
     fontWeight: '600',
     color: lightColors.primary,
+  },
+  loadError: {
+    marginHorizontal: spacing.md,
+    marginBottom: spacing.sm,
+    fontSize: typography.fontSize.sm,
+    fontWeight: '600',
+    color: lightColors.error,
+    textAlign: 'center',
   },
   createForm: {
     marginHorizontal: spacing.md,
@@ -469,6 +490,7 @@ const styles = StyleSheet.create({
   },
   stats: {
     alignItems: 'flex-end',
+    flexShrink: 0,
     marginRight: spacing.xs,
   },
   statValue: {

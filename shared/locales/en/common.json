@@ -761,6 +761,84 @@
       "failed": "Customer could not be saved"
     }
   },
+  "customers": {
+    "common": {
+      "noName": "(no name)",
+      "name": "Name",
+      "phone": "Phone",
+      "emailOptional": "Email (optional)",
+      "notesOptional": "Notes (optional)",
+      "notes": "Notes",
+      "customerNameLabel": "Customer name",
+      "customerPhoneLabel": "Customer phone",
+      "customerEmailLabel": "Customer email",
+      "customerNotesLabel": "Customer notes"
+    },
+    "segments": {
+      "all": "All",
+      "other": "Other",
+      "vip": "VIP",
+      "regular": "Regular",
+      "new": "New",
+      "wholesale": "Wholesale",
+      "none": "No segment",
+      "custom": "Custom segment",
+      "filterLabel": "{{segment}} segment filter"
+    },
+    "validation": {
+      "nameRequired": "Enter the customer name",
+      "validPhone": "Enter a valid phone number",
+      "validEmail": "Enter a valid email address",
+      "duplicatePhone": "A customer with this phone number already exists"
+    },
+    "list": {
+      "searchPlaceholder": "Search by name, email or phone…",
+      "addCustomer": "Add customer",
+      "orders": "orders",
+      "spent": "spent",
+      "customerLabel": "{{name}}, {{count}} orders",
+      "loadFailed": "Could not load customers. Please try again.",
+      "emptyTitle": "No customers yet",
+      "emptyHint": "Customers are created automatically when attached to an order",
+      "searchEmptyTitle": "No customers match your search",
+      "searchEmptyHint": "Try a different search term",
+      "segmentEmptyTitle": "No customers in this segment",
+      "segmentEmptyHint": "Try a different segment filter"
+    },
+    "create": {
+      "submit": "Create customer",
+      "creating": "Creating…",
+      "added": "Customer added",
+      "existingFound": "Existing customer found",
+      "failed": "Could not create customer. Please try again."
+    },
+    "profile": {
+      "edit": "Edit profile",
+      "orders": "Orders",
+      "totalSpent": "Total Spent",
+      "loyaltyPoints": "Loyalty Points",
+      "adjust": "Adjust",
+      "points": "{{points}} pts",
+      "pointsValue": "≈ {{amount}} value",
+      "tier": "Tier: {{tier}}",
+      "pointsPlaceholder": "Points (e.g. 50 or -20)",
+      "reason": "Reason",
+      "applyAdjustment": "Apply Adjustment",
+      "storeCredit": "Store Credit",
+      "issue": "Issue",
+      "amountPlaceholder": "Amount (e.g. 10.00)",
+      "issueCredit": "Issue Credit",
+      "recentOrders": "Recent Orders",
+      "viewAll": "View all",
+      "viewAllLabel": "View all orders",
+      "viewOrderLabel": "View order #{{orderId}} details",
+      "noOrders": "No orders yet",
+      "saveFailed": "Could not save customer. Please try again.",
+      "loadFailed": "Failed to load customer profile",
+      "adjustFailed": "Could not adjust loyalty points. Please try again.",
+      "issueFailed": "Could not issue store credit. Please try again."
+    }
+  },
   "notifications": {
     "title": "Notifications",
     "markAllRead": "Mark all read",

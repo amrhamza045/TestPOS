@@ -25,3 +25,14 @@ export function normalizeSegment(value: string | null | undefined): string | nul
   if (!trimmed) return null;
   return CUSTOMER_SEGMENTS.find(s => s.toLowerCase() === trimmed.toLowerCase()) ?? trimmed;
 }
+
+export type CustomerTranslateFn = (key: string, options?: unknown) => string;
+
+/**
+ * Display label for a stored segment. Agreed segment values stay canonical in
+ * storage (VIP, Regular, …) but are shown through translations; custom
+ * "Other" free text is displayed exactly as entered.
+ */
+export function customerSegmentLabel(t: CustomerTranslateFn, segment: string): string {
+  return isCustomerSegment(segment) ? t(`customers.segments.${segment.toLowerCase()}`) : segment;
+}

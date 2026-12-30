@@ -18,8 +18,10 @@ import { lightColors, spacing, borderRadius, typography, elevation } from '../..
 import { Button } from '../../../shared/components/Button';
 import { formatMoney } from '../../../shared/utils/money';
 import { useCurrency } from '../../platform-clients/hooks/useCurrency';
+import { useTranslate } from '../../../shared/hooks/useTranslate';
 import { useCustomerProfile } from '../hooks/useCustomerProfile';
-import { CUSTOMER_SEGMENTS, isCustomerSegment } from '../domain/segments';
+import { CUSTOMER_SEGMENTS, customerSegmentLabel, isCustomerSegment } from '../domain/segments';
+import { customerErrorTranslationKey } from '../domain/customerErrors';
 import { localCustomerService } from '../services/customer/LocalCustomerService';
 import { loyaltyService } from '../services/loyalty/LoyaltyService';
 import { storeCreditService } from '../services/customer/StoreCreditService';
@@ -34,12 +36,13 @@ const CustomerProfileScreen: React.FC = () => {
   const navigation = useNavigation<Props['navigation']>();
   const { user } = useAuthContext();
   const currency = useCurrency();
+  const { t } = useTranslate();
   const canEditCustomer = permissionService.canByRole(user?.role, 'customer:edit');
   const canAdjustLoyalty = permissionService.canByRole(user?.role, 'loyalty:adjust');
   const canIssueStoreCredit = permissionService.canByRole(user?.role, 'store_credit:issue');
 
   const { email } = route.params;
-  const { customer, orderHistory, loyaltyBalance, storeCreditDollars, isLoading, reload } = useCustomerProfile(email);
+  const { customer, orderHistory, loyaltyBalance, storeCreditDollars, isLoading, error: loadError, reload } = useCustomerProfile(email);
 
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState('');
@@ -48,7 +51,10 @@ const CustomerProfileScreen: React.FC = () => {
   const [editSegment, setEditSegment] = useState('');
   const [segmentIsOther, setSegmentIsOther] = useState(false);
   const [saving, setSaving] = useState(false);
+  // Translation keys (not rendered strings) so visible errors follow language switches.
   const [editError, setEditError] = useState<string | null>(null);
+  const [loyaltyError, setLoyaltyError] = useState<string | null>(null);
+  const [creditError, setCreditError] = useState<string | null>(null);
 
   // Loyalty adjustment
   const [showLoyaltyAdj, setShowLoyaltyAdj] = useState(false);
@@ -95,7 +101,7 @@ const CustomerProfileScreen: React.FC = () => {
       }
       reload();
     } catch (err) {
-      setEditError(err instanceof Error ? err.message : 'Could not save customer. Please try again.');
+      setEditError(customerErrorTranslationKey(err, 'customers.profile.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -104,34 +110,45 @@ const CustomerProfileScreen: React.FC = () => {
   const handleLoyaltyAdjust = async () => {
     const delta = parseInt(loyaltyDelta, 10);
     if (isNaN(delta) || delta === 0 || !loyaltyReason.trim()) return;
-    await loyaltyService.adjustPoints(email, delta, loyaltyReason.trim(), user?.id);
-    setShowLoyaltyAdj(false);
-    setLoyaltyDelta('');
-    setLoyaltyReason('');
-    reload();
+    try {
+      await loyaltyService.adjustPoints(email, delta, loyaltyReason.trim(), user?.id);
+      setLoyaltyError(null);
+      setShowLoyaltyAdj(false);
+      setLoyaltyDelta('');
+      setLoyaltyReason('');
+      reload();
+    } catch {
+      setLoyaltyError('customers.profile.adjustFailed');
+    }
   };
 
   const handleCreditIssue = async () => {
     const amount = parseFloat(creditAmount);
     if (isNaN(amount) || amount <= 0 || !creditReason.trim()) return;
     const amountCents = Math.round(amount * 100);
-    await storeCreditService.issue(email, amountCents, creditReason.trim(), user?.id);
-    setShowCreditIssue(false);
-    setCreditAmount('');
-    setCreditReason('');
-    reload();
+    try {
+      await storeCreditService.issue(email, amountCents, creditReason.trim(), user?.id);
+      setCreditError(null);
+      setShowCreditIssue(false);
+      setCreditAmount('');
+      setCreditReason('');
+      reload();
+    } catch {
+      setCreditError('customers.profile.issueFailed');
+    }
   };
 
   if (isLoading) {
     return (
       <View style={styles.centered}>
-        <ActivityIndicator size="large" color={lightColors.primary} />
+        <ActivityIndicator size="large" color={lightColors.primary} accessibilityLabel={t('common.loading')} />
       </View>
     );
   }
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      {loadError ? <Text style={styles.loadError}>{t('customers.profile.loadFailed')}</Text> : null}
       {/* Profile header */}
       <View style={styles.profileCard}>
         <View style={styles.avatar}>
@@ -140,12 +157,21 @@ const CustomerProfileScreen: React.FC = () => {
         <View style={styles.profileInfo}>
           {editing ? (
             <>
-              <TextInput style={styles.editInput} value={editName} onChangeText={setEditName} placeholder="Name" />
+              <TextInput
+                style={styles.editInput}
+                value={editName}
+                onChangeText={setEditName}
+                placeholder={t('customers.common.name')}
+                placeholderTextColor={lightColors.textHint}
+                accessibilityLabel={t('customers.common.customerNameLabel')}
+              />
               <TextInput
                 style={styles.editInput}
                 value={editPhone}
                 onChangeText={setEditPhone}
-                placeholder="Phone"
+                placeholder={t('customers.common.phone')}
+                placeholderTextColor={lightColors.textHint}
+                accessibilityLabel={t('customers.common.customerPhoneLabel')}
                 keyboardType="phone-pad"
               />
               <View style={styles.segmentPicker}>
@@ -156,11 +182,11 @@ const CustomerProfileScreen: React.FC = () => {
                     setSegmentIsOther(false);
                   }}
                   accessibilityRole="button"
-                  accessibilityLabel="No segment"
+                  accessibilityLabel={t('customers.segments.none')}
                   accessibilityState={{ selected: !segmentIsOther && !editSegment }}
                 >
                   <Text style={[styles.segmentChipText, !segmentIsOther && !editSegment && styles.segmentChipTextSelected]}>
-                    No segment
+                    {t('customers.segments.none')}
                   </Text>
                 </TouchableOpacity>
                 {CUSTOMER_SEGMENTS.map(segment => {
@@ -174,10 +200,12 @@ const CustomerProfileScreen: React.FC = () => {
                         setSegmentIsOther(false);
                       }}
                       accessibilityRole="button"
-                      accessibilityLabel={segment}
+                      accessibilityLabel={customerSegmentLabel(t, segment)}
                       accessibilityState={{ selected }}
                     >
-                      <Text style={[styles.segmentChipText, selected && styles.segmentChipTextSelected]}>{segment}</Text>
+                      <Text style={[styles.segmentChipText, selected && styles.segmentChipTextSelected]}>
+                        {customerSegmentLabel(t, segment)}
+                      </Text>
                     </TouchableOpacity>
                   );
                 })}
@@ -188,10 +216,12 @@ const CustomerProfileScreen: React.FC = () => {
                     if (!editSegment || isCustomerSegment(editSegment)) setEditSegment('');
                   }}
                   accessibilityRole="button"
-                  accessibilityLabel="Other"
+                  accessibilityLabel={t('customers.segments.other')}
                   accessibilityState={{ selected: segmentIsOther }}
                 >
-                  <Text style={[styles.segmentChipText, segmentIsOther && styles.segmentChipTextSelected]}>Other</Text>
+                  <Text style={[styles.segmentChipText, segmentIsOther && styles.segmentChipTextSelected]}>
+                    {t('customers.segments.other')}
+                  </Text>
                 </TouchableOpacity>
               </View>
               {segmentIsOther ? (
@@ -199,23 +229,25 @@ const CustomerProfileScreen: React.FC = () => {
                   style={styles.editInput}
                   value={editSegment}
                   onChangeText={setEditSegment}
-                  placeholder="Custom segment"
+                  placeholder={t('customers.segments.custom')}
                   placeholderTextColor={lightColors.textHint}
-                  accessibilityLabel="Custom segment"
+                  accessibilityLabel={t('customers.segments.custom')}
                 />
               ) : null}
               <TextInput
                 style={[styles.editInput, styles.editInputMulti]}
                 value={editNotes}
                 onChangeText={setEditNotes}
-                placeholder="Notes"
+                placeholder={t('customers.common.notes')}
+                placeholderTextColor={lightColors.textHint}
+                accessibilityLabel={t('customers.common.customerNotesLabel')}
                 multiline
                 numberOfLines={2}
               />
               <View style={styles.editActions}>
-                <Button title="Cancel" variant="outline" size="sm" onPress={() => setEditing(false)} style={styles.editBtn} />
+                <Button title={t('common.cancel')} variant="outline" size="sm" onPress={() => setEditing(false)} style={styles.editBtn} />
                 <Button
-                  title={saving ? 'Saving…' : 'Save'}
+                  title={saving ? t('common.saving') : t('common.save')}
                   variant="primary"
                   size="sm"
                   onPress={saveEdit}
@@ -223,23 +255,28 @@ const CustomerProfileScreen: React.FC = () => {
                   style={styles.editBtn}
                 />
               </View>
-              {editError ? <Text style={styles.editError}>{editError}</Text> : null}
+              {editError ? <Text style={styles.editError}>{t(editError)}</Text> : null}
             </>
           ) : (
             <>
-              <Text style={styles.profileName}>{customer?.name || '(no name)'}</Text>
+              <Text style={styles.profileName}>{customer?.name || t('customers.common.noName')}</Text>
               <Text style={styles.profileEmail}>{email}</Text>
               {customer?.phone ? <Text style={styles.profileMeta}>{customer.phone}</Text> : null}
               {customer?.segment ? (
                 <View style={styles.segmentTag}>
-                  <Text style={styles.segmentText}>{customer.segment}</Text>
+                  <Text style={styles.segmentText}>{customerSegmentLabel(t, customer.segment)}</Text>
                 </View>
               ) : null}
               {customer?.notes ? <Text style={styles.profileNotes}>{customer.notes}</Text> : null}
               {canEditCustomer && (
-                <TouchableOpacity onPress={startEdit} style={styles.editLink}>
+                <TouchableOpacity
+                  onPress={startEdit}
+                  style={styles.editLink}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('customers.profile.edit')}
+                >
                   <MaterialIcons name="edit" size={14} color={lightColors.primary} />
-                  <Text style={styles.editLinkText}>Edit profile</Text>
+                  <Text style={styles.editLinkText}>{t('customers.profile.edit')}</Text>
                 </TouchableOpacity>
               )}
             </>
@@ -251,27 +288,36 @@ const CustomerProfileScreen: React.FC = () => {
       <View style={styles.statsRow}>
         <View style={styles.statBox}>
           <Text style={styles.statValue}>{customer?.totalOrders ?? 0}</Text>
-          <Text style={styles.statLabel}>Orders</Text>
+          <Text style={styles.statLabel}>{t('customers.profile.orders')}</Text>
         </View>
         <View style={styles.statBox}>
           <Text style={styles.statValue}>{formatMoney(customer?.totalSpend ?? 0, currency.code)}</Text>
-          <Text style={styles.statLabel}>Total Spent</Text>
+          <Text style={styles.statLabel}>{t('customers.profile.totalSpent')}</Text>
         </View>
       </View>
 
       {/* Loyalty */}
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Loyalty Points</Text>
+          <Text style={styles.sectionTitle}>{t('customers.profile.loyaltyPoints')}</Text>
           {canAdjustLoyalty && (
-            <TouchableOpacity onPress={() => setShowLoyaltyAdj(v => !v)}>
-              <Text style={styles.actionLink}>Adjust</Text>
+            <TouchableOpacity
+              onPress={() => {
+                setLoyaltyError(null);
+                setShowLoyaltyAdj(v => !v);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={t('customers.profile.adjust')}
+            >
+              <Text style={styles.actionLink}>{t('customers.profile.adjust')}</Text>
             </TouchableOpacity>
           )}
         </View>
-        <Text style={styles.balanceValue}>{loyaltyBalance?.points ?? 0} pts</Text>
-        <Text style={styles.balanceSub}>≈ {formatMoney((loyaltyBalance?.valueInCents ?? 0) / 100, currency.code)} value</Text>
-        {loyaltyBalance?.tier ? <Text style={styles.tier}>Tier: {loyaltyBalance.tier}</Text> : null}
+        <Text style={styles.balanceValue}>{t('customers.profile.points', { points: loyaltyBalance?.points ?? 0 })}</Text>
+        <Text style={styles.balanceSub}>
+          {t('customers.profile.pointsValue', { amount: formatMoney((loyaltyBalance?.valueInCents ?? 0) / 100, currency.code) })}
+        </Text>
+        {loyaltyBalance?.tier ? <Text style={styles.tier}>{t('customers.profile.tier', { tier: loyaltyBalance.tier })}</Text> : null}
 
         {showLoyaltyAdj && (
           <View style={styles.adjForm}>
@@ -279,17 +325,27 @@ const CustomerProfileScreen: React.FC = () => {
               style={styles.editInput}
               value={loyaltyDelta}
               onChangeText={setLoyaltyDelta}
-              placeholder="Points (e.g. 50 or -20)"
+              placeholder={t('customers.profile.pointsPlaceholder')}
+              placeholderTextColor={lightColors.textHint}
+              accessibilityLabel={t('customers.profile.pointsPlaceholder')}
               keyboardType="numbers-and-punctuation"
             />
-            <TextInput style={styles.editInput} value={loyaltyReason} onChangeText={setLoyaltyReason} placeholder="Reason" />
+            <TextInput
+              style={styles.editInput}
+              value={loyaltyReason}
+              onChangeText={setLoyaltyReason}
+              placeholder={t('customers.profile.reason')}
+              placeholderTextColor={lightColors.textHint}
+              accessibilityLabel={t('customers.profile.reason')}
+            />
             <Button
-              title="Apply Adjustment"
+              title={t('customers.profile.applyAdjustment')}
               variant="primary"
               size="sm"
               onPress={handleLoyaltyAdjust}
               disabled={!loyaltyDelta || !loyaltyReason}
             />
+            {loyaltyError ? <Text style={styles.editError}>{t(loyaltyError)}</Text> : null}
           </View>
         )}
       </View>
@@ -297,10 +353,17 @@ const CustomerProfileScreen: React.FC = () => {
       {/* Store Credit */}
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Store Credit</Text>
+          <Text style={styles.sectionTitle}>{t('customers.profile.storeCredit')}</Text>
           {canIssueStoreCredit && (
-            <TouchableOpacity onPress={() => setShowCreditIssue(v => !v)}>
-              <Text style={styles.actionLink}>Issue</Text>
+            <TouchableOpacity
+              onPress={() => {
+                setCreditError(null);
+                setShowCreditIssue(v => !v);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={t('customers.profile.issue')}
+            >
+              <Text style={styles.actionLink}>{t('customers.profile.issue')}</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -312,17 +375,27 @@ const CustomerProfileScreen: React.FC = () => {
               style={styles.editInput}
               value={creditAmount}
               onChangeText={setCreditAmount}
-              placeholder="Amount (e.g. 10.00)"
+              placeholder={t('customers.profile.amountPlaceholder')}
+              placeholderTextColor={lightColors.textHint}
+              accessibilityLabel={t('customers.profile.amountPlaceholder')}
               keyboardType="decimal-pad"
             />
-            <TextInput style={styles.editInput} value={creditReason} onChangeText={setCreditReason} placeholder="Reason" />
+            <TextInput
+              style={styles.editInput}
+              value={creditReason}
+              onChangeText={setCreditReason}
+              placeholder={t('customers.profile.reason')}
+              placeholderTextColor={lightColors.textHint}
+              accessibilityLabel={t('customers.profile.reason')}
+            />
             <Button
-              title="Issue Credit"
+              title={t('customers.profile.issueCredit')}
               variant="primary"
               size="sm"
               onPress={handleCreditIssue}
               disabled={!creditAmount || !creditReason}
             />
+            {creditError ? <Text style={styles.editError}>{t(creditError)}</Text> : null}
           </View>
         )}
       </View>
@@ -330,19 +403,19 @@ const CustomerProfileScreen: React.FC = () => {
       {/* Order history */}
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Recent Orders</Text>
+          <Text style={styles.sectionTitle}>{t('customers.profile.recentOrders')}</Text>
           {orderHistory.length > 0 ? (
             <TouchableOpacity
               onPress={() => navigation.navigate('OrderHistory')}
               accessibilityRole="button"
-              accessibilityLabel="View all orders"
+              accessibilityLabel={t('customers.profile.viewAllLabel')}
             >
-              <Text style={styles.actionLink}>View all</Text>
+              <Text style={styles.actionLink}>{t('customers.profile.viewAll')}</Text>
             </TouchableOpacity>
           ) : null}
         </View>
         {orderHistory.length === 0 ? (
-          <Text style={styles.emptyText}>No orders yet</Text>
+          <Text style={styles.emptyText}>{t('customers.profile.noOrders')}</Text>
         ) : (
           orderHistory.map(order => {
             const paymentMethod = order.paymentMethod?.trim();
@@ -352,7 +425,7 @@ const CustomerProfileScreen: React.FC = () => {
                 style={styles.orderRow}
                 onPress={() => navigation.navigate('OrderHistory', { orderId: order.orderId })}
                 accessibilityRole="button"
-                accessibilityLabel={`View order #${order.orderId.slice(-8)} details`}
+                accessibilityLabel={t('customers.profile.viewOrderLabel', { orderId: order.orderId.slice(-8) })}
               >
                 <View style={styles.orderInfo}>
                   <Text style={styles.orderId}>#{order.orderId.slice(-8)}</Text>
@@ -377,6 +450,7 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: lightColors.background },
   content: { padding: spacing.md, paddingBottom: spacing.xl },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  loadError: { fontSize: typography.fontSize.sm, fontWeight: '600', color: lightColors.error, marginBottom: spacing.sm },
   profileCard: {
     flexDirection: 'row',
     backgroundColor: lightColors.surface,
@@ -455,9 +529,16 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
     ...elevation.low,
   },
-  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.sm },
-  sectionTitle: { fontSize: typography.fontSize.md, fontWeight: '700', color: lightColors.textPrimary },
-  actionLink: { fontSize: typography.fontSize.sm, color: lightColors.primary, fontWeight: '600' },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    marginBottom: spacing.sm,
+  },
+  sectionTitle: { flexShrink: 1, fontSize: typography.fontSize.md, fontWeight: '700', color: lightColors.textPrimary },
+  actionLink: { flexShrink: 0, fontSize: typography.fontSize.sm, color: lightColors.primary, fontWeight: '600' },
   balanceValue: { fontSize: typography.fontSize.xxl ?? 28, fontWeight: '800', color: lightColors.textPrimary },
   balanceSub: { fontSize: typography.fontSize.sm, color: lightColors.textSecondary, marginTop: 2 },
   tier: { fontSize: typography.fontSize.sm, color: lightColors.primary, fontWeight: '600', marginTop: spacing.xs },

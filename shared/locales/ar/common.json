@@ -761,6 +761,84 @@
       "failed": "تعذّر حفظ العميل"
     }
   },
+  "customers": {
+    "common": {
+      "noName": "(بدون اسم)",
+      "name": "الاسم",
+      "phone": "الهاتف",
+      "emailOptional": "البريد الإلكتروني (اختياري)",
+      "notesOptional": "الملاحظات (اختياري)",
+      "notes": "الملاحظات",
+      "customerNameLabel": "اسم العميل",
+      "customerPhoneLabel": "هاتف العميل",
+      "customerEmailLabel": "بريد العميل",
+      "customerNotesLabel": "ملاحظات العميل"
+    },
+    "segments": {
+      "all": "الكل",
+      "other": "أخرى",
+      "vip": "VIP",
+      "regular": "عادي",
+      "new": "جديد",
+      "wholesale": "جملة",
+      "none": "بدون تصنيف",
+      "custom": "تصنيف مخصص",
+      "filterLabel": "تصنيف: {{segment}}"
+    },
+    "validation": {
+      "nameRequired": "أدخل اسم العميل",
+      "validPhone": "أدخل رقم هاتف صحيحًا",
+      "validEmail": "أدخل بريدًا إلكترونيًا صحيحًا",
+      "duplicatePhone": "يوجد عميل آخر برقم الهاتف هذا"
+    },
+    "list": {
+      "searchPlaceholder": "ابحث بالاسم أو البريد أو الهاتف…",
+      "addCustomer": "إضافة عميل",
+      "orders": "طلبات",
+      "spent": "تم الإنفاق",
+      "customerLabel": "{{name}}، {{count}} طلب",
+      "loadFailed": "تعذّر تحميل العملاء. يرجى المحاولة مرة أخرى.",
+      "emptyTitle": "لا يوجد عملاء بعد",
+      "emptyHint": "يُنشأ العملاء تلقائيًا عند ربطهم بطلب",
+      "searchEmptyTitle": "لا يوجد عملاء مطابقون لبحثك",
+      "searchEmptyHint": "جرّب كلمة بحث مختلفة",
+      "segmentEmptyTitle": "لا يوجد عملاء في هذا التصنيف",
+      "segmentEmptyHint": "جرّب مرشح تصنيف مختلفًا"
+    },
+    "create": {
+      "submit": "إنشاء العميل",
+      "creating": "جارٍ الإنشاء…",
+      "added": "تمت إضافة العميل",
+      "existingFound": "تم العثور على عميل موجود",
+      "failed": "تعذّر إنشاء العميل. يرجى المحاولة مرة أخرى."
+    },
+    "profile": {
+      "edit": "تعديل الملف",
+      "orders": "الطلبات",
+      "totalSpent": "إجمالي الإنفاق",
+      "loyaltyPoints": "نقاط الولاء",
+      "adjust": "تعديل",
+      "points": "{{points}} نقطة",
+      "pointsValue": "≈ {{amount}} قيمة",
+      "tier": "المستوى: {{tier}}",
+      "pointsPlaceholder": "النقاط (مثال: 50 أو -20)",
+      "reason": "السبب",
+      "applyAdjustment": "تطبيق التعديل",
+      "storeCredit": "رصيد المتجر",
+      "issue": "إصدار",
+      "amountPlaceholder": "المبلغ (مثال: 10.00)",
+      "issueCredit": "إصدار الرصيد",
+      "recentOrders": "آخر الطلبات",
+      "viewAll": "عرض الكل",
+      "viewAllLabel": "عرض جميع الطلبات",
+      "viewOrderLabel": "عرض تفاصيل الطلب #{{orderId}}",
+      "noOrders": "لا توجد طلبات بعد",
+      "saveFailed": "تعذّر حفظ العميل. يرجى المحاولة مرة أخرى.",
+      "loadFailed": "تعذّر تحميل ملف العميل",
+      "adjustFailed": "تعذّر تعديل نقاط الولاء. يرجى المحاولة مرة أخرى.",
+      "issueFailed": "تعذّر إصدار رصيد المتجر. يرجى المحاولة مرة أخرى."
+    }
+  },
   "notifications": {
     "title": "الإشعارات",
     "markAllRead": "تحديد الكل كمقروء",
